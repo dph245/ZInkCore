@@ -144,7 +144,7 @@ static void print_banner(void)
 {
 	char line[192];
 
-	cli_println("\r\n=== ZephCore Observer ===");
+	cli_println("\r\n=== ZInkCore Observer ===");
 
 	if (s_mesh_ptr) {
 		const char *name = s_mesh_ptr->getNodePrefs()->node_name;
@@ -373,7 +373,7 @@ int main(void)
 {
 	/* Brief boot delay — lets USB enumerate before first log */
 	k_sleep(K_MSEC(1500));
-	LOG_INF("=== ZephCore Observer starting ===");
+	LOG_INF("=== ZInkCore Observer starting ===");
 
 	/* Configure LED */
 #if DT_NODE_HAS_PROP(DT_ALIAS(led0), gpios) && !IS_ENABLED(CONFIG_ZEPHCORE_LED_PWM)
