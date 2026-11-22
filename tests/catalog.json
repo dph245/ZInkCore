@@ -13,6 +13,31 @@
       "source": "tests/unit/eink_status_tests.cpp"
     },
     {
+      "id": "UNIT-EINK-NEARBY-001",
+      "name": "Empty Nearby viewport shows a count and an explanation",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-002",
+      "name": "Single repeater with no position or SNR shows its name and selection",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-003",
+      "name": "Nearby scrolls through all entries, wraps and handles removals",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-004",
+      "name": "Long names fit and changes outside the viewport do not request a redraw",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-005",
+      "name": "Only eligible zero-hop repeater adverts count regardless of raw SNR",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
       "id": "UNIT-ADVERT-001",
       "name": "Independent advertisement vector",
       "source": "tests/unit/advert_tests.cpp"

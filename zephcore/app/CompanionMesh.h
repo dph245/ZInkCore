@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "AdvertPath.h"
 #include <helpers/BaseChatMesh.h>
 #include <helpers/BaseSerialInterface.h>
 #include <helpers/MeshTimeSync.h>
@@ -62,15 +63,6 @@
 #else
 #define ADVERT_PATH_TABLE_SIZE 16
 #endif
-
-/* A recently heard advert's path */
-struct AdvertPath {
-	uint8_t pubkey_prefix[7];
-	uint8_t path_len;
-	char name[32];
-	uint32_t recv_timestamp;
-	uint8_t path[MAX_PATH_SIZE];
-};
 
 typedef uint16_t (*GetBatteryCallback)(void);
 
@@ -173,6 +165,9 @@ public:
 	const char *getDeviceName() const { return prefs.node_name[0] ? prefs.node_name : nullptr; }
 
 	int getRecentlyHeard(AdvertPath dest[], int max_num);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	unsigned int getDirectRepeaterNames(const char *names[ADVERT_PATH_TABLE_SIZE]) const;
+#endif
 	const AdvertPath *findAdvertPath(const uint8_t *pubkey_prefix, int prefix_len);
 
 	/* A DM sent from the device UI, queued for the app with path_len
@@ -324,6 +319,9 @@ private:
 	AckEntry _ack_table[ACK_TABLE_SIZE];
 
 	AdvertPath _advert_paths[ADVERT_PATH_TABLE_SIZE];
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	const mesh::Packet *_advert_rx = nullptr;
+#endif
 
 	/* CMD_SIGN_* state */
 	uint8_t *_sign_data;
