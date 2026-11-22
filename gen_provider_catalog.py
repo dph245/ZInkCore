@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Mesh America configurator provider catalog for ZephCore.
+"""Generate the Mesh America configurator provider catalog for ZInkCore.
 
 The Mesh America Device Configurator (apps.meshamerica.com) merges third-party
 "provider catalogs" with the official MeshCore catalog. This script emits our
@@ -59,8 +59,8 @@ MAKERS = {
 }
 
 DESCRIPTION = (
-    "ZephCore is an independent, ground-up implementation of the MeshCore "
-    "protocol on the Zephyr RTOS. It is wire-compatible with stock MeshCore "
+    "ZInkCore is based on ZephCore, a MeshCore implementation on the Zephyr RTOS. "
+    "It is wire-compatible with stock MeshCore "
     "and adds features such as an adaptive contention window, LoRa RX "
     "duty-cycling, and support for additional boards. Companion (BLE + USB), "
     "Repeater, and native-Linux builds are provided."
@@ -195,7 +195,7 @@ def find_file(assets, stem, token, variant, suffix):
     r"-merged\\.bin", or "" (Linux, no extension). Returns None if absent.
     """
     mid = f"-{variant}" if variant else ""
-    pat = re.compile(rf"^{re.escape(stem)}-{token}{mid}-{HASH_RE}{suffix}$")
+    pat = re.compile(rf"^zinkcore-{re.escape(stem)}-{token}{mid}-{HASH_RE}{suffix}$")
     matches = sorted(n for n in assets if pat.match(n))
     return matches[0] if matches else None
 

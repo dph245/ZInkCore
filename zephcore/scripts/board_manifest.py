@@ -84,9 +84,9 @@ class Board:
 
     @property
     def stem(self):
-        """Artifact filename stem, exactly as build.sh has always named files."""
+        """Board stem used by release packaging and the provider catalog."""
         if self.platform == "linux":
-            return f"zephcore_linux_{self.name}"
+            return f"linux_{self.name}"
         return self.target.replace("/", "-")
 
     @property

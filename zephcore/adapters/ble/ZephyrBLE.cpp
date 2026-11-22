@@ -273,21 +273,31 @@ void zephcore_ble_set_custom_name(const char *name)
 
 static void build_device_name_and_adv(const char *name_from_prefs)
 {
-	/* A custom name as given, without the prefix; one that sanitizes to
-	 * nothing falls back to the default. */
-	snprintf(device_name, sizeof(device_name), "%s", custom_name);
-	if (sanitize_device_name() == 0) {
-		if (name_from_prefs && name_from_prefs[0]) {
-			/* Prepend "MeshCore-" prefix so apps that filter on it can find us */
-			snprintf(device_name, sizeof(device_name), ZEPHCORE_BLE_NAME_PREFIX "%s", name_from_prefs);
-			sanitize_device_name();
-		} else {
-			/* Fallback - should never happen since prefs.node_name has default */
-			snprintf(device_name, sizeof(device_name), "MeshCore");
+	char gap_name[DEVICE_NAME_MAX];
+	if (name_from_prefs && name_from_prefs[0]) {
+		snprintf(gap_name, sizeof(gap_name), "MeshCore-%s", name_from_prefs);
+
+		/* Sanitize the BLE name without changing the mesh node name. */
+		size_t w = 0;
+		for (size_t r = 0; gap_name[r]; r++) {
+			unsigned char c = (unsigned char)gap_name[r];
+			if (c == ':' || c == ';') {
+				gap_name[w++] = '-';
+			} else if (c >= 0x20 && c < 0x7F) {
+				gap_name[w++] = (char)c;
+			}
 		}
+		gap_name[w] = '\0';
+	} else {
+		snprintf(gap_name, sizeof(gap_name), "MeshCore");
 	}
 
-	bt_set_name(device_name);
+	/* bt_set_name() stores the GAP name. Brand only the scan response. */
+	bt_set_name(gap_name);
+	static constexpr char prefix[] = "MeshCore-ZInkCore";
+	const char *suffix = gap_name + sizeof("MeshCore") - 1;
+	snprintf(device_name, sizeof(device_name), "%s%.*s", prefix,
+		 (int)(sizeof(device_name) - sizeof(prefix)), suffix);
 
 	ad[0].type = BT_DATA_FLAGS;
 	ad[0].data_len = 1;

@@ -1,18 +1,8 @@
 # Mesh America configurator — provider catalog
 
-ZephCore firmware is published to the [Mesh America Device Configurator](https://apps.meshamerica.com)
-as a third-party provider catalog. Users pick a board in the app and flash ZephCore
-directly from the browser.
-
-## What to send Mesh America
-
-```
-Provider name: ZephCore
-Catalog URL:   https://raw.githubusercontent.com/liquidraver/ZephCore/firmware-dist/catalog.json
-```
-
-(Send this once, after the first `master` build has run and created the `firmware-dist`
-branch. Validate first at <https://apps.meshamerica.com/validate>.)
+The release workflow can generate a ZInkCore catalog for the
+[Mesh America Device Configurator](https://apps.meshamerica.com).
+The hosted catalog URL depends on the repository that runs the workflow.
 
 ## How it works
 
@@ -31,7 +21,7 @@ cannot serve firmware from the normal release. Instead:
 | Artifact | Host | Why |
 |----------|------|-----|
 | `catalog.json` | `raw.githubusercontent.com/.../firmware-dist/catalog.json` | CORS `*`, always fresh (raw doesn't cache branch refs) |
-| firmware binaries | `cdn.jsdelivr.net/gh/liquidraver/ZephCore@firmware-dist/<file>` | CORS `*`, CDN-backed; filenames carry the git hash so they're effectively immutable |
+| firmware binaries | `cdn.jsdelivr.net/gh/<owner>/<repo>@firmware-dist/<file>` | CORS `*`, CDN-backed; filenames carry the git hash so they're effectively immutable |
 
 The normal timestamped GitHub Release (with all the same binaries) is still created
 for manual downloads and OTA — the configurator pipeline is additive.
@@ -40,7 +30,7 @@ for manual downloads and OTA — the configurator pipeline is additive.
 
 Boards whose `name` matches an official MeshCore device **fold** into that device
 (our firmware shows as extra options under the existing tile). Boards MeshCore
-doesn't have become **new** ZephCore-badged tiles. The mapping table lives in
+doesn't have become **new** ZInkCore-badged tiles. The mapping table lives in
 `BOARDS` in `gen_provider_catalog.py`; adjust it there when boards are added or
 renamed. Names must match MeshCore's canonical `config.json`
 (`meshcore-dev/flasher.meshcore.io`) **exactly** to fold — the validator flags
@@ -69,7 +59,7 @@ Notes on the mapping:
   is `companionBle`. **LoRa-E5 mini** has neither BLE nor USB: its companion speaks MeshCore
   serial framing on USART1, which reaches the host as an ordinary serial port through the
   board's USB-UART bridge, so it is listed under `companionUsb`. Neither board exists in
-  MeshCore's catalog at all, so both are ZephCore-only tiles.
+  MeshCore's catalog at all, so both are ZInkCore-only tiles.
 - **Thumbnails:** folded devices inherit MeshCore's image automatically (device-level
   fields come from the official entry on merge), so only the new tiles set a `tooltip`.
   Those reuse the configurator's own image set via jsDelivr (`IMG_BASE` in the script);

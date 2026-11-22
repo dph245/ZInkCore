@@ -112,7 +112,7 @@ static uint8_t usb_text_len;
  * mode is detected (first printable byte) — never on the binary V3 path, so an
  * official client connected over USB never receives stray text. CRLF endings:
  * the console's LineBreakTransformer only splits on "\r\n". */
-#define USB_CLI_BANNER "\r\n=== ZephCore Companion ===\r\n"
+#define USB_CLI_BANNER "\r\n=== ZInkCore Companion ===\r\n"
 static bool usb_text_banner_sent;
 
 /* True when the session was opened by the text CLI (not a binary V3 companion
