@@ -118,7 +118,7 @@ module = ZEPHCORE_OBSERVER
 module-str = zephcore_observer
 source "$(ZEPHYR_BASE)/subsys/logging/Kconfig.template.log_config"
 
-menu "ZephCore"
+menu "ZInkCore"
 
 config ZEPHCORE_QSPI_RDID_PROBE
 	bool "QSPI flash bring-up probe"
@@ -153,7 +153,7 @@ choice ZEPHCORE_ROLE
 config ZEPHCORE_ROLE_COMPANION
 	bool "Companion Device"
 	help
-	  BLE companion device that connects to ZephCore mobile app.
+	  BLE companion device that connects to a MeshCore mobile app.
 	  Includes BLE stack, contact management, offline queue, channels.
 
 config ZEPHCORE_ROLE_REPEATER
@@ -1132,7 +1132,7 @@ config ZEPHCORE_WIFI_OTA
 	  Enable WiFi AP + HTTP server for OTA firmware updates.
 	  Auto-enabled for ESP32 repeater builds via wifi_ota.conf.
 
-	  When "start ota" is issued, starts WiFi AP "ZephCore-OTA"
+	  When "start ota" is issued, starts WiFi AP "ZInkCore-OTA"
 	  and HTTP server. User uploads firmware via browser at
 	  http://192.168.100.1/update. Requires MCUboot (--sysbuild).
 
@@ -1140,7 +1140,7 @@ if ZEPHCORE_WIFI_OTA
 
 config ZEPHCORE_OTA_AP_SSID
 	string "WiFi AP SSID for OTA"
-	default "ZephCore-OTA"
+	default "ZInkCore-OTA"
 	help
 	  SSID of the WiFi access point started for OTA updates.
 	  Open network (no password), matching Arduino behavior.

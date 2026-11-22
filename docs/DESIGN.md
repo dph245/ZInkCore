@@ -1,4 +1,4 @@
-# ZephCore — System Design
+# ZInkCore — System Design
 
 > Version 1.0, 2026-09-25: the outcome of the 2026-09 restructure (twelve slices over build, core, radio,
 > companion, server roles, event loops, connectivity, storage, peripherals, UI and the repository).

@@ -37,7 +37,7 @@
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(ui_pages, CONFIG_ZEPHCORE_BOARD_LOG_LEVEL);
 
-/* ZephCore logo bitmap is defined in helpers/ui/ui_common.c and shared with
+/* ZInkCore logo bitmap is defined in helpers/ui/ui_common.c and shared with
  * the joystick UI's splash. See display.h for declaration. */
 
 /* ========== Layout ========== */
@@ -1864,7 +1864,7 @@ void ui_pages_render_splash(void)
 {
 	mc_display_clear();
 
-	/* ZephCore logo bitmap (128x13px) — center horizontally */
+	/* ZInkCore logo bitmap (128x13px) — center horizontally */
 	int logo_w = 128;
 	int logo_h = 13;
 	int logo_x = (DISP_W >= logo_w) ? (DISP_W - logo_w) / 2 : 0;

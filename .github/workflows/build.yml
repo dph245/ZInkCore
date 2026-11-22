@@ -502,7 +502,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         tag_name: ${{ steps.tag.outputs.release_tag }}
-        name: Firmware ${{ steps.tag.outputs.release_tag }}
+        name: ZInkCore Firmware ${{ steps.tag.outputs.release_tag }}
         body_path: ${{ steps.notes.outputs.notes_path }}
         target_commitish: ${{ github.sha }}
         draft: false
@@ -573,7 +573,7 @@ jobs:
         cp catalog.json "$work/"
         cp firmware/* "$work/"
         {
-          echo "# ZephCore firmware-dist"
+          echo "# ZInkCore firmware-dist"
           echo
           echo "Auto-generated distribution branch for the Mesh America device"
           echo "configurator. Force-pushed by the \`build firmware\` workflow each"

@@ -202,10 +202,6 @@ bool HomeScreen::handleInput(char c)
 #define BOOT_SCREEN_MILLIS  3000
 #endif
 
-#ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "ZephCore"
-#endif
-
 #ifndef FIRMWARE_BUILD_DATE
 #define FIRMWARE_BUILD_DATE ""
 #endif
@@ -241,7 +237,7 @@ int SplashScreen::render(JoystickDisplay &display)
 		return 0;
 	}
 
-	/* Match the button-UI splash: ZephCore wordmark bitmap centered at top,
+	/* Match the button-UI splash: ZInkCore wordmark bitmap centered at top,
 	 * "MeshCore on Zephyr" beneath it, build date at the bottom. Logo and
 	 * its dimensions live in helpers/ui/ui_common.c — declared in display.h. */
 	int w = display.width();

@@ -488,7 +488,7 @@ static void server_event_loop(void)
 	LOG_INF("starting event-driven loop");
 
 	/* Print startup banner (no prompt - Arduino style) */
-	cli_print("\r\n=== ZephCore ");
+	cli_print("\r\n=== ZInkCore ");
 	cli_print(server_role->name);
 	cli_print(" ===\r\n");
 
@@ -607,7 +607,7 @@ int server_main(const ServerRole &role)
 	zephcore_usbd_init();
 	zephcore_usbd_wait_dtr(2000);
 #endif
-	LOG_INF("=== ZephCore %s starting ===", role.name);
+	LOG_INF("=== ZInkCore %s starting ===", role.name);
 
 #if IS_ENABLED(CONFIG_ZEPHCORE_WIFI_OTA)
 	/* Confirm MCUboot image early — if we just booted after OTA,

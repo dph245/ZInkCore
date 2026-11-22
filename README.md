@@ -1,23 +1,16 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="img/kite-network-logo-thick-bright.svg">
-    <img src="img/kite-network-logo-thick-dark.svg" alt="ZephCore logo" width="140">
+    <img src="img/kite-network-logo-thick-dark.svg" alt="Kite network logo" width="140">
   </picture>
 </p>
 
-<h1 align="center">ZephCore</h1>
+<h1 align="center">ZInkCore</h1>
 
-<p align="center"><b>MeshCore, but it runs on Zephyr.</b></p>
-
-<p align="center">
-  <a href="https://github.com/liquidraver/ZephCore/actions/workflows/build.yml"><img src="https://github.com/liquidraver/ZephCore/actions/workflows/build.yml/badge.svg" alt="build"></a>
-  <a href="https://github.com/liquidraver/ZephCore/actions/workflows/tests.yml"><img src="https://github.com/liquidraver/ZephCore/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
-  <a href="https://github.com/liquidraver/ZephCore/releases/latest"><img src="https://img.shields.io/github/v/release/liquidraver/ZephCore" alt="latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
-</p>
+<p align="center"><b>MeshCore on Zephyr with a ThinkNode M1 e-paper interface.</b></p>
 
 <p align="center">
-  <a href="https://zephcore.meshcore.dev">Flash it</a> ·
+  <a href="docs/THINKNODE_M1_EINK.md">ThinkNode M1</a> ·
   <a href="docs/supported_boards.md">Boards</a> ·
   <a href="docs/CLI_commands.md">CLI</a> ·
   <a href="docs/DESIGN.md">Design</a> ·
@@ -26,28 +19,22 @@
 
 ---
 
-ZephCore is firmware for [MeshCore](https://github.com/meshcore-dev/MeshCore/) LoRa mesh nodes. It talks to
-the same mesh, pairs with the same MeshCore apps and answers the same CLI commands as the original firmware.
-What is different is underneath: instead of Arduino, it is built on [Zephyr RTOS](https://zephyrproject.org/).
-
-If you already run MeshCore, a ZephCore node is just another node on your mesh. Your neighbours will not
-notice, and neither will your phone.
-
-It is a community port, not the official firmware. The protocol and the apps belong to the MeshCore
-project; ZephCore follows them and does not change what goes over the air.
-
-> [!NOTE]
-> About 99% of this code was written by AI. A human decides what gets built and tests it on real radios.
-> More on that [at the bottom](#who-wrote-this).
+ZInkCore 0.2.0 is based on [ZephCore 1.18.3](https://github.com/liquidraver/ZephCore),
+a [Zephyr RTOS](https://zephyrproject.org/) implementation of the
+[MeshCore](https://github.com/meshcore-dev/MeshCore/) LoRa mesh protocol.
+ZInkCore adds an e-paper Status home and a passive Nearby repeater list on
+the ThinkNode M1 Companion. It works with MeshCore apps and nodes.
 
 ## Get it on your device
 
-1. **Web flasher** (easiest): open [zephcore.meshcore.dev](https://zephcore.meshcore.dev) in Chrome or
-   Edge, pick your board and role, plug in, flash.
-2. **Mesh America Device Configurator**: [apps.meshamerica.com](https://apps.meshamerica.com) carries the
-   same builds.
-3. **By hand**: download from [Releases](https://github.com/liquidraver/ZephCore/releases). nRF52 boards
-   take the `.uf2` by drag and drop; ESP32 boards take the `-merged.bin` at offset 0 with esptool.
+Build the ThinkNode M1 image with `west build -b thinknode_m1 zephcore --pristine`,
+or use a ZInkCore UF2 from the sprint or a ZInkCore release. Copy the UF2 to
+the M1 bootloader drive. See the [M1 e-paper guide](docs/THINKNODE_M1_EINK.md)
+for controls and details. For other platforms, see the
+[build and flashing guide](docs/BUILDING.md).
+
+The [ZephCore web flasher](https://zephcore.meshcore.dev) distributes the
+upstream firmware.
 
 > [!WARNING]
 > Coming from stock MeshCore (or going back)? On nRF52 the bootloader stays the same, so there is nothing
@@ -64,7 +51,7 @@ the [supported boards list](docs/supported_boards.md).
 | **Companion** | Your personal node: contacts, channels, offline message queue | MeshCore app over BLE or USB (WiFi on some ESP32 boards) |
 | **Repeater** | Relays packets for everyone else | [Text CLI](docs/CLI_commands.md) over USB, or remote admin over the mesh |
 | **Room server** | A shared message board that keeps posts for clients who were away | Same CLI as the repeater; users log in from the app |
-| **Observer** | Listens only and publishes what it hears to MQTT over WiFi (ESP32) | [Its own small CLI](docs/CLI_commands.md#observer-zephcore-only) over USB |
+| **Observer** | Listens only and publishes what it hears to MQTT over WiFi (ESP32) | [Its own small CLI](docs/CLI_commands.md#observer-zinkcore-only) over USB |
 | **KISS modem** | Raw LoRa packets for a host program (KISS TNC, as upstream's `kiss_modem`) | [KISS protocol](docs/kiss_modem_protocol.md) over USB |
 
 One role per firmware image; you choose it when you flash.
@@ -150,7 +137,7 @@ options are in [docs/BUILDING.md](docs/BUILDING.md).
 
 ## For Zephyr people
 
-ZephCore is a plain west workspace application, and it tries to be a well-behaved one:
+ZInkCore uses the west workspace layout inherited from ZephCore:
 
 - **Zephyr is pinned to a `main` commit**, bumped deliberately. ([ADR 0005](docs/adr/0005-zephyr-main-pin.md))
 - **A small patch set** in `zephcore/patches/zephyr` is applied at configure time and fails the build
@@ -171,7 +158,7 @@ ZephCore is a plain west workspace application, and it tries to be a well-behave
 |---|---|
 | [DESIGN.md](docs/DESIGN.md) | The system view: roles, layers, rules |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Component reference |
-| [adr/](docs/adr/README.md) | Decisions and why they were made |
+| [adr/](docs/adr/) | Decisions and why they were made |
 | [BUILDING.md](docs/BUILDING.md) | Every build variant, platform notes, Kconfig options |
 | [CLI_commands.md](docs/CLI_commands.md) | Every CLI command |
 | [OFFGRID.md](docs/OFFGRID.md) | Off-grid mode: a companion that relays, and the frequencies it runs on |
@@ -181,17 +168,10 @@ ZephCore is a plain west workspace application, and it tries to be a well-behave
 
 ## Who wrote this?
 
-Mostly robots. Around 99% of the code in this repository was written by AI (Claude and Cursor). One human
-points, argues, says "no, not like that", and flashes the result onto a bench full of real radios to see
-whether it actually works.
-
-The ideas that matter are not ours either: the mesh protocol, the apps and most new features come from the
-[MeshCore project](https://github.com/meshcore-dev/MeshCore/) and the people doing the hard thinking there.
-
-What keeps it honest: changes are tested on real hardware before release (mostly nRF boards on our own
-bench; the ESP32 boards are largely tested by the community, so reports are very welcome), the mesh core
-has host tests in CI, and the decisions are written down in [ADRs](docs/adr/README.md) so the next robot
-does not undo them.
+ZInkCore builds on the work of the [ZephCore contributors](https://github.com/liquidraver/ZephCore)
+and the [MeshCore project](https://github.com/meshcore-dev/MeshCore/).
+The architecture guide and ADRs describe inherited decisions and changes
+in this repository.
 
 [![TWONKS: AI Design Logic](img/twonks-ai-design.jpg)](https://www.twonks.co.uk/)
 

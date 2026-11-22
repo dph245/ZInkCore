@@ -1,5 +1,5 @@
 /*
- * ZephCore crypto benchmark
+ * ZInkCore crypto benchmark
  * SPDX-License-Identifier: MIT
  *
  * Answers one question: does ZephCore's crypto cost enough to be worth
@@ -198,7 +198,7 @@ int main(void)
 
 	printk("\n");
 	printk("========================================================\n");
-	printk(" ZephCore crypto benchmark\n");
+	printk(" ZInkCore crypto benchmark\n");
 	printk(" board: %s   N=%d (slow ops N=%d)\n",
 	       CONFIG_BOARD, CRYPTO_BENCH_ITERS, CRYPTO_BENCH_ITERS_SLOW);
 	printk("========================================================\n");

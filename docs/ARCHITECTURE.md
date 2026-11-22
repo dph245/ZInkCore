@@ -1,6 +1,6 @@
-# ZephCore Architecture Guide
+# ZInkCore Architecture Guide
 
-> Comprehensive developer reference for the ZephCore codebase — a Zephyr RTOS port of the Arduino MeshCore LoRa mesh networking firmware.
+> Comprehensive developer reference for ZInkCore, based on the ZephCore port of the Arduino MeshCore LoRa mesh networking firmware.
 > For the system view (layers, rules, threading, upstream policy) start with [DESIGN.md](DESIGN.md); decisions are in [adr/](adr/README.md).
 
 ---
@@ -27,7 +27,7 @@
 
 ## 1. Project Overview
 
-ZephCore is a LoRa mesh networking firmware running on Zephyr RTOS. It supports five device roles:
+ZInkCore is a LoRa mesh networking firmware running on Zephyr RTOS. It supports five device roles:
 
 - **Companion**: BLE-connected device paired with a phone app. Full contact/channel/message management.
 - **Repeater**: Autonomous headless relay node. CLI administration via authenticated mesh connections or serial UART.
@@ -807,6 +807,7 @@ Full command reference with constraints and remote-admin restrictions: `CLI_comm
 
 - Nordic UART Service (NUS) with AUTHEN permissions on CCC + RX (forces pairing)
 - Passkey-based MITM pairing (SC + MITM + Bonding), runtime configurable PIN via `app_passkey` callback
+- The scan response uses `MeshCore-ZInkCore-<node name>` within the legacy BLE name budget. The GAP name keeps its previous format so its settings record and Bluetooth bonds are preserved. The Device Information Service identifies the manufacturer as ZInkCore.
 - DisplayOnly IO capability — phone enters passkey displayed on device / known to user
 - Advertising always uses `BT_LE_ADV_OPT_USE_IDENTITY` — exposes the stable identity address even when privacy is enabled, preserving Android connect-from-app
 - `CONFIG_BT_PRIVACY` **disabled** on nRF52840 / MG24: identity address is advertised directly; both iOS and Android work without RPA. Android's Flutter BLE plugin fails `connectGatt()` to RPA-advertised devices from app context.

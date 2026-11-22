@@ -524,7 +524,11 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, const char* command, ch
 			snprintf(reply, CLI_REPLY_SIZE, "File system erase: Err");
 		}
 	} else if (memcmp(command, "ver", 3) == 0) {
+#ifdef ZINKCORE_VERSION_DESCRIPTION
+		snprintf(reply, CLI_REPLY_SIZE, "%s (Build: %s)", ZINKCORE_VERSION_DESCRIPTION, _callbacks->getBuildDate());
+#else
 		snprintf(reply, CLI_REPLY_SIZE, "%s (Build: %s)", _callbacks->getFirmwareVer(), _callbacks->getBuildDate());
+#endif
 	} else if (memcmp(command, "board", 5) == 0) {
 		snprintf(reply, CLI_REPLY_SIZE, "%s", _board->getManufacturerName());
 	} else if (strcmp(command, "power") == 0) {

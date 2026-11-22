@@ -33,7 +33,10 @@ list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 # Service advertises (CONFIG_BT_DIS_FW_REV_STR, generated from it below), what the
 # GitHub release is tagged/named, and what the Mesh America catalog uses as its
 # version key. The release workflow reads this line directly — keep its form.
-set(ZEPHCORE_FIRMWARE_VERSION "1.18.3-zephcore")
+set(ZEPHCORE_FIRMWARE_VERSION "0.2.0-zinkcore")
+set(ZEPHCORE_BASE_VERSION "1.18.3")
+string(REGEX REPLACE "-zinkcore$" "" _zinkcore_version "${ZEPHCORE_FIRMWARE_VERSION}")
+set(ZINKCORE_VERSION_DESCRIPTION "ZInkCore ${_zinkcore_version} (based on ZephCore ${ZEPHCORE_BASE_VERSION})")
 
 # ========== Helpers ==========
 # Append FILE to the overlay list once, keeping its FIRST position. Position is
@@ -296,7 +299,7 @@ set(EXTRA_DTC_OVERLAY_FILE "${ZEPHCORE_OVERLAYS}" CACHE STRING "" FORCE)
 set(ZEPHCORE_WRITTEN_EXTRA_CONF_FILE "${EXTRA_CONF_FILE}" CACHE INTERNAL "")
 set(ZEPHCORE_WRITTEN_EXTRA_DTC_OVERLAY_FILE "${EXTRA_DTC_OVERLAY_FILE}" CACHE INTERNAL "")
 
-message(STATUS "ZephCore config hierarchy:")
+message(STATUS "ZInkCore config hierarchy:")
 message(STATUS "  Board dir: ${ZEPHCORE_BOARD_DIR}")
 message(STATUS "  Platform: ${ZEPHCORE_PLATFORM}  Role: ${ZEPHCORE_BUILD_ROLE}  Debug: ${ZEPHCORE_BUILD_DEBUG}")
 message(STATUS "  EXTRA_CONF_FILE: ${EXTRA_CONF_FILE}")
@@ -323,7 +326,7 @@ foreach(_r repeater room_server observer kiss_modem)
 endforeach()
 if(NOT _kconfig_role STREQUAL ZEPHCORE_BUILD_ROLE)
     message(FATAL_ERROR
-        "ZephCore: Kconfig resolved role '${_kconfig_role}' but the build was "
+        "ZInkCore: Kconfig resolved role '${_kconfig_role}' but the build was "
         "classified as '${ZEPHCORE_BUILD_ROLE}' from EXTRA_CONF_FILE. Select the "
         "role with boards/common/${_kconfig_role}.conf (or -DCONFIG_ZEPHCORE_ROLE_*).")
 endif()
@@ -344,6 +347,7 @@ add_definitions(-DFIRMWARE_BUILD_EPOCH=${ZEPHCORE_BUILD_EPOCH}u)
 # that line). The per-app `#ifndef FIRMWARE_VERSION` fallbacks only apply to
 # builds that bypass this injection.
 add_definitions(-DFIRMWARE_VERSION="${ZEPHCORE_FIRMWARE_VERSION}")
+add_definitions(-DZINKCORE_VERSION_DESCRIPTION="${ZINKCORE_VERSION_DESCRIPTION}")
 
 add_subdirectory(lib/monocypher)
 target_link_libraries(app PRIVATE monocypher)
@@ -437,10 +441,10 @@ target_sources_ifdef(CONFIG_SENSOR app PRIVATE adapters/sensors/t1000e_analog.c)
 target_sources(app PRIVATE helpers/battery_curve.c)
 zephcore_board_file(_BOARD_BATTERY_CURVE battery_curve.c)
 if(_BOARD_BATTERY_CURVE)
-  message(STATUS "ZephCore Battery: board-specific curve (${_BOARD_BATTERY_CURVE})")
+  message(STATUS "ZInkCore Battery: board-specific curve (${_BOARD_BATTERY_CURVE})")
   target_sources(app PRIVATE "${_BOARD_BATTERY_CURVE}")
 else()
-  message(STATUS "ZephCore Battery: generic LiPo curve")
+  message(STATUS "ZInkCore Battery: generic LiPo curve")
 endif()
 
 # ========== I2C keypad (boards whose only input is a keyboard) ==========
@@ -456,7 +460,7 @@ endif()
 # into it, so it is simply compiled in when the board provides one.
 zephcore_board_file(_BOARD_SD_QUIESCE sd_quiesce.c)
 if(_BOARD_SD_QUIESCE)
-  message(STATUS "ZephCore SD: shared-bus quiesce (${_BOARD_SD_QUIESCE})")
+  message(STATUS "ZInkCore SD: shared-bus quiesce (${_BOARD_SD_QUIESCE})")
   target_sources(app PRIVATE "${_BOARD_SD_QUIESCE}")
 endif()
 
@@ -481,7 +485,7 @@ if(CONFIG_SOC_FAMILY_ESPRESSIF_ESP32)
   set(_ESP_BOOTLOADER_RANDOM
       "${ZEPHYR_HAL_ESPRESSIF_MODULE_DIR}/components/bootloader_support/src/bootloader_random_${CONFIG_SOC_SERIES}.c")
   if(EXISTS "${_ESP_BOOTLOADER_RANDOM}")
-    message(STATUS "ZephCore RNG: ESP32 pre-RF entropy (${CONFIG_SOC_SERIES})")
+    message(STATUS "ZInkCore RNG: ESP32 pre-RF entropy (${CONFIG_SOC_SERIES})")
     target_sources(app PRIVATE "${_ESP_BOOTLOADER_RANDOM}")
   else()
     message(WARNING
@@ -506,7 +510,7 @@ endif()
 
 # ========== Radio Driver Selection ==========
 if(CONFIG_ZEPHCORE_RADIO_LR1110)
-  message(STATUS "ZephCore Radio: LR1110 (Zephyr LoRa driver)")
+  message(STATUS "ZInkCore Radio: LR1110 (Zephyr LoRa driver)")
   # Driver + Semtech SDK compiled by Zephyr via patched drivers/lora/lr11xx/
   # (patches/zephyr/ auto-applied at configure time — see patch block above)
   # Only the ZephCore adapter is compiled here.
@@ -514,18 +518,18 @@ if(CONFIG_ZEPHCORE_RADIO_LR1110)
     adapters/radio/radio_ops_lr1110.cpp
   )
 elseif(CONFIG_ZEPHCORE_RADIO_LR2021)
-  message(STATUS "ZephCore Radio: LR2021 (Zephyr LoRa driver)")
+  message(STATUS "ZInkCore Radio: LR2021 (Zephyr LoRa driver)")
   target_sources(app PRIVATE
     adapters/radio/radio_ops_lr2021.cpp
   )
 elseif(CONFIG_ZEPHCORE_RADIO_SX127X)
-  message(STATUS "ZephCore Radio: SX127x (Zephyr loramac-node driver)")
+  message(STATUS "ZInkCore Radio: SX127x (Zephyr loramac-node driver)")
   target_sources(app PRIVATE
     adapters/radio/radio_ops_sx127x.cpp
   )
 else()
   # Default: SX126x via native Zephyr LoRa driver
-  message(STATUS "ZephCore Radio: SX126x (native Zephyr driver)")
+  message(STATUS "ZInkCore Radio: SX126x (native Zephyr driver)")
   target_sources(app PRIVATE
     adapters/radio/radio_ops_sx126x.cpp
   )
@@ -535,13 +539,13 @@ endif()
 # Source order is link order and so affects the image; keep it stable.
 if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER)
   if(CONFIG_ZEPHCORE_ROLE_REPEATER)
-    message(STATUS "ZephCore Role: REPEATER")
+    message(STATUS "ZInkCore Role: REPEATER")
     target_sources(app PRIVATE
       src/main_repeater.cpp
       app/RepeaterMesh.cpp
     )
   else()
-    message(STATUS "ZephCore Role: ROOM SERVER")
+    message(STATUS "ZInkCore Role: ROOM SERVER")
     target_sources(app PRIVATE
       src/main_room_server.cpp
       app/RoomServerMesh.cpp
@@ -594,14 +598,14 @@ if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER)
         ${CMAKE_CURRENT_SOURCE_DIR}/app
       )
     elseif(CONFIG_ZEPHCORE_REPEATER_UPLINK)
-      message(WARNING "ZephCore repeater uplink requested, but MQTT is disabled in this configuration. Build will exclude uplink runtime.")
+      message(WARNING "ZInkCore repeater uplink requested, but MQTT is disabled in this configuration. Build will exclude uplink runtime.")
     endif()
     target_compile_definitions(app PRIVATE ZEPHCORE_REPEATER=1)
   else()
     target_compile_definitions(app PRIVATE ZEPHCORE_ROOM_SERVER=1)
   endif()
 elseif(CONFIG_ZEPHCORE_ROLE_OBSERVER)
-  message(STATUS "ZephCore Role: OBSERVER")
+  message(STATUS "ZInkCore Role: OBSERVER")
   target_sources(app PRIVATE
     app/main_observer.cpp
     app/ObserverMesh.cpp
@@ -618,7 +622,7 @@ elseif(CONFIG_ZEPHCORE_ROLE_OBSERVER)
   )
   target_compile_definitions(app PRIVATE ZEPHCORE_OBSERVER=1)
 elseif(CONFIG_ZEPHCORE_ROLE_KISS_MODEM)
-  message(STATUS "ZephCore Role: KISS MODEM")
+  message(STATUS "ZInkCore Role: KISS MODEM")
   target_sources(app PRIVATE
     src/main_kiss_modem.cpp
     app/KissModem.cpp
@@ -633,7 +637,7 @@ elseif(CONFIG_ZEPHCORE_ROLE_KISS_MODEM)
     ${CMAKE_CURRENT_SOURCE_DIR}/adapters/usb
   )
 else()
-  message(STATUS "ZephCore Role: COMPANION")
+  message(STATUS "ZInkCore Role: COMPANION")
   target_sources(app PRIVATE
     src/main_companion.cpp
     adapters/datastore/ZephyrDataStore.cpp
@@ -656,7 +660,7 @@ else()
   # controller, TCP (native Linux, WiFi companion), and the wired link below.
   target_sources(app PRIVATE adapters/transport/frame_txq.c)
   if(CONFIG_BT)
-    message(STATUS "ZephCore Companion Transport: BLE NUS")
+    message(STATUS "ZInkCore Companion Transport: BLE NUS")
     target_sources(app PRIVATE adapters/ble/ZephyrBLE.cpp)
     if(CONFIG_BT_GATT_SERVICE_CHANGED)
       target_sources(app PRIVATE adapters/ble/ble_gatt_layout.cpp)
@@ -666,7 +670,7 @@ else()
     endif()
   endif()
   if(CONFIG_ZEPHCORE_TRANSPORT_TCP)
-    message(STATUS "ZephCore Companion Transport: TCP")
+    message(STATUS "ZInkCore Companion Transport: TCP")
     target_sources(app PRIVATE adapters/transport/TcpCompanionTransport.c)
   endif()
   if(CONFIG_ZEPHCORE_COMPANION_WIFI)
@@ -804,7 +808,7 @@ endif()
 
 # ========== WiFi OTA (ESP32 repeater builds) ==========
 if(CONFIG_ZEPHCORE_WIFI_OTA)
-  message(STATUS "ZephCore WiFi OTA: ENABLED")
+  message(STATUS "ZInkCore WiFi OTA: ENABLED")
   target_sources(app PRIVATE
     adapters/ota/wifi_ota.c
   )
@@ -818,7 +822,7 @@ endif()
 
 # ========== BLE OTA (MCUmgr SMP, companion prototype) ==========
 if(CONFIG_ZEPHCORE_BLE_OTA)
-  message(STATUS "ZephCore BLE OTA: ENABLED")
+  message(STATUS "ZInkCore BLE OTA: ENABLED")
   target_sources(app PRIVATE adapters/ota/ble_ota.c)
   target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/adapters/ota)
 endif()

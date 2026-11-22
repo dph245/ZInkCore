@@ -76,6 +76,7 @@ TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits and s
 
 	drawn.clear();
 	ui_eink_status_draw(&state);
+	CHECK(contains("ZInkCore Status"));
 	CHECK(contains("--"));
 	CHECK(contains("Unavailable"));
 	CHECK(contains("65535"));
