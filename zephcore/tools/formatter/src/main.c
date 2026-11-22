@@ -102,7 +102,7 @@ int main(void)
 	k_msleep(2000);
 
 	printk("\n");
-	printk("=== ZephCore Flash Formatter ===\n");
+	printk("=== ZInkCore Flash Formatter ===\n");
 	printk("\n");
 
 	led_init();

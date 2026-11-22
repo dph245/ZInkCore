@@ -309,15 +309,15 @@ void ZephyrDataStore::adoptVolume()
 		return;
 	}
 	if (!hasPrefs() || prefsRadioImplausible()) {
-		LOG_WRN("First ZephCore boot (%s) - formatting LFS + NVS",
+		LOG_WRN("First ZInkCore boot (%s) - formatting LFS + NVS",
 			hasPrefs() ? "foreign prefs" : "no prefs");
 		formatFileSystem();
 		begin();
 	} else if (hasOldSettingsFile()) {
-		LOG_WRN("Pre-NVS ZephCore upgrade (found /lfs/settings) - erasing NVS");
+		LOG_WRN("Pre-NVS firmware upgrade (found /lfs/settings) - erasing NVS");
 		formatNVSOnly();
 	} else {
-		LOG_INF("ZephCore upgrade with valid NVS - skipping format, bonds preserved");
+		LOG_INF("Firmware upgrade with valid NVS - skipping format, bonds preserved");
 	}
 	writeInitMarker();
 }

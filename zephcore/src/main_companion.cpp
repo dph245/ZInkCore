@@ -939,7 +939,7 @@ int main(void)
 	zephcore_usbd_init();
 	zephcore_usbd_wait_dtr(1000);
 #endif
-	LOG_INF("=== ZephCore starting ===");
+	LOG_INF("=== " ZINKCORE_VERSION_DESCRIPTION " starting ===");
 
 	/* Restart-reason notice for the v-contact (cause captured at POST_KERNEL by
 	 * helpers/boot_info.c), queued once the mesh is up. A power-integrity

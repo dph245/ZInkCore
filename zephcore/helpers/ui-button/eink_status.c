@@ -33,7 +33,7 @@ void ui_eink_status_draw(const struct ui_state *state)
 	}
 	snprintf(queued, sizeof(queued), "%u", (unsigned)state->msg_count);
 
-	mc_display_text(10, 12, "ZephCore Status", false);
+	mc_display_text(10, 12, "ZInkCore Status", false);
 	mc_display_hline(10, 36, mc_display_width() - 20);
 
 	draw_row(54, "Battery", battery);

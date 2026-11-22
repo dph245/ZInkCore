@@ -1,5 +1,5 @@
 /*
- * ZephCore RNG selftest
+ * ZInkCore RNG selftest
  * SPDX-License-Identifier: MIT
  *
  * Generates N identity seeds through the real ZephyrRNG::mixIdentitySeed and
@@ -171,7 +171,7 @@ int main(void)
 
 	printk("\n");
 	printk("========================================================\n");
-	printk(" ZephCore RNG selftest — identity seed diversity\n");
+	printk(" ZInkCore RNG selftest — identity seed diversity\n");
 	printk(" N=%d seeds x 32 bytes, ~250 ms each (~%d s total)\n",
 	       RNG_SELFTEST_N, (RNG_SELFTEST_N * 250) / 1000);
 	printk("========================================================\n\n");

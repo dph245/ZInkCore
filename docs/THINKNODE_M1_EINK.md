@@ -1,6 +1,6 @@
-# ThinkNode M1 E-Ink – Statusprototyp
+# ThinkNode M1 E-Ink – ZInkCore
 
-Der Prototyp ergänzt den ZephCore-Companion um eine native Startseite für das
+ZInkCore ergänzt den Companion um eine native Startseite für das
 200×200-Display. Sie zeigt den Akkustand, die Funkbereitschaft einschließlich
 aktivierter RX-Duty-Cycle-Konfiguration und die Anzahl der Nachrichten in der
 Offline-Warteschlange für die App. Der Nachrichtenzähler kommt aus ZephCore und
@@ -80,10 +80,8 @@ darstellbaren Zähler und die drei Funkzustände ab. Ein weiterer Test bestätig
 dass Uhrzeit und kurzzeitige Funkaktivität dieselben Zeichenoperationen ergeben.
 Die Kontrollbuilds umfassen den ThinkNode-M1-Repeater und den LilyGo-T-Echo-Companion.
 
-Darstellung und Tastengesten auf dem Gerät, tatsächliche Refreshzahl, Strom
-und Laufzeit wurden noch nicht am ThinkNode M1 gemessen. Das Ziel von ungefähr
-fünf Tagen bleibt ein Hardware-Messziel. Nearby und die Detailseite folgen
-als eigene Etappen.
+Die Statusseite und die Tasten-Navigation aus Meilenstein 1 wurden auf einem
+ThinkNode M1 getestet. Refreshzahl, Strom und Laufzeit bleiben Hardware-Messziele.
 
 ## Sprint 2: Nearby
 
@@ -146,3 +144,26 @@ Vergleich aus vollständigen, frischen M1-Companion-Builds mit Zephyr SDK 1.0.1.
 leere Listen und Einzellisten, Scrollen und Umbruch, Namenskürzung, Darstellung
 ohne Positions- und SNR-Werte sowie unveränderte Ansichten. Panel-Refreshs und
 Tastengesten für Nearby wurden noch nicht auf einem ThinkNode M1 gemessen.
+
+## ZInkCore 0.2.0
+
+| M1 Companion | Flash | Statischer RAM |
+| --- | ---: | ---: |
+| Nearby mit Branding | 420.256 B | 221.984 B |
+| Branding gegenüber dem Nearby-Commit | +108 B | 0 B |
+| Sprint 2 gegenüber Meilenstein 1 | +1.176 B | +256 B |
+
+Die Werte sind Linkerbelegungen einschließlich reservierter Stacks und
+Heap. `ver` zeigt `ZInkCore 0.2.0 (based on ZephCore 1.18.3)` mit Build-Datum.
+BLE-Apps finden den Companion weiterhin unter dem `MeshCore-`-Präfix.
+Der Scan-Name beginnt mit `MeshCore-ZInkCore-`, sofern ein Knotenname vorliegt.
+Lange Namen werden in der Scan-Antwort gekürzt. Der GAP-Name und der
+gespeicherte Mesh-Knotenname behalten ihr bisheriges Format.
+
+Die Abschlussprüfung umfasst die Quick-Suite mit 138 Hosttests und einen
+zweiten Lauf unter ASan/UBSan. LeakSanitizer war in der Sandbox deaktiviert.
+Kontrollbuilds bestanden für ThinkNode M1 Repeater, LilyGo T-Echo Companion,
+Wio Tracker L1 Companion und RAK4631 Room Server. Der ergänzende XIAO
+ESP32-C3 Observer-Build erreichte die Konfiguration, die lokal
+`esptool >= 5.0.2` benötigt. Die Sprint-2-Firmware wurde nicht auf einem
+Gerät ausgeführt.

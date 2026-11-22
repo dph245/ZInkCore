@@ -1,5 +1,5 @@
 /*
- * ZephCore LR1110 Firmware Updater
+ * ZInkCore LR1110 Firmware Updater
  * SPDX-License-Identifier: MIT
  *
  * Standalone tool that updates the LR1110 radio firmware to v0x0402
@@ -126,7 +126,7 @@ static void updater_done(void)
 {
 #if defined(CONFIG_SOC_SERIES_NRF52)
 	printk("\nRebooting into UF2 DFU mode...\n");
-	printk("You can now drag-drop ZephCore firmware UF2.\n");
+	printk("You can now drag-drop ZInkCore firmware UF2.\n");
 	k_msleep(500);
 
 	nrf_power_gpregret_set(NRF_POWER, 0, BOOTLOADER_DFU_UF2_MAGIC);
@@ -135,7 +135,7 @@ static void updater_done(void)
 	/* ESP32: no persistent DFU mode to reboot into, and a plain reboot
 	 * would just re-run the updater. Idle here — west flash / esptool
 	 * resets the chip itself when writing the main firmware. */
-	printk("\nFlash ZephCore main firmware over USB now:\n");
+	printk("\nFlash ZInkCore main firmware over USB now:\n");
 	printk("  west flash --esp-device <COMx>\n");
 	while (1) {
 		led_toggle();
@@ -580,7 +580,7 @@ int main(void)
 
 	printk("\n");
 	printk("============================================\n");
-	printk("  ZephCore LR1110 Firmware Updater\n");
+	printk("  ZInkCore LR1110 Firmware Updater\n");
 	printk("  Target: transceiver FW 0x%04X\n", TARGET_FW_VERSION);
 	printk("  Image:  %u words (%u KB)\n",
 	       LR11XX_FIRMWARE_IMAGE_SIZE,

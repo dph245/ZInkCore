@@ -4,7 +4,7 @@
  *
  * Starts a WiFi AP + HTTP server for browser-based firmware upload.
  * Mirrors Arduino MeshCore's ElegantOTA:
- *   - WiFi SoftAP "ZephCore-OTA" at 192.168.100.1
+ *   - WiFi SoftAP "ZInkCore-OTA" at 192.168.100.1
  *   - DHCP server for client IP assignment
  *   - HTTP server with upload page at /update
  *   - Firmware written to MCUboot slot1 via flash_img API
@@ -456,7 +456,7 @@ int wifi_ota_start(const char *node_name, const char *board_name)
 	snprintf(home_html, sizeof(home_html),
 		 "<html><body style=\"background:#1a1a2e;color:#eee;font-family:sans-serif;"
 		 "display:flex;justify-content:center;align-items:center;height:100vh\">"
-		 "<h2 style=\"color:#0ff\">ZephCore OTA: %s (%s)<br>"
+		 "<h2 style=\"color:#0ff\">ZInkCore OTA: %s (%s)<br>"
 		 "<a href=\"/update\" style=\"color:#00b894\">Go to Update Page</a></h2>"
 		 "</body></html>",
 		 node_name ? node_name : "Unknown",
