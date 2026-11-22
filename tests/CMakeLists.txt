@@ -78,6 +78,7 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/ClientACL.cpp
   ${PRODUCTION}/helpers/compat/ZephyrFS.cpp
   ${PRODUCTION}/helpers/ui-button/eink_status.c
+  ${PRODUCTION}/helpers/ui-button/eink_nearby.c
   ${PRODUCTION}/app/KissModem.cpp
   ${PRODUCTION}/adapters/sensors/ZephyrEnvSensors.cpp
 )

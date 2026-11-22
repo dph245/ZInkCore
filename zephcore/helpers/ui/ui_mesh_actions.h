@@ -42,6 +42,11 @@ void ui_mesh_actions_init(struct k_event *mesh_events, uint32_t mesh_event_ui_ac
  */
 void mesh_handle_ui_actions(void);
 
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+void ui_notify_nearby_changed(void);
+void mesh_nearby_refresh(bool advance);
+#endif
+
 /**
  * Periodic UI display refresh — called from mesh event loop on MESH_EVENT_HOUSEKEEPING.
  * Updates battery, noise floor, GPS, recently heard, and sensors.

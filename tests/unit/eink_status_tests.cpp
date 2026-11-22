@@ -2,12 +2,15 @@
 
 #include "test.h"
 
+#include <app/AdvertPath.h>
+#include <helpers/ui-button/eink_nearby.h>
 #include <helpers/ui-button/eink_status.h>
 #include <helpers/ui-button/ui_pages.h>
 #include <display.h>
 
 #include <algorithm>
 #include <cstring>
+#include <cstdio>
 
 namespace {
 
@@ -115,4 +118,135 @@ TEST(eink_status_stable, "UNIT-EINK-STATUS-002", "Clock and transient radio acti
 	CHECK(std::equal(drawn.begin(), drawn.end(), previous.begin(), [](const Text &a, const Text &b) {
 		return a.x == b.x && a.y == b.y && a.value == b.value;
 	}));
+}
+
+extern "C" void utf8_to_latin1(char *dst, const char *src, size_t size)
+{
+	// Display-font boundary for these ASCII fixtures.
+	std::snprintf(dst, size, "%s", src);
+}
+
+TEST(eink_nearby_empty, "UNIT-EINK-NEARBY-001", "Empty Nearby viewport shows a count and an explanation")
+{
+	ui_nearby_view view{};
+	view.selected = 42;
+	ui_eink_nearby_build(&view, nullptr, 0, true);
+	drawn.clear();
+	ui_eink_nearby_draw(&view);
+	CHECK(contains("Nearby (0)"));
+	CHECK(contains("No direct"));
+	CHECK(contains("repeaters heard"));
+	CHECK(!contains(">"));
+	CHECK(view.selected == 0);
+}
+
+TEST(eink_nearby_single, "UNIT-EINK-NEARBY-002", "Single repeater with no position or SNR shows its name and selection")
+{
+	const char *names[] = {"Hilltop"};
+	ui_nearby_view view{};
+	ui_eink_nearby_build(&view, names, 1, true);
+	drawn.clear();
+	ui_eink_nearby_draw(&view);
+	CHECK(drawn.size() == 3);
+	CHECK(contains("Nearby (1)"));
+	CHECK(contains("Hilltop"));
+	CHECK(contains(">"));
+}
+
+TEST(eink_nearby_scroll, "UNIT-EINK-NEARBY-003", "Nearby scrolls through all entries, wraps and handles removals")
+{
+	CHECK(!ui_eink_nearby_advance_on_release(2000, 2999));
+	CHECK(ui_eink_nearby_advance_on_release(2000, 3000));
+	CHECK(!ui_eink_nearby_advance_on_release(UINT32_MAX - 499, 499));
+	CHECK(ui_eink_nearby_advance_on_release(UINT32_MAX - 499, 500));
+
+	const char *names[] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"};
+	ui_nearby_view view{};
+	ui_eink_nearby_build(&view, names, 11, false);
+
+	drawn.clear();
+	ui_eink_nearby_draw(&view);
+	CHECK(contains("Nearby (11)"));
+	CHECK(contains("I"));
+	CHECK(!contains("J"));
+	CHECK(contains("Hold: next"));
+
+	for (int i = 0; i < UI_NEARBY_ROWS; i++) {
+		ui_eink_nearby_build(&view, names, 11, true);
+	}
+	drawn.clear();
+	ui_eink_nearby_draw(&view);
+	CHECK(!contains("I"));
+	CHECK(contains("J"));
+	CHECK(contains("K"));
+	CHECK(contains(">"));
+	CHECK(view.selected == 9);
+
+	ui_eink_nearby_build(&view, names, 11, true);
+	CHECK(view.selected == 10);
+	ui_eink_nearby_build(&view, names, 11, true);
+	CHECK(view.selected == 0);
+	view.selected = 10;
+	ui_eink_nearby_build(&view, names, 2, false);
+	CHECK(view.selected == 0);
+}
+
+TEST(eink_nearby_stable, "UNIT-EINK-NEARBY-004", "Long names fit and changes outside the viewport do not request a redraw")
+{
+	const char *names[] = {"Very long repeater name ABCDEFG", "B", "C", "D", "E", "F",
+			      "G", "H", "I", "J"};
+	ui_nearby_view current{}, next{};
+	ui_eink_nearby_build(&next, names, 10, false);
+	CHECK(ui_eink_nearby_set_view(&current, &next));
+
+	drawn.clear();
+	ui_eink_nearby_draw(&current);
+	CHECK(contains("Very long rep..."));
+	const auto previous = drawn;
+
+	names[0] = "Very long repeater other suffix";
+	names[9] = "Outside viewport";
+	ui_eink_nearby_build(&next, names, 10, false);
+	CHECK(!ui_eink_nearby_set_view(&current, &next));
+	drawn.clear();
+	ui_eink_nearby_draw(&next);
+	CHECK(drawn.size() == previous.size());
+	CHECK(std::equal(drawn.begin(), drawn.end(), previous.begin(), [](const Text &a, const Text &b) {
+		return a.x == b.x && a.y == b.y && a.value == b.value;
+	}));
+
+	ui_eink_nearby_build(&next, names, 10, true);
+	CHECK(ui_eink_nearby_set_view(&current, &next));
+}
+
+TEST(eink_nearby_evidence, "UNIT-EINK-NEARBY-005", "Only eligible zero-hop repeater adverts count regardless of raw SNR")
+{
+	mesh::Packet packet{};
+	packet.header = ROUTE_TYPE_DIRECT;
+	packet.path_len = 0;
+
+	// No SNR availability field exists. Zero and raw extremes are never used as evidence.
+	for (int8_t sample : {int8_t{0}, int8_t{INT8_MIN}, int8_t{INT8_MAX}}) {
+		packet._snr = sample;
+		CHECK(isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
+	}
+	CHECK(!isDirectRepeaterAdvert(packet, ADV_TYPE_CHAT, false));
+	CHECK(!isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, true));
+
+	packet.header = ROUTE_TYPE_FLOOD;
+	packet.path_len = 0x80;
+	CHECK(isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
+	packet.path_len = 0x81;
+	CHECK(!isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
+	packet.path_len = 0xC0;
+	CHECK(!isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
+
+	packet.header = ROUTE_TYPE_TRANSPORT_DIRECT;
+	packet.path_len = 0;
+	CHECK(!isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
+	packet.header = ROUTE_TYPE_TRANSPORT_FLOOD;
+	packet.transport_codes[0] = packet.transport_codes[1] = 0;
+	CHECK(!isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
+	packet.transport_codes[0] = 0x1234;
+	CHECK(isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
 }

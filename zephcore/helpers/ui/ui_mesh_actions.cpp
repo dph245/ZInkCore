@@ -36,6 +36,9 @@ LOG_MODULE_REGISTER(zephcore_ui_actions, CONFIG_ZEPHCORE_UI_ACTIONS_LOG_LEVEL);
 #include <joystick_ui_hooks.h>
 #include "ui_mesh_actions.h"
 #include "ui_radio_state.h"
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#include "eink_nearby.h"
+#endif
 
 /* UI action bit flags — set from input thread, consumed by mesh event loop */
 #define UI_ACTION_FLOOD_ADVERT      BIT(0)
@@ -54,6 +57,8 @@ LOG_MODULE_REGISTER(zephcore_ui_actions, CONFIG_ZEPHCORE_UI_ACTIONS_LOG_LEVEL);
 #define UI_ACTION_DISPLAY_ROTATE_SAVE BIT(13)
 #define UI_ACTION_INPUT_ROTATE_SAVE BIT(14)
 #define UI_ACTION_BLE_OTA_OPEN      BIT(15)
+#define UI_ACTION_NEARBY_REFRESH    BIT(17)
+#define UI_ACTION_NEARBY_ADVANCE    BIT(16)
 
 /* Module-local pointers, set by init */
 static CompanionMesh *s_mesh;
@@ -238,6 +243,31 @@ extern "C" uint32_t mesh_ble_ota_remaining_s(void)
 #endif
 }
 
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+static void publish_nearby(bool advance, bool interactive)
+{
+	static unsigned int selected;
+	struct ui_nearby_view view = {};
+	view.selected = selected;
+	const char *names[ADVERT_PATH_TABLE_SIZE];
+	unsigned int total = s_mesh->getDirectRepeaterNames(names);
+	ui_eink_nearby_build(&view, names, total, advance);
+	selected = view.selected;
+	ui_nearby_publish(&view, interactive);
+}
+
+extern "C" void ui_notify_nearby_changed(void)
+{
+	publish_nearby(false, false);
+}
+
+extern "C" void mesh_nearby_refresh(bool advance)
+{
+	atomic_or(&pending_ui_actions, advance ? UI_ACTION_NEARBY_ADVANCE : UI_ACTION_NEARBY_REFRESH);
+	k_event_post(s_mesh_events, s_mesh_event_ui_action);
+}
+#endif
+
 /* ========== Deferred action processing (runs on mesh thread) ========== */
 
 extern "C" void mesh_handle_ui_actions(void)
@@ -247,6 +277,12 @@ extern "C" void mesh_handle_ui_actions(void)
 	if (!s_mesh || actions == 0) {
 		return;
 	}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (actions & (UI_ACTION_NEARBY_REFRESH | UI_ACTION_NEARBY_ADVANCE)) {
+		publish_nearby(actions & UI_ACTION_NEARBY_ADVANCE, true);
+	}
+#endif
 
 	if (actions & (UI_ACTION_FLOOD_ADVERT | UI_ACTION_ZEROHOP_ADVERT)) {
 		bool flood = !!(actions & UI_ACTION_FLOOD_ADVERT);
