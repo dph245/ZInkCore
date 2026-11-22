@@ -46,6 +46,7 @@
 		led1 = &led_blue;
 		lora-tx-led = &led_blue;
 		sw0 = &user_button;
+		sw1 = &page_button;
 		watchdog0 = &wdt0;
 		buzzer = &buzzer;
 		gps-enable = &gps_enable_pin;

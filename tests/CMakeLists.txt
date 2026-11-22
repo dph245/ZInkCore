@@ -35,6 +35,7 @@ add_executable(zephcore_unit
   unit/gps_guard_tests.cpp
   unit/kiss_modem_tests.cpp
   unit/chat_contacts_tests.cpp
+  unit/eink_status_tests.cpp
   support/hash_capture.cpp
   support/identity_utils_boundary.cpp
   ${PRODUCTION}/src/Dispatcher.cpp
@@ -56,6 +57,7 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/ui/telemetry_text.cpp
   ${PRODUCTION}/helpers/gps_cli_text.cpp
   ${PRODUCTION}/helpers/gps_guard.cpp
+  ${PRODUCTION}/helpers/ui-button/eink_status.c
   ${PRODUCTION}/app/KissModem.cpp
 )
 target_compile_features(zephcore_unit PRIVATE cxx_std_17)
@@ -65,6 +67,7 @@ target_include_directories(zephcore_unit PRIVATE
   "${CMAKE_CURRENT_BINARY_DIR}" support unit ${PRODUCTION} ${PRODUCTION}/include ${PRODUCTION}/helpers ${PRODUCTION}/helpers/compat
   ${PRODUCTION}/lib/monocypher
   ${PRODUCTION}/adapters/radio
+  ${PRODUCTION}/helpers/ui
   ${PRODUCTION}/patches/zephyr-new/include ${PRODUCTION}/patches/zephyr-new/drivers/lora/lr11xx)
 if(MSVC)
   target_compile_options(zephcore_unit PRIVATE /W4)

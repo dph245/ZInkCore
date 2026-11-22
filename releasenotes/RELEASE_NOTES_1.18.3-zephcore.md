@@ -139,6 +139,9 @@ wristband every few minutes, which showed up as dropped Bluetooth connections.
 - **Heltec receive workaround stays enabled.** Boards using the Heltec `0x08B5` workaround now apply it while
   the radio is awake during configuration and retain it across warm sleep, including the AGC reset path.
   Previously it was written after receive started and was lost at the radio's first sleep.
+- **ThinkNode M1 Companion** opens on a dedicated e-paper status page for
+  battery level, radio readiness, and messages queued for the app. Press the
+  page button to navigate and the action button on Status to refresh.
 - **KISS modem: the encrypt command no longer overwrites memory.** A host that sent the
   `EncryptData` command with a plaintext longer than 192 bytes wrote past a buffer in the modem's
   memory. Plaintexts over 184 bytes, the most a packet can carry, are now refused with
