@@ -106,6 +106,9 @@ protected:
     // and the mesh is a static object, so the table starts zeroed.
   }
 
+  // ZEPHCORE: distinguish local contact import from a radio advert.
+  bool isImportedAdvert(const mesh::Packet* packet) const { return packet == _pendingLoopback; }
+
   void bootstrapRTCfromContacts();
 
   void resetContacts() {

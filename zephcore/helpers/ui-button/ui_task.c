@@ -65,6 +65,9 @@
 
 /* Mesh action wrappers (deferred to mesh event loop thread) */
 #include "ui_mesh_actions.h"
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#include "eink_nearby.h"
+#endif
 
 /* LED helpers defined in ui_common.c */
 extern void ui_led_flash_msg(void);
@@ -241,7 +244,46 @@ static inline bool eink_status_visible(void)
 #endif
 }
 
+static inline bool eink_nearby_visible(void)
+{
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	return ui_pages_current() == UI_PAGE_NEARBY;
+#else
+	return false;
+#endif
+}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+static struct k_spinlock nearby_lock;
+static struct ui_nearby_view nearby_view;
+static bool nearby_action_pressed;
+static uint32_t nearby_action_start;
+
+void ui_nearby_publish(const struct ui_nearby_view *view, bool interactive)
+{
+	k_spinlock_key_t key = k_spin_lock(&nearby_lock);
+	bool changed = ui_eink_nearby_set_view(&nearby_view, view);
+	k_spin_unlock(&nearby_lock, key);
+
+	if (!ui_initialized || !eink_nearby_visible()) {
+		return;
+	}
+	if (interactive) {
+		schedule_render();
+	} else if (changed && CONFIG_ZEPHCORE_UI_EINK_STATUS_UPDATE_MS > 0) {
+		k_work_schedule(&render_work, K_MSEC(CONFIG_ZEPHCORE_UI_EINK_STATUS_UPDATE_MS));
+	}
+}
+
+void ui_nearby_draw(void)
+{
+	k_spinlock_key_t key = k_spin_lock(&nearby_lock);
+	struct ui_nearby_view view = nearby_view;
+	k_spin_unlock(&nearby_lock, key);
+
+	ui_eink_nearby_draw(&view);
+}
+
 static void schedule_eink_status_update(void)
 {
 	if (ui_initialized && !splash_active && eink_status_visible() &&
@@ -290,6 +332,10 @@ static void action_page_enter(void)
 
 	switch (page) {
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	case UI_PAGE_NEARBY:
+		nearby_action_start = k_uptime_get_32();
+		nearby_action_pressed = true;
+		break;
 	case UI_PAGE_STATUS:
 		schedule_render();
 		break;
@@ -664,17 +710,27 @@ static void ui_input_cb(struct input_event *evt, void *user_data)
 		return;
 	}
 
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (code == INPUT_KEY_ENTER && !evt->value && nearby_action_pressed) {
+		nearby_action_pressed = false;
+		if (eink_nearby_visible()) {
+			mesh_nearby_refresh(ui_eink_nearby_advance_on_release(nearby_action_start,
+								    k_uptime_get_32()));
+		}
+	}
+#endif
+
 	/* Only handle key press events (value=1), not releases (value=0) */
 	if (!evt->value) {
 		return;
 	}
 
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
-	/* The e-paper home stays visible with its frontlight off. Its controls
+	/* The e-paper home and Nearby stay visible with its frontlight off. Its controls
 	 * remain active. Other pages consume the event that woke the display. */
 	if (!mc_display_is_on()) {
 		mc_display_on();
-		if (!eink_status_visible()) {
+		if (!eink_status_visible() && !eink_nearby_visible()) {
 			display_woken_pending = !is_ui_action_code(code);
 			schedule_render();
 			return;
@@ -913,7 +969,7 @@ void ui_notify(enum ui_event event)
 	 * Message notifications use buzzer + LED flash instead of waking the display. */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 #ifndef ZEPHCORE_REPEATER
-	if (!is_msg_event && !eink_status_visible()) {
+	if (!is_msg_event && !eink_status_visible() && !eink_nearby_visible()) {
 		mc_display_on();
 		schedule_render();
 	}
@@ -942,6 +998,10 @@ void ui_set_msg_count(uint16_t count)
 	}
 #endif
 
+	if (eink_nearby_visible()) {
+		return;
+	}
+
 	/* Always render when the display is already on (user is looking). */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 	if (mc_display_is_on()) {
@@ -967,7 +1027,7 @@ static void set_app_connected(bool connected)
 
 	s->app_connected = connected;
 
-	if (ui_initialized && !eink_status_visible()) {
+	if (ui_initialized && !eink_status_visible() && !eink_nearby_visible()) {
 		schedule_render();
 	}
 }
@@ -1090,7 +1150,7 @@ void ui_set_clock(uint32_t epoch)
 	bool source_changed = (src != last_src);
 	last_src = src;
 
-	if (now_valid && (!was_valid || source_changed) && !eink_status_visible()) {
+	if (now_valid && (!was_valid || source_changed) && !eink_status_visible() && !eink_nearby_visible()) {
 		schedule_render();
 	}
 }
@@ -1106,7 +1166,7 @@ void ui_set_tz(int16_t minutes)
 
 	/* EPD only redraws on demand, so a timezone change would otherwise not
 	 * appear until something else forced a repaint. */
-	if (!eink_status_visible()) {
+	if (!eink_status_visible() && !eink_nearby_visible()) {
 		schedule_render();
 	}
 }
@@ -1196,7 +1256,7 @@ void ui_set_link_transports(uint8_t mask)
 		return;
 	}
 	s->link_transports = mask;
-	if (ui_initialized && !eink_status_visible()) {
+	if (ui_initialized && !eink_status_visible() && !eink_nearby_visible()) {
 		schedule_render();
 	}
 }

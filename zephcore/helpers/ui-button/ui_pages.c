@@ -20,6 +20,7 @@
 #include "display.h"
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 #include "eink_status.h"
+#include "eink_nearby.h"
 #endif
 #include <helpers/buzzer_gate.h>
 #include <helpers/tz_offset.h>
@@ -171,6 +172,7 @@ static const enum ui_page active_pages[] = {
 static const enum ui_page active_pages[] = {
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 	UI_PAGE_STATUS,
+	UI_PAGE_NEARBY,
 #endif
 	UI_PAGE_MESSAGES,
 	UI_PAGE_RECENT,
@@ -1800,6 +1802,14 @@ struct ui_state *ui_pages_get_state(void)
 
 void ui_pages_render(void)
 {
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (ui_pages_current() == UI_PAGE_NEARBY) {
+		mc_display_clear();
+		ui_nearby_draw();
+		mc_display_finalize();
+		return;
+	}
+#endif
 	/* Refresh battery lazily — ADC only fires when the cached reading is
 	 * stale (≥30 s).  Render is event-driven, so during idle this never
 	 * runs.  Telemetry / stats paths bypass the cache entirely. */

@@ -28,6 +28,9 @@
 LOG_MODULE_REGISTER(zephcore_companion, CONFIG_ZEPHCORE_MAIN_LOG_LEVEL);
 
 #include "CompanionProtocol.h"
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#include "ui_mesh_actions.h"
+#endif
 
 /* UI notification helper => path_len extraction + uniform call through ui_task.h */
 #if ZEPHCORE_HAS_UI_TASK
@@ -697,7 +700,13 @@ void CompanionMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id,
 		_advert_prev.gps_lon = c->gps_lon;
 		memcpy(_advert_prev.name, c->name, sizeof(_advert_prev.name));
 	}
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	_advert_rx = packet;
+#endif
 	BaseChatMesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	_advert_rx = nullptr;
+#endif
 	_advert_prev.known = false;
 }
 
@@ -744,6 +753,14 @@ void CompanionMesh::onDiscoveredContact(ContactInfo &contact, bool is_new, uint8
 		/* path source is from inbound advert; upstream parser bounds it within
 		 * the packet payload.  AdvertPath::path is MAX_PATH_SIZE-sized. */
 		ap->path_len = mesh::Packet::copyPath(ap->path, path, MAX_PATH_SIZE, path_len);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+		bool was_direct = ap->direct_repeater;
+		ap->direct_repeater = isDirectRepeaterAdvert(*_advert_rx, contact.type,
+							    isImportedAdvert(_advert_rx));
+		if (was_direct || ap->direct_repeater) {
+			ui_notify_nearby_changed();
+		}
+#endif
 	}
 
 	// Send push notification
@@ -1664,6 +1681,19 @@ int CompanionMesh::getRecentlyHeard(AdvertPath dest[], int max_num)
 
 	return count;
 }
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+unsigned int CompanionMesh::getDirectRepeaterNames(const char *names[ADVERT_PATH_TABLE_SIZE]) const
+{
+	unsigned int count = 0;
+	for (const auto &advert : _advert_paths) {
+		if (advert.direct_repeater) {
+			names[count++] = advert.name;
+		}
+	}
+	return count;
+}
+#endif
 
 const AdvertPath *CompanionMesh::findAdvertPath(const uint8_t *pubkey_prefix, int prefix_len)
 {

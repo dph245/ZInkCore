@@ -1118,10 +1118,12 @@ E-paper (SSD16xx): the auto-off keeps the image and puts the controller in deep 
 
 ### 8.2 Pages (Button UI)
 
-On the ThinkNode M1 companion, the 200×200 e-paper status page comes first.
-It draws into the existing framebuffer and uses the existing button and redraw
-work. See [ThinkNode M1 e-paper status](THINKNODE_M1_EINK.md) for controls,
-refresh behavior, and the build comparison.
+On the ThinkNode M1 companion, the 200×200 e-paper Status and Nearby pages
+come first. Nearby projects the qualifying zero-hop repeater records from
+the companion's existing RAM advert-path table on the main thread and passes
+only the visible rows to the button UI. Both pages reuse the display work and
+framebuffer. See [ThinkNode M1 e-paper UI](THINKNODE_M1_EINK.md) for controls,
+reception evidence, refresh behavior, and the build comparison.
 
 **Companion** (up to 14 pages): Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), LEDs, Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
 
