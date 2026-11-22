@@ -61,7 +61,7 @@ add_executable(zephcore_unit
   unit/chat_contacts_tests.cpp
   unit/client_acl_tests.cpp
   unit/env_sensor_tests.cpp
-  unit/radiacode_tests.cpp
+  unit/eink_status_tests.cpp
   support/hash_capture.cpp
   support/identity_utils_boundary.cpp
   ${PRODUCTION}/src/Dispatcher.cpp
@@ -85,6 +85,7 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/gps_guard.cpp
   ${PRODUCTION}/helpers/ClientACL.cpp
   ${PRODUCTION}/helpers/compat/ZephyrFS.cpp
+  ${PRODUCTION}/helpers/ui-button/eink_status.c
   ${PRODUCTION}/app/KissModem.cpp
   ${PRODUCTION}/adapters/sensors/ZephyrEnvSensors.cpp
   ${PRODUCTION}/adapters/sensors/radiacode_proto.c
@@ -99,6 +100,7 @@ target_include_directories(zephcore_unit PRIVATE
   ${PRODUCTION}/lib/monocypher
   ${PRODUCTION}/adapters/radio
   ${PRODUCTION}/adapters/sensors
+  ${PRODUCTION}/helpers/ui
   ${PRODUCTION}/patches/zephyr-new/include ${PRODUCTION}/patches/zephyr-new/drivers/lora/lr11xx)
 function(zephcore_test_options target)
   if(MSVC)
