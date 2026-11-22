@@ -24,6 +24,9 @@ stranger in radio range could keep guessing as fast as the airtime allowed.
 
 ## Other changes
 
+- **ThinkNode M1 Companion** opens on a dedicated e-paper status page for
+  battery level, radio readiness, and messages queued for the app. Press the
+  page button to navigate and the action button on Status to refresh.
 - **KISS modem: the encrypt command no longer overwrites memory.** A host that sent the
   `EncryptData` command with a plaintext longer than 192 bytes wrote past a buffer in the modem's
   memory. Plaintexts over 184 bytes, the most a packet can carry, are now refused with

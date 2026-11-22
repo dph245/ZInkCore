@@ -3,6 +3,16 @@
   "profile": "quick",
   "cases": [
     {
+      "id": "UNIT-EINK-STATUS-001",
+      "name": "200x200 status home fits and shows queue, battery and radio state",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-STATUS-002",
+      "name": "Clock and transient radio activity leave the e-paper status frame unchanged",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
       "id": "UNIT-ADVERT-001",
       "name": "Independent advertisement vector",
       "source": "tests/unit/advert_tests.cpp"

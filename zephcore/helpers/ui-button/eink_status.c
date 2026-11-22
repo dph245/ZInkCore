@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: MIT */
+
+#include "eink_status.h"
+#include "ui_pages.h"
+#include "display.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static void draw_row(int y, const char *label, const char *value)
+{
+	const int margin = 10;
+	int right = mc_display_width() - margin;
+
+	mc_display_text(margin, y, label, false);
+	mc_display_text(right - mc_display_font_width() * (int)strlen(value), y, value, false);
+}
+
+void ui_eink_status_draw(const struct ui_state *state)
+{
+	char battery[sizeof("255%")];
+	char queued[sizeof("65535")];
+	const char *radio = "Unavailable";
+
+	if (state->lora_radio_ready) {
+		radio = state->lora_rx_duty_cycle ? "RX duty" : "Ready";
+	}
+
+	if (state->battery_mv) {
+		snprintf(battery, sizeof(battery), "%u%%", (unsigned)state->battery_pct);
+	} else {
+		strcpy(battery, "--");
+	}
+	snprintf(queued, sizeof(queued), "%u", (unsigned)state->msg_count);
+
+	mc_display_text(10, 12, "ZephCore Status", false);
+	mc_display_hline(10, 36, mc_display_width() - 20);
+
+	draw_row(54, "Battery", battery);
+	draw_row(88, "Radio", radio);
+	draw_row(122, "Queued msgs", queued);
+
+	mc_display_hline(10, 156, mc_display_width() - 20);
+	mc_display_text(10, 170, "Page / Refresh", false);
+}

@@ -1377,6 +1377,31 @@ config ZEPHCORE_UI_DESIGN_BUTTON
 	  design is not active. Disable to supply a custom ui_task.h
 	  implementation without touching this Kconfig.
 
+ZEPHCORE_DISPLAY_PATH := $(dt_chosen_path,$(DT_CHOSEN_ZEPHCORE_DISPLAY))
+ZEPHCORE_SSD1681_COMPAT := solomon,ssd1681
+
+config ZEPHCORE_UI_EINK_STATUS
+	bool "200x200 e-paper status home"
+	default y
+	depends on ZEPHCORE_ROLE_COMPANION && ZEPHCORE_UI_DISPLAY && ZEPHCORE_UI_DESIGN_BUTTON && ZEPHCORE_UI_BUTTONS
+	depends on $(dt_node_has_compat,$(ZEPHCORE_DISPLAY_PATH),$(ZEPHCORE_SSD1681_COMPAT))
+	depends on $(dt_node_int_prop_int,$(ZEPHCORE_DISPLAY_PATH),width) = 200
+	depends on $(dt_node_int_prop_int,$(ZEPHCORE_DISPLAY_PATH),height) = 200
+	depends on $(dt_alias_enabled,sw1)
+	help
+	  Show a status home on the 200x200 SSD1681 button UI when a second
+	  navigation key is declared in devicetree.
+
+config ZEPHCORE_UI_EINK_STATUS_UPDATE_MS
+	int "E-paper automatic status update batching window (ms)"
+	depends on ZEPHCORE_UI_EINK_STATUS
+	range 0 60000
+	default 5000
+	help
+	  Batch message count and radio readiness changes for this long
+	  before repainting the status page. Zero disables these automatic
+	  updates. Navigation and manual refresh use the normal button delay.
+
 config ZEPHCORE_UI_DESIGN_JOYSTICK
 	bool "Full companion UI (joystick or keyboard driven)"
 	default y if ZEPHCORE_ROLE_COMPANION && ZEPHCORE_UI_DISPLAY && ZEPHCORE_UI_BUTTONS && (ZEPHCORE_UI_JOYSTICK || ZEPHCORE_UI_KEYBOARD)
