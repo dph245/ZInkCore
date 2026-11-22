@@ -58,6 +58,7 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/gps_cli_text.cpp
   ${PRODUCTION}/helpers/gps_guard.cpp
   ${PRODUCTION}/helpers/ui-button/eink_status.c
+  ${PRODUCTION}/helpers/ui-button/eink_nearby.c
   ${PRODUCTION}/app/KissModem.cpp
 )
 target_compile_features(zephcore_unit PRIVATE cxx_std_17)

@@ -84,3 +84,65 @@ Darstellung und Tastengesten auf dem Gerät, tatsächliche Refreshzahl, Strom
 und Laufzeit wurden noch nicht am ThinkNode M1 gemessen. Das Ziel von ungefähr
 fünf Tagen bleibt ein Hardware-Messziel. Nearby und die Detailseite folgen
 als eigene Etappen.
+
+## Sprint 2: Nearby
+
+Die Seitentaste wechselt mit Einzeldruck von Status zu Nearby und mit
+Doppeldruck zurück. Auf Nearby liest ein kurzer Druck auf die Aktionstaste
+die gespeicherten Empfangsdaten erneut. Ab einer Sekunde Haltedauer rückt
+die Auswahl beim Loslassen um einen Eintrag vor. Die Anzeige zeigt bis zu
+neun Namen, wechselt am Ende des Ausschnitts zur nächsten Gruppe und springt
+nach dem letzten Eintrag zum ersten zurück. Die Reihenfolge folgt den Slots
+der vorhandenen Tabelle. Die Auswahl ist eine Zeilenposition und kann sich
+bei ersetzten Einträgen auf einen anderen Namen beziehen. Nearby bleibt bei
+ausgeschalteter Beleuchtung bedienbar.
+
+Die Quelle ist die RAM-Tabelle `_advert_paths` im Companion. Sie hält pro
+7-Byte-Schlüsselpräfix den zuletzt akzeptierten Advert-Pfad, den Namen und den
+lokalen Empfangszeitstempel `recv_timestamp`. Die Nearby-Kennzeichnung wird
+nur für einen signaturgeprüften Repeater-Advert gesetzt, der per Funk mit
+null Pfad-Hops empfangen wurde. Das umfasst reguläre Zero-Hop-Adverts und
+Flood-Adverts mit null Hops. Geteilte Adverts im Transport-Direct-Format,
+Transport-Floods mit `{0,0}` und lokale Kontaktimporte zählen nicht. Ein
+später akzeptierter Advert über einen Relay-Pfad entfernt die Kennzeichnung.
+
+`ContactInfo::last_advert_timestamp` ist der vom Sender signierte Zeitstempel.
+`lastmod` dient der Kontaktsynchronisation und kann sich beim Import oder
+Bearbeiten ändern. `out_path_len` beschreibt den gespeicherten Sendeweg. Die
+Nearby-Liste verwendet keines dieser Felder als Nachweis für direkten Empfang.
+
+Die Tabelle ist auf standardmäßig 16 Adverts aller Knotentypen begrenzt und
+wird beim Neustart geleert. Kontakte können in Nearby erscheinen, ohne in der
+Kontaktliste gespeichert zu sein. Die Firmware dedupliziert Adverts vor dem
+Eintrag in die Tabelle. Ein zuerst akzeptierter Relay-Pfad kann deshalb eine
+spätere Kopie desselben Adverts verdrängen. Nearby zeigt beobachteten
+Direktempfang nach MeshCore-Advert-Konvention und verwendet kein zusätzliches
+Ablaufintervall. Rückweg und aktuelle Erreichbarkeit sind aus den Daten nicht
+ableitbar. Die Routenmetadaten selbst sind nicht Teil der Advert-Signatur.
+
+Die Tabelle hält weder eine gültigkeitsmarkierte Position dieses Adverts noch
+einen sicher dem Eintrag zugeordneten SNR-Wert vor. Kontaktkoordinaten können
+aus einem älteren Advert oder einem Import stammen. Der Radioadapter führt
+SNR als letzte Empfangsmetrik, die sowohl im RX-Callback als auch beim
+Auslesen der RX-Warteschlange aktualisiert wird. Die Anzeige bleibt deshalb
+bei Name, Anzahl und Auswahl.
+
+Der Main-Thread stellt nur den sichtbaren Ausschnitt bereit. Ein geänderter
+sichtbarer Inhalt nutzt denselben einmaligen 5-Sekunden-Auftrag wie Status
+(konfigurierbar mit `CONFIG_ZEPHCORE_UI_EINK_STATUS_UPDATE_MS`). Unveränderte
+Ausschnitte lösen keinen automatischen Renderauftrag aus. Bei manueller
+Aktualisierung verhindert die vorhandene Frame-Signatur einen Refresh bei
+gleichen Zeichenoperationen. Der vorhandene CFB-Framebuffer und die
+Entghosting-Logik gelten auch für Nearby.
+
+| M1 Companion | Flash | Statischer RAM |
+| --- | ---: | ---: |
+| Meilenstein 1 (`17a2d99`) | 419.080 B | 221.728 B |
+| Mit Nearby | 420.148 B | 221.984 B |
+| Nearby gegenüber Meilenstein 1 | +1.068 B | +256 B |
+
+Vergleich aus vollständigen, frischen M1-Companion-Builds mit Zephyr SDK 1.0.1.
+138 Hosttests bestanden. Die neuen Tests prüfen die Null-Hop-Kriterien,
+leere Listen und Einzellisten, Scrollen und Umbruch, Namenskürzung, Darstellung
+ohne Positions- und SNR-Werte sowie unveränderte Ansichten. Panel-Refreshs und
+Tastengesten für Nearby wurden noch nicht auf einem ThinkNode M1 gemessen.
