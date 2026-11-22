@@ -29,7 +29,7 @@ fi
 # Move the finished image(s) of one build into firmware/ under the published name.
 package() {
     local platform=$1 target=$2 stem=$3 tag=$4
-    local out="firmware/$stem-$tag-$COMMIT_HASH"
+    local out="firmware/zinkcore-$stem-$tag-$COMMIT_HASH"
     case $platform in
         nrf)
             # UF2 for drag-and-drop, DFU .zip for the configurator.

@@ -37,13 +37,13 @@ LOG_MODULE_REGISTER(zephcore_usbd, CONFIG_ZEPHCORE_BOARD_LOG_LEVEL);
 
 #if defined(ZEPHCORE_REPEATER)
 #define ZEPHCORE_USB_PID         0x0004
-#define ZEPHCORE_USB_PRODUCT     "ZephCore Repeater"
+#define ZEPHCORE_USB_PRODUCT     "ZInkCore Repeater"
 #elif defined(ZEPHCORE_OBSERVER)
 #define ZEPHCORE_USB_PID         0x0005
-#define ZEPHCORE_USB_PRODUCT     "ZephCore Observer"
+#define ZEPHCORE_USB_PRODUCT     "ZInkCore Observer"
 #else
 #define ZEPHCORE_USB_PID         0x0006
-#define ZEPHCORE_USB_PRODUCT     "ZephCore Companion"
+#define ZEPHCORE_USB_PRODUCT     "ZInkCore Companion"
 #endif
 
 #define ZEPHCORE_USB_MAX_POWER   125   /* 250 mA in 2 mA units */
@@ -54,7 +54,7 @@ USBD_DEVICE_DEFINE(zephcore_usbd,
 		   ZEPHCORE_USB_VID, ZEPHCORE_USB_PID);
 
 USBD_DESC_LANG_DEFINE(zephcore_lang);
-USBD_DESC_MANUFACTURER_DEFINE(zephcore_mfr, "ZephCore");
+USBD_DESC_MANUFACTURER_DEFINE(zephcore_mfr, "ZInkCore");
 USBD_DESC_PRODUCT_DEFINE(zephcore_product, ZEPHCORE_USB_PRODUCT);
 USBD_DESC_SERIAL_NUMBER_DEFINE(zephcore_sn);
 
@@ -235,7 +235,7 @@ extern "C" int zephcore_usbd_init(void)
 
 	int err;
 
-	LOG_INF("Initializing ZephCore USB CDC ACM (" ZEPHCORE_USB_PRODUCT ")");
+	LOG_INF("Initializing ZInkCore USB CDC ACM (" ZEPHCORE_USB_PRODUCT ")");
 
 	err = usbd_add_descriptor(&zephcore_usbd, &zephcore_lang);
 	if (err) {
@@ -290,7 +290,7 @@ extern "C" int zephcore_usbd_init(void)
 	}
 
 	s_initialized = true;
-	LOG_INF("ZephCore USB CDC initialized");
+	LOG_INF("ZInkCore USB CDC initialized");
 	return 0;
 }
 

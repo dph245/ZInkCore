@@ -1,4 +1,4 @@
-# Building ZephCore
+# Building ZInkCore
 
 Everything about building from source: setup, every build variant, flashing, per-platform notes and the
 Kconfig options worth knowing. The short version is in the [README](../README.md#build-it-yourself).
@@ -94,7 +94,8 @@ west build -b wio_tracker_l1 zephcore/tools/formatter --pristine
 
 The release matrix is `build.sh` (`./build.sh nrf`, `./build.sh esp32 companions`, ...). Which boards it
 builds comes from the board manifests (`zephcore/boards/**/zephcore.yml`), and it adds no `-D` flags of its
-own, so a local build of the same board and role is the same firmware.
+own, so a local build of the same board and role is the same firmware. Release image names start with
+`zinkcore-` and include the board, role, and Git commit.
 
 ## Flashing and platform notes
 

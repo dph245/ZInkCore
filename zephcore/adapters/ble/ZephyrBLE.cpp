@@ -248,30 +248,31 @@ static int secure_nus_send(struct bt_conn *conn, const void *data, uint16_t len)
 
 static void build_device_name_and_adv(const char *name_from_prefs)
 {
+	char gap_name[DEVICE_NAME_MAX];
 	if (name_from_prefs && name_from_prefs[0]) {
-		/* Prepend "MeshCore-" prefix so apps that filter on it can find us */
-		snprintf(device_name, sizeof(device_name), "MeshCore-%s", name_from_prefs);
+		snprintf(gap_name, sizeof(gap_name), "MeshCore-%s", name_from_prefs);
 
-		/* Sanitize the advertised name to printable ASCII, in place: ':' and ';'
-		 * become '-', non-ASCII bytes are dropped (iOS blanks a name containing
-		 * any). The mesh node name is untouched. */
+		/* Sanitize the BLE name without changing the mesh node name. */
 		size_t w = 0;
-		for (size_t r = 0; device_name[r]; r++) {
-			unsigned char c = (unsigned char)device_name[r];
+		for (size_t r = 0; gap_name[r]; r++) {
+			unsigned char c = (unsigned char)gap_name[r];
 			if (c == ':' || c == ';') {
-				device_name[w++] = '-';
+				gap_name[w++] = '-';
 			} else if (c >= 0x20 && c < 0x7F) {
-				device_name[w++] = (char)c;
+				gap_name[w++] = (char)c;
 			}
-			/* else: drop control / non-ASCII (multi-byte UTF-8) bytes */
 		}
-		device_name[w] = '\0';
+		gap_name[w] = '\0';
 	} else {
-		/* Fallback - should never happen since prefs.node_name has default */
-		snprintf(device_name, sizeof(device_name), "MeshCore");
+		snprintf(gap_name, sizeof(gap_name), "MeshCore");
 	}
 
-	bt_set_name(device_name);
+	/* bt_set_name() stores the GAP name. Brand only the scan response. */
+	bt_set_name(gap_name);
+	static constexpr char prefix[] = "MeshCore-ZInkCore";
+	const char *suffix = gap_name + sizeof("MeshCore") - 1;
+	snprintf(device_name, sizeof(device_name), "%s%.*s", prefix,
+		 (int)(sizeof(device_name) - sizeof(prefix)), suffix);
 
 	ad[0].type = BT_DATA_FLAGS;
 	ad[0].data_len = 1;

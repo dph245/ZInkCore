@@ -318,7 +318,7 @@ bool ObserverMesh::handleCLI(const char *command, char *reply, int reply_size)
 			snprintf(reply, reply_size, "unknown");
 #endif
 		} else if (strcmp(key, "version") == 0) {
-			snprintf(reply, reply_size, "%s (%s)", FIRMWARE_VERSION, FIRMWARE_BUILD_DATE);
+			snprintf(reply, reply_size, "%s (%s)", ZINKCORE_VERSION_DESCRIPTION, FIRMWARE_BUILD_DATE);
 
 		} else if (strcmp(key, "radio") == 0) {
 			snprintf(reply, reply_size,
