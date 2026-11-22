@@ -18,6 +18,9 @@
 #include "ui_task.h"
 #include "ui_mesh_actions.h"
 #include "display.h"
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#include "eink_status.h"
+#endif
 #include <helpers/buzzer_gate.h>
 #include <helpers/tz_offset.h>
 
@@ -166,6 +169,9 @@ static const enum ui_page active_pages[] = {
 };
 #else
 static const enum ui_page active_pages[] = {
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	UI_PAGE_STATUS,
+#endif
 	UI_PAGE_MESSAGES,
 	UI_PAGE_RECENT,
 	UI_PAGE_RADIO,
@@ -1800,6 +1806,14 @@ void ui_pages_render(void)
 	ui_refresh_battery();
 
 	mc_display_clear();
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (ui_pages_current() == UI_PAGE_STATUS) {
+		ui_eink_status_draw(&state);
+		mc_display_finalize();
+		return;
+	}
+#endif
 
 	/* Tiny panels flash the page title briefly after a change, then fall
 	 * through to content on the follow-up render (scheduled by the UI task
