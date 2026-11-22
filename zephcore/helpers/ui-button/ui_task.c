@@ -176,20 +176,30 @@ static void render_work_handler(struct k_work *work)
 #endif
 }
 
+#ifdef CONFIG_ZEPHCORE_UI_DISPLAY
+static void show_home(void)
+{
+	if (IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS)) {
+		ui_pages_set(UI_PAGE_STATUS);
+		return;
+	}
+
+	mc_display_epd_full_reset();
+#ifdef ZEPHCORE_REPEATER
+	ui_pages_set(UI_PAGE_STATUS);
+#else
+	ui_pages_set(UI_PAGE_MESSAGES);
+#endif
+}
+#endif
+
 static void splash_work_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
 	splash_active = false;
 
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
-	mc_display_epd_full_reset();
-
-	/* Transition from splash to home page (first active page for this role) */
-#ifdef ZEPHCORE_REPEATER
-	ui_pages_set(UI_PAGE_STATUS);
-#else
-	ui_pages_set(UI_PAGE_MESSAGES);
-#endif
+	show_home();
 	k_work_reschedule(&render_work, K_NO_WAIT);
 #endif
 }
@@ -221,6 +231,25 @@ static void schedule_render(void)
 	k_work_reschedule(&render_work, K_MSEC(debounce));
 #endif
 }
+
+static inline bool eink_status_visible(void)
+{
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	return ui_pages_current() == UI_PAGE_STATUS;
+#else
+	return false;
+#endif
+}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+static void schedule_eink_status_update(void)
+{
+	if (ui_initialized && !splash_active && eink_status_visible() &&
+	    CONFIG_ZEPHCORE_UI_EINK_STATUS_UPDATE_MS > 0) {
+		k_work_schedule(&render_work, K_MSEC(CONFIG_ZEPHCORE_UI_EINK_STATUS_UPDATE_MS));
+	}
+}
+#endif
 
 /* ========== Button Action Functions ========== */
 /* Each action checks capabilities internally — no #ifdef in the switch. */
@@ -260,6 +289,11 @@ static void action_page_enter(void)
 	LOG_DBG("ENTER on page %d", page);
 
 	switch (page) {
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	case UI_PAGE_STATUS:
+		schedule_render();
+		break;
+#endif
 	case UI_PAGE_BLUETOOTH:
 		/* Toggle BLE on/off */
 		action_ble_toggle();
@@ -636,13 +670,15 @@ static void ui_input_cb(struct input_event *evt, void *user_data)
 	}
 
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
-	/* Display off: wake it and consume the event. Arm display_woken_pending only
-	 * if the consumed code is a raw one, whose action code arrives later. */
+	/* The e-paper home stays visible with its frontlight off. Its controls
+	 * remain active. Other pages consume the event that woke the display. */
 	if (!mc_display_is_on()) {
 		mc_display_on();
-		display_woken_pending = !is_ui_action_code(code);
-		schedule_render();
-		return;
+		if (!eink_status_visible()) {
+			display_woken_pending = !is_ui_action_code(code);
+			schedule_render();
+			return;
+		}
 	}
 
 	/* Reset auto-off timer on any button press */
@@ -654,13 +690,7 @@ static void ui_input_cb(struct input_event *evt, void *user_data)
 		k_work_cancel_delayable(&splash_work);
 		splash_active = false;
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
-		mc_display_epd_full_reset();
-
-#ifdef ZEPHCORE_REPEATER
-		ui_pages_set(UI_PAGE_STATUS);
-#else
-		ui_pages_set(UI_PAGE_MESSAGES);
-#endif
+		show_home();
 #endif
 		schedule_render();
 		return;
@@ -766,9 +796,11 @@ int ui_init(void)
 	if (ret == 0) {
 		LOG_INF("display ready");
 
-		/* Show splash screen */
+		/* Defer the home frame while the companion initializes its state. */
 		splash_active = true;
-		ui_pages_render_splash();
+		if (!IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS)) {
+			ui_pages_render_splash();
+		}
 
 		/* Start auto-off timer so display sleeps after timeout */
 		mc_display_reset_auto_off();
@@ -881,7 +913,7 @@ void ui_notify(enum ui_event event)
 	 * Message notifications use buzzer + LED flash instead of waking the display. */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 #ifndef ZEPHCORE_REPEATER
-	if (!is_msg_event) {
+	if (!is_msg_event && !eink_status_visible()) {
 		mc_display_on();
 		schedule_render();
 	}
@@ -902,6 +934,13 @@ void ui_set_msg_count(uint16_t count)
 	if (!ui_initialized) {
 		return;
 	}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (eink_status_visible()) {
+		schedule_eink_status_update();
+		return;
+	}
+#endif
 
 	/* Always render when the display is already on (user is looking). */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
@@ -928,7 +967,7 @@ static void set_app_connected(bool connected)
 
 	s->app_connected = connected;
 
-	if (ui_initialized) {
+	if (ui_initialized && !eink_status_visible()) {
 		schedule_render();
 	}
 }
@@ -959,6 +998,10 @@ void ui_set_radio_runtime(uint8_t sync_word,
 			  bool radio_ready, bool in_rx, bool tx_active)
 {
 	struct ui_state *s = get_state();
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	bool status_changed = s->lora_radio_ready != radio_ready ||
+			      (radio_ready && s->lora_rx_duty_cycle != rx_duty_cycle);
+#endif
 	bool changed = s->lora_sync_word != sync_word ||
 		       s->lora_preamble_len != preamble_len ||
 		       s->lora_rx_duty_cycle != rx_duty_cycle ||
@@ -972,6 +1015,12 @@ void ui_set_radio_runtime(uint8_t sync_word,
 	s->lora_radio_ready = radio_ready;
 	s->lora_in_rx = in_rx;
 	s->lora_tx_active = tx_active;
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (status_changed) {
+		schedule_eink_status_update();
+	}
+#endif
 
 	if (changed) {
 		schedule_render_auto();
@@ -1041,7 +1090,7 @@ void ui_set_clock(uint32_t epoch)
 	bool source_changed = (src != last_src);
 	last_src = src;
 
-	if (now_valid && (!was_valid || source_changed)) {
+	if (now_valid && (!was_valid || source_changed) && !eink_status_visible()) {
 		schedule_render();
 	}
 }
@@ -1057,7 +1106,9 @@ void ui_set_tz(int16_t minutes)
 
 	/* EPD only redraws on demand, so a timezone change would otherwise not
 	 * appear until something else forced a repaint. */
-	schedule_render();
+	if (!eink_status_visible()) {
+		schedule_render();
+	}
 }
 
 void ui_add_recent(const char *name, int16_t rssi, uint32_t age_s)
@@ -1145,7 +1196,7 @@ void ui_set_link_transports(uint8_t mask)
 		return;
 	}
 	s->link_transports = mask;
-	if (ui_initialized) {
+	if (ui_initialized && !eink_status_visible()) {
 		schedule_render();
 	}
 }
