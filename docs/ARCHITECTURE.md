@@ -400,7 +400,9 @@ The three native drivers share `zc_lora_timing.h`: the true LoRa bandwidths (`zc
 **RX Flow**:
 1. `lora_recv_async()` with callback. SX126x `recv_async` clears `IRQ_ALL` and resets the RX-busy signals on every fresh entry.
 2. ISR writes to 8-slot SPSC ring buffer (drops NEW packet on overflow).
-3. Main thread drains via `recvRaw()`.
+3. The main thread drains via `recvRaw()`, which publishes the dequeued
+   packet's RSSI and SNR to the last-reception getters. The callback writes
+   the measurements into the ring slot.
 
 **Config Caching**: Avoids redundant `lora_config()` calls. Fast-path for TX↔RX transitions when only direction differs. `recoverRxState()` clears the cache (`_config_cached = false`) so post-recovery RX goes through the full path.
 
@@ -1043,11 +1045,23 @@ E-paper (SSD16xx): the auto-off keeps the image and puts the controller in deep 
 ### 8.2 Pages (Button UI)
 
 On the ThinkNode M1 companion, the 200×200 e-paper Status and Nearby pages
-come first. Nearby projects the qualifying zero-hop repeater records from
-the companion's existing RAM advert-path table on the main thread and passes
-only the visible rows to the button UI. Both pages reuse the display work and
-framebuffer. See [ThinkNode M1 e-paper UI](THINKNODE_M1_EINK.md) for controls,
-reception evidence, refresh behavior, and the build comparison.
+come first. Nearby keeps up to 16 recent receptions in RAM. The parsed radio
+RX log hook observes the final hop of floods before deduplication. A unique
+repeater match for a two- or three-byte prefix uses the full public key.
+One-byte and unresolved hops are keyed by prefix. Accepted zero-hop repeater
+adverts also feed the list. The main thread orders the records by reception
+order, SNR or RSSI and passes the visible rows to the button UI. The RX hooks
+check the atomic page selection before collecting receptions. The main thread
+expires entries after 30 seconds of monotonic uptime since their last hit.
+A one-shot timer posts the next expiry to the main thread while Nearby is
+open. Leaving stops the timer, and opening prunes expired rows before
+publishing the view. Nearby reserves one value column for the active sort.
+Holding the action button for at least one second and releasing advances
+the list by one nine-row page, wrapping to the first page after the last.
+The reception age is calculated when the screen renders. Both pages reuse
+the display work and framebuffer.
+See [ThinkNode M1 e-paper UI](THINKNODE_M1_EINK.md) for controls, reception
+evidence, refresh behavior, and the build comparison.
 
 **Companion** (up to 14 pages): Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), LEDs, Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
 

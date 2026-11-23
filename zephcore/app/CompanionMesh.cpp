@@ -753,15 +753,17 @@ void CompanionMesh::onDiscoveredContact(ContactInfo &contact, bool is_new, uint8
 		/* path source is from inbound advert; upstream parser bounds it within
 		 * the packet payload.  AdvertPath::path is MAX_PATH_SIZE-sized. */
 		ap->path_len = mesh::Packet::copyPath(ap->path, path, MAX_PATH_SIZE, path_len);
-#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-		bool was_direct = ap->direct_repeater;
-		ap->direct_repeater = isDirectRepeaterAdvert(*_advert_rx, contact.type,
-							    isImportedAdvert(_advert_rx));
-		if (was_direct || ap->direct_repeater) {
-			ui_notify_nearby_changed();
-		}
-#endif
 	}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (ui_nearby_visible() &&
+	    isDirectRepeaterAdvert(*_advert_rx, contact.type, isImportedAdvert(_advert_rx))) {
+		_nearby_repeaters.heardAdvert(contact.id.pub_key, contact.name,
+					     (int16_t)_radio->getLastRSSI(), (int8_t)_radio->getLastSNR(),
+					     k_uptime_get());
+		ui_notify_nearby_changed();
+	}
+#endif
 
 	// Send push notification
 	if (is_new) {
@@ -1265,6 +1267,22 @@ uint8_t CompanionMesh::onContactRequest(const ContactInfo &contact, uint32_t sen
 void CompanionMesh::logRx(mesh::Packet *pkt, int len, float score)
 {
 	packet_log_rx(getLogDateTime(), pkt, _radio->getLastRSSI(), score, _radio->getEstAirtimeFor(len));
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	const uint8_t *last = ui_nearby_visible() ? NearbyHop::lastFloodHop(*pkt) : nullptr;
+	if (last) {
+		NearbyHop hop{last, pkt->getPathHashSize()};
+		ContactInfo contact;
+		auto contacts = startContactsIterator();
+		while (contacts.hasNext(this, contact)) {
+			hop.consider(contact);
+		}
+		if (ui_nearby_visible()) {
+			_nearby_repeaters.heardHop(hop, (int16_t)_radio->getLastRSSI(), (int8_t)_radio->getLastSNR(),
+						  k_uptime_get());
+			ui_notify_nearby_changed();
+		}
+	}
+#endif
 }
 
 void CompanionMesh::logTx(mesh::Packet *pkt, int)
@@ -1679,19 +1697,6 @@ int CompanionMesh::getRecentlyHeard(AdvertPath dest[], int max_num)
 
 	return count;
 }
-
-#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-unsigned int CompanionMesh::getDirectRepeaterNames(const char *names[ADVERT_PATH_TABLE_SIZE]) const
-{
-	unsigned int count = 0;
-	for (const auto &advert : _advert_paths) {
-		if (advert.direct_repeater) {
-			names[count++] = advert.name;
-		}
-	}
-	return count;
-}
-#endif
 
 const AdvertPath *CompanionMesh::findAdvertPath(const uint8_t *pubkey_prefix, int prefix_len)
 {
