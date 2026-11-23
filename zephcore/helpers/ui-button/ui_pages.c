@@ -30,6 +30,7 @@
 #include <ZephyrEnvSensors.h>
 
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -199,8 +200,8 @@ static const enum ui_page active_pages[] = {
 
 #define ACTIVE_PAGE_COUNT ((int)(sizeof(active_pages) / sizeof(active_pages[0])))
 
-/* Current index into active_pages[] */
-static int current_page_idx;
+/* Page selection is also read by the mesh thread. */
+static atomic_t current_page_idx;
 
 /* ========== Helper: local wall clock ==========
  *
@@ -334,11 +335,12 @@ static void render_page_indicator(void)
 	int dot_spacing = 10;
 	int total_width = (total - 1) * dot_spacing;
 	int start_x = (DISP_W - total_width) / 2;
+	int selected = atomic_get(&current_page_idx);
 
 	for (int i = 0; i < total; i++) {
 		int x = start_x + i * dot_spacing;
 
-		if (i == current_page_idx) {
+		if (i == selected) {
 			/* Current page: filled 3x3 block */
 			if (color) {
 				mc_display_color_fill_rect(x - 2, DOTS_Y - 1, 5, 5,
@@ -627,7 +629,7 @@ static const char *tiny_page_title(enum ui_page p)
 
 static void render_tiny_title(void)
 {
-	const char *title = tiny_page_title(active_pages[current_page_idx]);
+	const char *title = tiny_page_title(ui_pages_current());
 	int rows = (state.battery_mv > 0) ? 2 : 1;
 
 	draw_centered(centered_row(0, rows), title);
@@ -1802,8 +1804,9 @@ struct ui_state *ui_pages_get_state(void)
 
 void ui_pages_render(void)
 {
+	enum ui_page page = ui_pages_current();
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-	if (ui_pages_current() == UI_PAGE_NEARBY) {
+	if (page == UI_PAGE_NEARBY) {
 		mc_display_clear();
 		ui_nearby_draw();
 		mc_display_finalize();
@@ -1818,7 +1821,7 @@ void ui_pages_render(void)
 	mc_display_clear();
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-	if (ui_pages_current() == UI_PAGE_STATUS) {
+	if (page == UI_PAGE_STATUS) {
 		ui_eink_status_draw(&state);
 		mc_display_finalize();
 		return;
@@ -1836,8 +1839,6 @@ void ui_pages_render(void)
 
 	render_top_bar();
 	render_page_indicator();
-
-	enum ui_page page = active_pages[current_page_idx];
 
 	if (page < UI_PAGE_COUNT && renderers[page]) {
 		renderers[page]();
@@ -1885,26 +1886,40 @@ void ui_pages_render_splash(void)
 	mc_display_finalize();
 }
 
+static void select_page(int index)
+{
+	enum ui_page page = active_pages[index];
+	state.current_page = page;
+	int previous = atomic_set(&current_page_idx, index);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if ((active_pages[previous] == UI_PAGE_NEARBY) != (page == UI_PAGE_NEARBY)) {
+		mesh_nearby_refresh();
+	}
+#else
+	ARG_UNUSED(previous);
+#endif
+}
+
 void ui_pages_next(void)
 {
 	state.shutdown_confirm_time = 0;  /* Reset confirmation on navigate */
 	tiny_flash_kick();
-	current_page_idx++;
-	if (current_page_idx >= ACTIVE_PAGE_COUNT) {
-		current_page_idx = 0;
+	int next = atomic_get(&current_page_idx) + 1;
+	if (next >= ACTIVE_PAGE_COUNT) {
+		next = 0;
 	}
-	state.current_page = active_pages[current_page_idx];
+	select_page(next);
 }
 
 void ui_pages_prev(void)
 {
 	state.shutdown_confirm_time = 0;  /* Reset confirmation on navigate */
 	tiny_flash_kick();
-	current_page_idx--;
-	if (current_page_idx < 0) {
-		current_page_idx = ACTIVE_PAGE_COUNT - 1;
+	int previous = atomic_get(&current_page_idx) - 1;
+	if (previous < 0) {
+		previous = ACTIVE_PAGE_COUNT - 1;
 	}
-	state.current_page = active_pages[current_page_idx];
+	select_page(previous);
 }
 
 void ui_pages_set(enum ui_page page)
@@ -1913,19 +1928,17 @@ void ui_pages_set(enum ui_page page)
 	/* Find page in active list, fall back to first active page */
 	for (int i = 0; i < ACTIVE_PAGE_COUNT; i++) {
 		if (active_pages[i] == page) {
-			current_page_idx = i;
-			state.current_page = page;
+			select_page(i);
 			return;
 		}
 	}
 	/* Page not in active list — go to first active page */
-	current_page_idx = 0;
-	state.current_page = active_pages[0];
+	select_page(0);
 }
 
 enum ui_page ui_pages_current(void)
 {
-	return active_pages[current_page_idx];
+	return active_pages[atomic_get(&current_page_idx)];
 }
 
 void ui_pages_set_node_name(const char *name)

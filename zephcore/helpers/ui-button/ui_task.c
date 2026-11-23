@@ -244,14 +244,17 @@ static inline bool eink_status_visible(void)
 #endif
 }
 
-static inline bool eink_nearby_visible(void)
-{
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+bool ui_nearby_visible(void)
+{
 	return ui_pages_current() == UI_PAGE_NEARBY;
-#else
-	return false;
-#endif
 }
+#else
+static inline bool ui_nearby_visible(void)
+{
+	return false;
+}
+#endif
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 static struct k_spinlock nearby_lock;
@@ -265,7 +268,7 @@ void ui_nearby_publish(const struct ui_nearby_view *view, bool interactive)
 	bool changed = ui_eink_nearby_set_view(&nearby_view, view);
 	k_spin_unlock(&nearby_lock, key);
 
-	if (!ui_initialized || !eink_nearby_visible()) {
+	if (!ui_initialized || !ui_nearby_visible()) {
 		return;
 	}
 	if (interactive) {
@@ -281,7 +284,7 @@ void ui_nearby_draw(void)
 	struct ui_nearby_view view = nearby_view;
 	k_spin_unlock(&nearby_lock, key);
 
-	ui_eink_nearby_draw(&view);
+	ui_eink_nearby_draw(&view, k_uptime_get());
 }
 
 static void schedule_eink_status_update(void)
@@ -301,7 +304,9 @@ static void action_page_next(void)
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 	ui_pages_next();
 #endif
-	schedule_render();
+	if (!ui_nearby_visible()) {
+		schedule_render();
+	}
 }
 
 static void action_page_prev(void)
@@ -309,7 +314,9 @@ static void action_page_prev(void)
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 	ui_pages_prev();
 #endif
-	schedule_render();
+	if (!ui_nearby_visible()) {
+		schedule_render();
+	}
 }
 
 /* Forward declarations for page-enter dispatch */
@@ -710,9 +717,9 @@ static void ui_input_cb(struct input_event *evt, void *user_data)
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 	if (code == INPUT_KEY_ENTER && !evt->value && nearby_action_pressed) {
 		nearby_action_pressed = false;
-		if (eink_nearby_visible()) {
-			mesh_nearby_refresh(ui_eink_nearby_advance_on_release(nearby_action_start,
-								    k_uptime_get_32()));
+		if (ui_nearby_visible()) {
+			mesh_nearby_action(ui_eink_nearby_advance_on_release(nearby_action_start,
+									   k_uptime_get_32()));
 		}
 	}
 #endif
@@ -727,7 +734,7 @@ static void ui_input_cb(struct input_event *evt, void *user_data)
 	 * remain active. Other pages consume the event that woke the display. */
 	if (!mc_display_is_on()) {
 		mc_display_on();
-		if (!eink_status_visible() && !eink_nearby_visible()) {
+		if (!eink_status_visible() && !ui_nearby_visible()) {
 			display_woken_pending = !is_ui_action_code(code);
 			schedule_render();
 			return;
@@ -966,7 +973,7 @@ void ui_notify(enum ui_event event)
 	 * Message notifications use buzzer + LED flash instead of waking the display. */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 #ifndef ZEPHCORE_REPEATER
-	if (!is_msg_event && !eink_status_visible() && !eink_nearby_visible()) {
+	if (!is_msg_event && !eink_status_visible() && !ui_nearby_visible()) {
 		mc_display_on();
 		schedule_render();
 	}
@@ -995,7 +1002,7 @@ void ui_set_msg_count(uint16_t count)
 	}
 #endif
 
-	if (eink_nearby_visible()) {
+	if (ui_nearby_visible()) {
 		return;
 	}
 
@@ -1024,7 +1031,7 @@ static void set_app_connected(bool connected)
 
 	s->app_connected = connected;
 
-	if (ui_initialized && !eink_status_visible() && !eink_nearby_visible()) {
+	if (ui_initialized && !eink_status_visible() && !ui_nearby_visible()) {
 		schedule_render();
 	}
 }
@@ -1147,7 +1154,7 @@ void ui_set_clock(uint32_t epoch)
 	bool source_changed = (src != last_src);
 	last_src = src;
 
-	if (now_valid && (!was_valid || source_changed) && !eink_status_visible() && !eink_nearby_visible()) {
+	if (now_valid && (!was_valid || source_changed) && !eink_status_visible() && !ui_nearby_visible()) {
 		schedule_render();
 	}
 }
@@ -1163,7 +1170,7 @@ void ui_set_tz(int16_t minutes)
 
 	/* EPD only redraws on demand, so a timezone change would otherwise not
 	 * appear until something else forced a repaint. */
-	if (!eink_status_visible() && !eink_nearby_visible()) {
+	if (!eink_status_visible() && !ui_nearby_visible()) {
 		schedule_render();
 	}
 }
@@ -1253,7 +1260,7 @@ void ui_set_link_transports(uint8_t mask)
 		return;
 	}
 	s->link_transports = mask;
-	if (ui_initialized && !eink_status_visible() && !eink_nearby_visible()) {
+	if (ui_initialized && !eink_status_visible() && !ui_nearby_visible()) {
 		schedule_render();
 	}
 }

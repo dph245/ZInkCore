@@ -19,12 +19,12 @@
     },
     {
       "id": "UNIT-EINK-NEARBY-002",
-      "name": "Single repeater with no position or SNR shows its name and selection",
+      "name": "Single repeater shows its name and active sort value without paging",
       "source": "tests/unit/eink_status_tests.cpp"
     },
     {
       "id": "UNIT-EINK-NEARBY-003",
-      "name": "Nearby scrolls through all entries, wraps and handles removals",
+      "name": "Nearby advances by one page per hold, wraps and handles removals",
       "source": "tests/unit/eink_status_tests.cpp"
     },
     {
@@ -35,6 +35,36 @@
     {
       "id": "UNIT-EINK-NEARBY-005",
       "name": "Only eligible zero-hop repeater adverts count regardless of raw SNR",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-006",
+      "name": "Nearby sorts latest samples by reception order, SNR or RSSI",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-007",
+      "name": "Nearby retains one latest measurement per full key and evicts the oldest",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-008",
+      "name": "Nearby takes the last one- to three-byte flood hop",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-009",
+      "name": "Nearby formats and groups known, unknown and ambiguous hop prefixes",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-010",
+      "name": "Nearby expires each entry 30 seconds after its latest reception",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
+      "id": "UNIT-EINK-NEARBY-011",
+      "name": "Nearby uses one value column and maximizes name width for each sort",
       "source": "tests/unit/eink_status_tests.cpp"
     },
     {
