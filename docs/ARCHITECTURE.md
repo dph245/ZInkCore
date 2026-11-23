@@ -999,6 +999,9 @@ Hardware buttons → Zephyr input subsystem → Longpress filter → Multi-tap f
 ```
 
 Color TFT panels (T114, T096, Wireless Tracker) are wrapped as 1bpp displays for CFB via the `zephcore,mono-tft` shim (`display_mono_tft.c`).
+Both the 6×8 font and the 10×16 font selected by
+`CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT` support the display charset's Latin-1
+and additional Latin letter slots.
 
 ### 8.2 Pages (Button UI)
 
@@ -1139,6 +1142,7 @@ Applied automatically at CMake configure time; a failed patch aborts the configu
 | 0010-uarte-pm-suspend-bounded-rxto-wait | MEDIUM | Bounds the nRF UARTE STOPRX/RXTO spin on PM suspend; unbounded upstream, wedges the mesh thread |
 | 0017-wifi-esp32-rx-never-block | MEDIUM | ESP32 Wi-Fi RX callback drops a frame instead of waiting 100 ms for a net buffer; the wait livelocked RX under load |
 | 0019-usb-cdc-acm-poll-out-flush | MEDIUM | USB CDC ACM: a full TX buffer is handed to the stack from `poll_out()` and `fifo_fill()`, and only the current buffer counts as free space while the bus is suspended. Without it console bursts are cut at 64 bytes and a companion can hang on its first reply after boot |
+| 0020-cfb-large-font-extended-charset | LOW | Extends the 10×16 CFB font to match the ZephCore display charset when large text is enabled |
 
 **One patch per file.** No upstream file is touched by more than one patch, so
 apply order is irrelevant and no patch can be anchored inside another's added
