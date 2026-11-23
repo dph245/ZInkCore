@@ -1116,6 +1116,9 @@ Hardware buttons → Zephyr input subsystem → Longpress filter → Multi-tap f
 ```
 
 Color TFT panels (T114, T096, Wireless Tracker) are wrapped as 1bpp displays for CFB via the `zephcore,mono-tft` shim (`display_mono_tft.c`).
+Both the 6×8 font and the 10×16 font selected by
+`CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT` support the display charset's Latin-1
+and additional Latin letter slots.
 
 E-paper (SSD16xx): the auto-off keeps the image and puts the controller in deep sleep (`ssd16xx_deep_sleep()`, patch 0009); a frame drawn while off wakes it and it sleeps again after. Upstream's `GxEPDDisplay::turnOff()` hibernate (#3793).
 
@@ -1259,6 +1262,7 @@ Applied automatically at CMake configure time; a failed patch aborts the configu
 | 0019-usb-cdc-acm-poll-out-flush | MEDIUM | USB CDC ACM: a full TX buffer is handed to the stack from `poll_out()` and `fifo_fill()`, and only the current buffer counts as free space while the bus is suspended. Without it console bursts are cut at 64 bytes and a companion can hang on its first reply after boot |
 | 0020-sensor-ina219-suspend-power-down | LOW | INA219 PM suspend writes power-down mode (6 uA typ) instead of ADC-off (0.7 mA typ) |
 | 0021-lora-radio-hooks | **HIGH** | Hooks in upstream's shared LoRa operation handling (`lora_radio.c`) for the SX126x, LR11xx and LR20xx, and the build of `lora_radio_zc.c`: interrupt work queue per radio, exported op primitives, CAD op slot, microsecond duty-cycle periods, RX re-armed before the callback, failed receptions delivered (ADR 0016) |
+| 0022-cfb-large-font-extended-charset | LOW | Extends the 10×16 CFB font to match the ZephCore display charset when large text is enabled |
 
 **One patch per file.** No upstream file is touched by more than one patch, so
 apply order is irrelevant and no patch can be anchored inside another's added
