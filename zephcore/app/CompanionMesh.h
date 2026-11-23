@@ -6,6 +6,9 @@
 #pragma once
 
 #include "AdvertPath.h"
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#include "NearbyRepeaters.h"
+#endif
 #include <helpers/BaseChatMesh.h>
 #include <helpers/BaseSerialInterface.h>
 #include <helpers/MeshTimeSync.h>
@@ -166,7 +169,7 @@ public:
 
 	int getRecentlyHeard(AdvertPath dest[], int max_num);
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-	unsigned int getDirectRepeaterNames(const char *names[ADVERT_PATH_TABLE_SIZE]) const;
+	NearbyRepeaters &getNearbyRepeaters() { return _nearby_repeaters; }
 #endif
 	const AdvertPath *findAdvertPath(const uint8_t *pubkey_prefix, int prefix_len);
 
@@ -321,6 +324,7 @@ private:
 
 	AdvertPath _advert_paths[ADVERT_PATH_TABLE_SIZE];
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	NearbyRepeaters _nearby_repeaters;
 	const mesh::Packet *_advert_rx = nullptr;
 #endif
 

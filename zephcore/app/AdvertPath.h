@@ -11,9 +11,6 @@ struct AdvertPath {
 	char name[32];
 	uint32_t recv_timestamp;
 	uint8_t path[MAX_PATH_SIZE];
-#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-	bool direct_repeater;
-#endif
 };
 
 inline bool isDirectRepeaterAdvert(const mesh::Packet &packet, uint8_t type, bool imported)
