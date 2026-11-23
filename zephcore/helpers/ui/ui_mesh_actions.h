@@ -43,8 +43,10 @@ void ui_mesh_actions_init(struct k_event *mesh_events, uint32_t mesh_event_ui_ac
 void mesh_handle_ui_actions(void);
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+bool ui_nearby_visible(void);
+void mesh_nearby_refresh(void);
 void ui_notify_nearby_changed(void);
-void mesh_nearby_refresh(bool advance);
+void mesh_nearby_action(bool advance);
 #endif
 
 /**

@@ -83,55 +83,59 @@ Die Kontrollbuilds umfassen den ThinkNode-M1-Repeater und den LilyGo-T-Echo-Comp
 Die Statusseite und die Tasten-Navigation aus Meilenstein 1 wurden auf einem
 ThinkNode M1 getestet. Refreshzahl, Strom und Laufzeit bleiben Hardware-Messziele.
 
-## Sprint 2: Nearby
+## Nearby
 
 Die Seitentaste wechselt mit Einzeldruck von Status zu Nearby und mit
-Doppeldruck zurück. Auf Nearby liest ein kurzer Druck auf die Aktionstaste
-die gespeicherten Empfangsdaten erneut. Ab einer Sekunde Haltedauer rückt
-die Auswahl beim Loslassen um einen Eintrag vor. Die Anzeige zeigt bis zu
-neun Namen, wechselt am Ende des Ausschnitts zur nächsten Gruppe und springt
-nach dem letzten Eintrag zum ersten zurück. Die Reihenfolge folgt den Slots
-der vorhandenen Tabelle. Die Auswahl ist eine Zeilenposition und kann sich
-bei ersetzten Einträgen auf einen anderen Namen beziehen. Nearby bleibt bei
-ausgeschalteter Beleuchtung bedienbar.
+Doppeldruck zurück. Auf Nearby wechselt ein kurzer Druck auf die Aktionstaste
+zwischen `NEW` (zuletzt gehört), `SNR` (höchster SNR zuerst) und `RSSI`
+(stärkstes Signal zuerst). Bei gleichen Signalwerten steht der neuere Empfang
+zuerst. Wenn mehr als neun Einträge vorliegen, zeigt der Kopf die Seitennummer.
+Die Aktionstaste mindestens eine Sekunde halten und loslassen blättert zur
+nächsten Seite. Nach der letzten Seite folgt wieder die erste. Die Anzeige
+zeigt bis zu neun Zeilen mit einer Wertespalte.
+`NEW` zeigt das Empfangsalter in Sekunden, `SNR` das Signal-Rausch-Verhältnis
+in dB und `RSSI` die Signalstärke in dBm. Das Empfangsalter wird bei jedem
+regulären Zeichnen der Seite berechnet. Ein `~` markiert einen gekürzten Namen.
+Nearby bleibt bei ausgeschalteter Beleuchtung bedienbar.
 
-Die Quelle ist die RAM-Tabelle `_advert_paths` im Companion. Sie hält pro
-7-Byte-Schlüsselpräfix den zuletzt akzeptierten Advert-Pfad, den Namen und den
-lokalen Empfangszeitstempel `recv_timestamp`. Die Nearby-Kennzeichnung wird
-nur für einen signaturgeprüften Repeater-Advert gesetzt, der per Funk mit
-null Pfad-Hops empfangen wurde. Das umfasst reguläre Zero-Hop-Adverts und
-Flood-Adverts mit null Hops. Geteilte Adverts im Transport-Direct-Format,
-Transport-Floods mit `{0,0}` und lokale Kontaktimporte zählen nicht. Ein
-später akzeptierter Advert über einen Relay-Pfad entfernt die Kennzeichnung.
+Nearby wertet bei jedem per Funk empfangenen Flood-Paket den letzten
+Pfad-Hop aus, auch bei Transport-Floods. Das geschieht vor der Mesh-Deduplizierung.
+Der letzte Hop bezeichnet das Relais, das den unmittelbar empfangenen Flood
+weitergeleitet hat. Direktpfade beschreiben den weiteren Sendeweg. TRACE
+verwendet ein eigenes Pfadformat. Bei einem Zero-Hop-Paket kann ein akzeptierter,
+signaturgeprüfter Repeater-Advert weiterhin einen Eintrag liefern.
 
-`ContactInfo::last_advert_timestamp` ist der vom Sender signierte Zeitstempel.
-`lastmod` dient der Kontaktsynchronisation und kann sich beim Import oder
-Bearbeiten ändern. `out_path_len` beschreibt den gespeicherten Sendeweg. Die
-Nearby-Liste verwendet keines dieser Felder als Nachweis für direkten Empfang.
+Wie in PocketMonitor wird ein Zwei- oder Drei-Byte-Präfix nur bei genau einem
+passenden Kontakt vom Typ Repeater aufgelöst. Auch andere Kontakttypen zählen
+bei der Mehrdeutigkeitsprüfung. Bei unbekannten Hops zeigt Nearby die auf dem
+Funkweg vorhandenen Präfixbytes in Hex, bis zu drei Bytes. Ein-Byte-Präfixe
+tragen immer ein `?`. Ist ein Name zuordenbar, erscheint zum Beispiel
+`Beta (9B?)`. Zusätze wie Hash oder Trefferzahl stehen in derselben Zeile.
 
-Die Tabelle ist auf standardmäßig 16 Adverts aller Knotentypen begrenzt und
-wird beim Neustart geleert. Kontakte können in Nearby erscheinen, ohne in der
-Kontaktliste gespeichert zu sein. Die Firmware dedupliziert Adverts vor dem
-Eintrag in die Tabelle. Ein zuerst akzeptierter Relay-Pfad kann deshalb eine
-spätere Kopie desselben Adverts verdrängen. Nearby zeigt beobachteten
-Direktempfang nach MeshCore-Advert-Konvention und verwendet kein zusätzliches
-Ablaufintervall. Rückweg und aktuelle Erreichbarkeit sind aus den Daten nicht
-ableitbar. Die Routenmetadaten selbst sind nicht Teil der Advert-Signatur.
+Die RAM-Tabelle hält bis zu 16 Einträge. Aufgelöste Zwei- und Drei-Byte-Hops
+und direkte Repeater-Adverts werden anhand des vollständigen öffentlichen
+Schlüssels zusammengeführt. Ein-Byte-Hops und nicht aufgelöste Hops bekommen
+einen Eintrag pro Präfix. Bei voller Tabelle verdrängt ein neuer Eintrag den
+ältesten. Jeder Empfang verlängert die Anzeigedauer dieses Eintrags auf
+30 Sekunden ab Empfang. Die Frist verwendet die monotone Laufzeit.
+SNR und RSSI stammen aus dem RX-Ringpuffer-Eintrag des jeweiligen Pakets.
 
-Die Tabelle hält weder eine gültigkeitsmarkierte Position dieses Adverts noch
-einen sicher dem Eintrag zugeordneten SNR-Wert vor. Kontaktkoordinaten können
-aus einem älteren Advert oder einem Import stammen. Der Radioadapter führt
-SNR als letzte Empfangsmetrik, die sowohl im RX-Callback als auch beim
-Auslesen der RX-Warteschlange aktualisiert wird. Die Anzeige bleibt deshalb
-bei Name, Anzahl und Auswahl.
+Nearby wertet Empfangsdaten nur aus, solange die Seite ausgewählt ist.
+Ein Einmal-Timer meldet den nächsten Ablauf auch bei Funkstille. Beim
+Verlassen wird der Timer gestoppt. Beim erneuten Öffnen werden abgelaufene
+Einträge vor der Anzeige entfernt. Die Seite bleibt auf dem E-Paper bei
+ausgeschalteter Frontbeleuchtung aktiv.
 
 Der Main-Thread stellt nur den sichtbaren Ausschnitt bereit. Ein geänderter
-sichtbarer Inhalt nutzt denselben einmaligen 5-Sekunden-Auftrag wie Status
-(konfigurierbar mit `CONFIG_ZEPHCORE_UI_EINK_STATUS_UPDATE_MS`). Unveränderte
-Ausschnitte lösen keinen automatischen Renderauftrag aus. Bei manueller
-Aktualisierung verhindert die vorhandene Frame-Signatur einen Refresh bei
-gleichen Zeichenoperationen. Der vorhandene CFB-Framebuffer und die
-Entghosting-Logik gelten auch für Nearby.
+sichtbarer Inhalt aus neuen Empfängen nutzt denselben einmaligen
+5-Sekunden-Auftrag wie Status (konfigurierbar mit
+`CONFIG_ZEPHCORE_UI_EINK_STATUS_UPDATE_MS`). Beim Öffnen und beim Ablauf
+eines Eintrags greift die normale Render-Entprellung von 200 ms. Die
+Frame-Signatur verhindert einen Panel-Refresh bei gleichen
+Zeichenoperationen. Der vorhandene CFB-Framebuffer und die Entghosting-Logik
+gelten auch für Nearby.
+
+### Ursprünglicher Nearby-Build
 
 | M1 Companion | Flash | Statischer RAM |
 | --- | ---: | ---: |
@@ -167,3 +171,17 @@ Wio Tracker L1 Companion und RAK4631 Room Server. Der ergänzende XIAO
 ESP32-C3 Observer-Build erreichte die Konfiguration, die lokal
 `esptool >= 5.0.2` benötigt. Die Sprint-2-Firmware wurde nicht auf einem
 Gerät ausgeführt.
+
+### Nearby mit Last-Hop-Zuordnung, SNR und RSSI
+
+| M1 Companion | Flash | Statischer RAM |
+| --- | ---: | ---: |
+| 0.2.0 vor Empfangsverlauf und Sortierung (`1784139`) | 420.256 B | 221.984 B |
+| Nearby mit Last-Hop-Zuordnung, 30-Sekunden-Fenster und einer Wertespalte | 422.092 B | 223.648 B |
+| Differenz | +1.836 B | +1.664 B |
+
+Beide M1-Companion-Builds verwenden dieselben west-Module, Zephyr
+`f2c2b38702dd9318c9fc724a8704dbbe71f34388` und Zephyr SDK 1.0.1.
+Kontrollbuilds für ThinkNode M1 Repeater und LilyGo T-Echo Companion sind
+abgeschlossen. 144 Hosttests bestanden regulär und unter ASan/UBSan
+(LeakSanitizer deaktiviert). Die neue Anzeige wurde ohne Hardware geprüft.

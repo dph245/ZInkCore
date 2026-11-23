@@ -3,6 +3,7 @@
 #include "test.h"
 
 #include <app/AdvertPath.h>
+#include <app/NearbyRepeaters.h>
 #include <helpers/ui-button/eink_nearby.h>
 #include <helpers/ui-button/eink_status.h>
 #include <helpers/ui-button/ui_pages.h>
@@ -130,94 +131,305 @@ extern "C" void utf8_to_latin1(char *dst, const char *src, size_t size)
 TEST(eink_nearby_empty, "UNIT-EINK-NEARBY-001", "Empty Nearby viewport shows a count and an explanation")
 {
 	ui_nearby_view view{};
-	view.selected = 42;
+	view.page = 42;
 	ui_eink_nearby_build(&view, nullptr, 0, true);
 	drawn.clear();
-	ui_eink_nearby_draw(&view);
-	CHECK(contains("Nearby (0)"));
+	ui_eink_nearby_draw(&view, 0);
+	CHECK(contains("Nearby (0) NEW"));
 	CHECK(contains("No direct"));
 	CHECK(contains("repeaters heard"));
 	CHECK(!contains(">"));
-	CHECK(view.selected == 0);
+	CHECK(view.page == 0);
 }
 
-TEST(eink_nearby_single, "UNIT-EINK-NEARBY-002", "Single repeater with no position or SNR shows its name and selection")
+TEST(eink_nearby_single, "UNIT-EINK-NEARBY-002", "Single repeater shows its name and active sort value without paging")
 {
-	const char *names[] = {"Hilltop"};
+	ui_nearby_reception receptions[] = {{"Hilltop", -130, -4, "", 2000}};
 	ui_nearby_view view{};
-	ui_eink_nearby_build(&view, names, 1, true);
+	ui_eink_nearby_build(&view, receptions, 1, true);
 	drawn.clear();
-	ui_eink_nearby_draw(&view);
-	CHECK(drawn.size() == 3);
-	CHECK(contains("Nearby (1)"));
+	ui_eink_nearby_draw(&view, 6700);
+	CHECK(contains("Nearby (1) NEW"));
 	CHECK(contains("Hilltop"));
-	CHECK(contains(">"));
+	CHECK(!contains(">"));
+	CHECK(contains("Tap sort"));
+	CHECK(!contains("Tap sort Hold next"));
+	CHECK(view.page == 0);
+	CHECK(contains("4s"));
+	CHECK(!contains("-130"));
+	CHECK(!contains("-4"));
 }
 
-TEST(eink_nearby_scroll, "UNIT-EINK-NEARBY-003", "Nearby scrolls through all entries, wraps and handles removals")
+TEST(eink_nearby_scroll, "UNIT-EINK-NEARBY-003", "Nearby advances by one page per hold, wraps and handles removals")
 {
 	CHECK(!ui_eink_nearby_advance_on_release(2000, 2999));
 	CHECK(ui_eink_nearby_advance_on_release(2000, 3000));
 	CHECK(!ui_eink_nearby_advance_on_release(UINT32_MAX - 499, 499));
 	CHECK(ui_eink_nearby_advance_on_release(UINT32_MAX - 499, 500));
 
-	const char *names[] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"};
+	ui_nearby_reception receptions[] = {{"A", -100, 0, "", 0}, {"B", -100, 0, "", 0}, {"C", -100, 0, "", 0},
+		{"D", -100, 0, "", 0}, {"E", -100, 0, "", 0}, {"F", -100, 0, "", 0}, {"G", -100, 0, "", 0},
+		{"H", -100, 0, "", 0}, {"I", -100, 0, "", 0}, {"J", -100, 0, "", 0}, {"K", -100, 0, "", 0}};
 	ui_nearby_view view{};
-	ui_eink_nearby_build(&view, names, 11, false);
+	ui_eink_nearby_build(&view, receptions, 11, false);
 
 	drawn.clear();
-	ui_eink_nearby_draw(&view);
-	CHECK(contains("Nearby (11)"));
+	ui_eink_nearby_draw(&view, 0);
+	CHECK(contains("Nearby 11 NEW 1/2"));
+	CHECK(contains("A"));
 	CHECK(contains("I"));
 	CHECK(!contains("J"));
-	CHECK(contains("Hold: next"));
+	CHECK(!contains(">"));
+	CHECK(contains("Tap sort Hold next"));
 
-	for (int i = 0; i < UI_NEARBY_ROWS; i++) {
-		ui_eink_nearby_build(&view, names, 11, true);
-	}
+	ui_eink_nearby_build(&view, receptions, 11, true);
 	drawn.clear();
-	ui_eink_nearby_draw(&view);
+	ui_eink_nearby_draw(&view, 0);
+	CHECK(contains("Nearby 11 NEW 2/2"));
 	CHECK(!contains("I"));
 	CHECK(contains("J"));
 	CHECK(contains("K"));
-	CHECK(contains(">"));
-	CHECK(view.selected == 9);
+	CHECK(!contains(">"));
+	CHECK(view.page == 1);
 
-	ui_eink_nearby_build(&view, names, 11, true);
-	CHECK(view.selected == 10);
-	ui_eink_nearby_build(&view, names, 11, true);
-	CHECK(view.selected == 0);
-	view.selected = 10;
-	ui_eink_nearby_build(&view, names, 2, false);
-	CHECK(view.selected == 0);
+	ui_eink_nearby_build(&view, receptions, 11, true);
+	CHECK(view.page == 0);
+	ui_eink_nearby_build(&view, receptions, 11, true);
+	ui_eink_nearby_build(&view, receptions, 10, false);
+	CHECK(view.page == 1);
+	CHECK(std::strcmp(view.rows[0].name, "J") == 0);
+	ui_eink_nearby_build(&view, receptions, 9, false);
+	CHECK(view.page == 0);
+	CHECK(std::strcmp(view.rows[0].name, "A") == 0);
+	ui_eink_nearby_build(&view, receptions, 11, true);
+	CHECK(view.page == 1);
 }
 
 TEST(eink_nearby_stable, "UNIT-EINK-NEARBY-004", "Long names fit and changes outside the viewport do not request a redraw")
 {
-	const char *names[] = {"Very long repeater name ABCDEFG", "B", "C", "D", "E", "F",
-			      "G", "H", "I", "J"};
+	ui_nearby_reception receptions[] = {{"Very long repeater name ABCDEFG", INT16_MIN, INT8_MIN, "", 0},
+		{"B", -100, 0, "", 0}, {"C", -100, 0, "", 0}, {"D", -100, 0, "", 0}, {"E", -100, 0, "", 0},
+		{"F", -100, 0, "", 0}, {"G", -100, 0, "", 0}, {"H", -100, 0, "", 0}, {"I", -100, 0, "", 0},
+		{"J", -100, 0, "", 0}};
 	ui_nearby_view current{}, next{};
-	ui_eink_nearby_build(&next, names, 10, false);
+	ui_eink_nearby_build(&next, receptions, 10, false);
 	CHECK(ui_eink_nearby_set_view(&current, &next));
 
 	drawn.clear();
-	ui_eink_nearby_draw(&current);
-	CHECK(contains("Very long rep..."));
+	ui_eink_nearby_draw(&current, 0);
+	CHECK(contains("Very long repea~"));
+	CHECK(contains("0s"));
 	const auto previous = drawn;
 
-	names[0] = "Very long repeater other suffix";
-	names[9] = "Outside viewport";
-	ui_eink_nearby_build(&next, names, 10, false);
+	receptions[0].name = "Very long repeater other suffix";
+	receptions[9] = {"Outside viewport", -30, 16, "", 0};
+	ui_eink_nearby_build(&next, receptions, 10, false);
 	CHECK(!ui_eink_nearby_set_view(&current, &next));
 	drawn.clear();
-	ui_eink_nearby_draw(&next);
+	ui_eink_nearby_draw(&next, 0);
 	CHECK(drawn.size() == previous.size());
 	CHECK(std::equal(drawn.begin(), drawn.end(), previous.begin(), [](const Text &a, const Text &b) {
 		return a.x == b.x && a.y == b.y && a.value == b.value;
 	}));
 
-	ui_eink_nearby_build(&next, names, 10, true);
+	receptions[0].rssi = -110;
+	ui_eink_nearby_build(&next, receptions, 10, false);
+	CHECK(!ui_eink_nearby_set_view(&current, &next));
+	receptions[0].heard_ms = 1000;
+	ui_eink_nearby_build(&next, receptions, 10, false);
 	CHECK(ui_eink_nearby_set_view(&current, &next));
+
+	ui_eink_nearby_build(&next, receptions, 10, true);
+	CHECK(ui_eink_nearby_set_view(&current, &next));
+}
+
+TEST(eink_nearby_sort, "UNIT-EINK-NEARBY-006", "Nearby sorts latest samples by reception order, SNR or RSSI")
+{
+	const ui_nearby_reception latest[] = {{"Newest", -105, 2, "", 0}, {"Strong", -68, -4, "", 0}, {"Clean", -90, 2, "", 0}};
+	const char *expected[][3] = {
+		{"Newest", "Strong", "Clean"},
+		{"Newest", "Clean", "Strong"},
+		{"Strong", "Clean", "Newest"},
+	};
+	ui_nearby_reception receptions[3];
+	ui_nearby_view view{};
+
+	for (auto sort : {UI_NEARBY_RECENT, UI_NEARBY_SNR, UI_NEARBY_RSSI}) {
+		std::copy(std::begin(latest), std::end(latest), receptions);
+		view.sort = sort;
+		ui_eink_nearby_build(&view, receptions, 3, false);
+		for (unsigned int i = 0; i < 3; ++i) {
+			CHECK(std::strcmp(view.rows[i].name, expected[sort][i]) == 0);
+		}
+	}
+	drawn.clear();
+	ui_eink_nearby_draw(&view, 0);
+	CHECK(contains("Nearby (3) RSSI"));
+}
+
+TEST(eink_nearby_value_column, "UNIT-EINK-NEARBY-011", "Nearby uses one value column and maximizes name width for each sort")
+{
+	ui_nearby_reception reception{"LongRepeater12345", INT16_MIN, INT8_MIN, "", 500};
+	const char *names[] = {"LongRepeater123~", "LongRepeater12~", "LongRepeater~"};
+	const char *values[] = {"29s", "-128", "-32768"};
+	ui_nearby_view view{};
+	for (auto sort : {UI_NEARBY_RECENT, UI_NEARBY_SNR, UI_NEARBY_RSSI}) {
+		view.sort = sort;
+		ui_eink_nearby_build(&view, &reception, 1, false);
+		drawn.clear();
+		ui_eink_nearby_draw(&view, 29999);
+		CHECK(contains(names[sort]));
+		CHECK(contains(values[sort]));
+		for (auto other : {UI_NEARBY_RECENT, UI_NEARBY_SNR, UI_NEARBY_RSSI}) {
+			if (other != sort) {
+				CHECK(!contains(values[other]));
+			}
+		}
+	}
+	reception.qualifier = " (9B?)";
+	ui_eink_nearby_build(&view, &reception, 1, false);
+	drawn.clear();
+	ui_eink_nearby_draw(&view, 29999);
+	CHECK(contains("LongRe~ (9B?)"));
+}
+
+TEST(eink_nearby_history, "UNIT-EINK-NEARBY-007", "Nearby retains one latest measurement per full key and evicts the oldest")
+{
+	NearbyRepeaters history;
+	uint8_t key[PUB_KEY_SIZE] = {};
+	const char name[32] = "Repeater";
+	for (unsigned int i = 0; i < NearbyRepeaters::capacity; ++i) {
+		key[PUB_KEY_SIZE - 1] = i;
+		history.heardAdvert(key, name, -120, -4, 0);
+	}
+	CHECK(history.count() == NearbyRepeaters::capacity);
+	CHECK(history.entries()[0].pubkey[PUB_KEY_SIZE - 1] == NearbyRepeaters::capacity - 1);
+
+	const char renamed[32] = "New name";
+	key[PUB_KEY_SIZE - 1] = 0;
+	history.heardAdvert(key, renamed, -85, 0, 0);
+	CHECK(history.count() == NearbyRepeaters::capacity);
+	CHECK(history.entries()[0].pubkey[PUB_KEY_SIZE - 1] == 0);
+	CHECK(std::strcmp(history.entries()[0].name, renamed) == 0);
+	CHECK(history.entries()[0].rssi == -85);
+	CHECK(history.entries()[0].snr == 0);
+
+	key[PUB_KEY_SIZE - 1] = NearbyRepeaters::capacity;
+	history.heardAdvert(key, name, -95, 8, 0);
+	CHECK(history.count() == NearbyRepeaters::capacity);
+	CHECK(history.entries()[0].pubkey[PUB_KEY_SIZE - 1] == NearbyRepeaters::capacity);
+	CHECK(history.entries()[1].pubkey[PUB_KEY_SIZE - 1] == 0);
+	CHECK(history.entries()[NearbyRepeaters::capacity - 1].pubkey[PUB_KEY_SIZE - 1] == 2);
+}
+
+TEST(eink_nearby_last_hop, "UNIT-EINK-NEARBY-008", "Nearby takes the last one- to three-byte flood hop")
+{
+	mesh::Packet packet{};
+	packet.header = ROUTE_TYPE_FLOOD;
+	for (uint8_t size : {1, 2, 3}) {
+		packet.setPathHashSizeAndCount(size, 2);
+		packet.path[size] = 0x9B;
+		const uint8_t *last = NearbyHop::lastFloodHop(packet);
+		CHECK(last == packet.path + size);
+		CHECK(*last == 0x9B);
+	}
+	packet.header = ROUTE_TYPE_TRANSPORT_FLOOD;
+	CHECK(NearbyHop::lastFloodHop(packet) == packet.path + 3);
+	packet.header = ROUTE_TYPE_DIRECT;
+	CHECK(NearbyHop::lastFloodHop(packet) == nullptr);
+	packet.header = ROUTE_TYPE_FLOOD | (PAYLOAD_TYPE_TRACE << PH_TYPE_SHIFT);
+	CHECK(NearbyHop::lastFloodHop(packet) == nullptr);
+	packet.header = ROUTE_TYPE_FLOOD;
+	packet.path_len = 0x80;
+	CHECK(NearbyHop::lastFloodHop(packet) == nullptr);
+	packet.path_len = 0xC1;
+	CHECK(NearbyHop::lastFloodHop(packet) == nullptr);
+}
+
+TEST(eink_nearby_attribution, "UNIT-EINK-NEARBY-009", "Nearby formats and groups known, unknown and ambiguous hop prefixes")
+{
+	ContactInfo repeater{};
+	repeater.type = ADV_TYPE_REPEATER;
+	repeater.id.pub_key[0] = 0x9B;
+	repeater.id.pub_key[1] = 0x22;
+	strcpy(repeater.name, "Beta");
+	ContactInfo client = repeater;
+	client.type = ADV_TYPE_CHAT;
+	client.id.pub_key[2] = 0xFF;
+	NearbyRepeaters history;
+	for (uint8_t size : {2, 3}) {
+		NearbyHop known{repeater.id.pub_key, size};
+		known.consider(repeater);
+		history.heardHop(known, -80, -3, 0);
+		CHECK(std::strcmp(history.entries()[0].name, "Beta") == 0);
+		CHECK(history.entries()[0].key_size == PUB_KEY_SIZE);
+	}
+	CHECK(history.count() == 1);
+	history.heardAdvert(repeater.id.pub_key, repeater.name, -90, -5, 0);
+	CHECK(history.count() == 1);
+
+	NearbyHop short_hop{repeater.id.pub_key, 1};
+	short_hop.consider(repeater);
+	history.heardHop(short_hop, -70, 1, 0);
+	CHECK(history.count() == 2);
+	const auto &entry = history.entries()[0];
+	CHECK(entry.key_size == 1);
+	CHECK(std::strcmp(entry.name, "Beta") == 0);
+	CHECK(std::strcmp(entry.qualifier, " (9B?)") == 0);
+	ui_nearby_reception receptions[] = {{entry.name, entry.rssi, entry.snr, entry.qualifier, entry.heard_ms}};
+	ui_nearby_view view{};
+	ui_eink_nearby_build(&view, receptions, 1, false);
+	drawn.clear();
+	ui_eink_nearby_draw(&view, 0);
+	CHECK(contains("Beta (9B?)"));
+	CHECK(contains("0s"));
+
+	short_hop.consider(client);
+	history.heardHop(short_hop, -75, -2, 0);
+	CHECK(history.count() == 2);
+	CHECK(std::strcmp(entry.name, "9B") == 0);
+	CHECK(std::strcmp(entry.qualifier, " (2?)") == 0);
+	NearbyHop non_repeater{client.id.pub_key, 3};
+	non_repeater.consider(client);
+	history.heardHop(non_repeater, -100, -6, 0);
+	CHECK(std::strcmp(entry.name, "9B22FF") == 0);
+	CHECK(!entry.qualifier[0]);
+	const uint8_t unknown[] = {0xDD, 0x22, 0xAB};
+	for (uint8_t size : {1, 2, 3}) {
+		history.heardHop(NearbyHop{unknown, size}, -110, -8, 0);
+		CHECK(entry.key_size == size);
+		CHECK(std::strcmp(entry.name, size == 1 ? "DD" : size == 2 ? "DD22" : "DD22AB") == 0);
+		CHECK(std::strcmp(entry.qualifier, size == 1 ? "?" : "") == 0);
+	}
+}
+
+TEST(eink_nearby_expiry, "UNIT-EINK-NEARBY-010", "Nearby expires each entry 30 seconds after its latest reception")
+{
+	NearbyRepeaters history;
+	const uint8_t a[] = {0xAB};
+	const uint8_t b[] = {0xCD};
+	const uint8_t c[] = {0xEF};
+	constexpr int64_t start = (1LL << 32) - 1000;
+
+	CHECK(history.nextExpiry() == 0);
+	history.heardHop(NearbyHop{a, 1}, -80, 1, start);
+	history.heardHop(NearbyHop{b, 1}, -70, 0, start + 500);
+	history.heardHop(NearbyHop{c, 1}, -120, -5, start + 500);
+	CHECK(history.nextExpiry() == start + 30000);
+	history.heardHop(NearbyHop{a, 1}, -60, 3, start + 1000);
+	CHECK(history.count() == 3);
+	CHECK(history.nextExpiry() == start + 30500);
+	CHECK(!history.expire(start + 30499));
+	CHECK(history.count() == 3);
+	CHECK(history.expire(start + 30500));
+	CHECK(history.count() == 1);
+	CHECK(history.entries()[0].pubkey[0] == a[0]);
+	CHECK(history.entries()[0].rssi == -60);
+	CHECK(history.nextExpiry() == start + 31000);
+	CHECK(history.expire(start + (1LL << 32) + 31000));
+	CHECK(history.count() == 0);
+	CHECK(history.nextExpiry() == 0);
+	CHECK(!history.expire(start + (1LL << 32) + 31000));
 }
 
 TEST(eink_nearby_evidence, "UNIT-EINK-NEARBY-005", "Only eligible zero-hop repeater adverts count regardless of raw SNR")
