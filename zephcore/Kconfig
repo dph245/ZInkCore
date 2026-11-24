@@ -1304,17 +1304,12 @@ config ZEPHCORE_DISPLAY_EPD_FULL_REFRESH_INTERVAL
 	  Ignored on non-EPD displays (OLED/TFT never ghost).
 
 config ZEPHCORE_DISPLAY_LARGE_FONT
-	bool "Use a larger built-in CFB font"
+	bool "Use large display text"
 	default n
 	depends on ZEPHCORE_UI_DISPLAY && CHARACTER_FRAMEBUFFER_USE_DEFAULT_FONTS
 	help
-	  Select the smallest Zephyr built-in CFB font whose height is
-	  >= 16 pixels (typically the 10x16 font).  Intended for larger
-	  e-paper panels (T-Echo, ThinkNode M1) where the default 6x8
-	  glyph is too small to read comfortably.  The ui_pages.c layout
-	  auto-centers its content rows using the active font height, so
-	  no per-page changes are needed.  Requires Zephyr's default CFB
-	  fonts to be compiled in (CONFIG_CHARACTER_FRAMEBUFFER_USE_DEFAULT_FONTS).
+	  Select the bold 8x16 CFB font and enlarge text on RGB pages.
+	  Intended for displays where the default 6x8 font is too small.
 
 config ZEPHCORE_DISPLAY_MONO_TFT
 	bool "Monochrome TFT wrapper (MONO01 => RGB565)"

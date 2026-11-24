@@ -16,7 +16,7 @@
 namespace {
 
 constexpr int panel_size = 200;
-constexpr int font_width = 10;
+int font_width = 10;
 constexpr int font_height = 16;
 
 struct Text {
@@ -291,6 +291,31 @@ TEST(eink_nearby_value_column, "UNIT-EINK-NEARBY-011", "Nearby uses one value co
 	drawn.clear();
 	ui_eink_nearby_draw(&view, 29999);
 	CHECK(contains("LongRe~ (9B?)"));
+}
+
+TEST(eink_nearby_compact_font, "UNIT-EINK-NEARBY-012", "Nearby fits more of each name at 8 pixels per character")
+{
+	ui_nearby_reception reception{"LangerRepeatername123456789", INT16_MIN, INT8_MIN, "", 500};
+	const char *names[] = {"LangerRepeatername1~", "LangerRepeatername~", "LangerRepeaterna~"};
+	const char *values[] = {"29s", "-128", "-32768"};
+	ui_nearby_view view{};
+	font_width = 8;
+	for (auto sort : {UI_NEARBY_RECENT, UI_NEARBY_SNR, UI_NEARBY_RSSI}) {
+		view.sort = sort;
+		ui_eink_nearby_build(&view, &reception, 1, false);
+		drawn.clear();
+		ui_eink_nearby_draw(&view, 29999);
+		CHECK(contains(names[sort]));
+		CHECK(contains(values[sort]));
+		CHECK(drawn.back().x + static_cast<int>(std::strlen(values[sort])) * font_width == panel_size);
+	}
+
+	reception.qualifier = " (9B?)";
+	ui_eink_nearby_build(&view, &reception, 1, false);
+	drawn.clear();
+	ui_eink_nearby_draw(&view, 29999);
+	CHECK(contains("LangerRepe~ (9B?)"));
+	font_width = 10;
 }
 
 TEST(eink_nearby_history, "UNIT-EINK-NEARBY-007", "Nearby retains one latest measurement per full key and evicts the oldest")

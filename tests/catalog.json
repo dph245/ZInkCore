@@ -68,6 +68,11 @@
       "source": "tests/unit/eink_status_tests.cpp"
     },
     {
+      "id": "UNIT-EINK-NEARBY-012",
+      "name": "Nearby fits more of each name at 8 pixels per character",
+      "source": "tests/unit/eink_status_tests.cpp"
+    },
+    {
       "id": "UNIT-ADVERT-001",
       "name": "Independent advertisement vector",
       "source": "tests/unit/advert_tests.cpp"

@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
+enum { LEFT_MARGIN = 10 };
+
 static int signal(const struct ui_nearby_reception *reception, enum ui_nearby_sort sort)
 {
 	return sort == UI_NEARBY_SNR ? reception->snr : reception->rssi;
@@ -38,7 +40,11 @@ static void format_label(char *label, size_t width, const char *name, const char
 void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_reception receptions[],
 			  unsigned int total, bool advance)
 {
-	static const unsigned int name_width[] = {UI_NEARBY_NAME_WIDTH, 15, 13};
+	static const int value_columns[] = {
+		[UI_NEARBY_RECENT] = sizeof("99s") - 1,
+		[UI_NEARBY_SNR] = sizeof("-128") - 1,
+		[UI_NEARBY_RSSI] = sizeof("-32768") - 1,
+	};
 	/* A stable sort preserves reception order when signal values match. */
 	if (view->sort != UI_NEARBY_RECENT) {
 		for (unsigned int i = 1; i < total; ++i) {
@@ -61,6 +67,18 @@ void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_receptio
 	view->total = total;
 	memset(view->rows, 0, sizeof(view->rows));
 
+	int font_width = mc_display_font_width();
+	if (!font_width) {
+		return;
+	}
+	int name_width = (mc_display_width() - LEFT_MARGIN) / font_width - value_columns[view->sort];
+	if (name_width < 2) {
+		return;
+	}
+	if (name_width >= (int)sizeof(view->rows[0].name)) {
+		name_width = sizeof(view->rows[0].name) - 1;
+	}
+
 	unsigned int first = view->page * UI_NEARBY_ROWS;
 	for (unsigned int i = 0; i < UI_NEARBY_ROWS && first + i < total; ++i) {
 		const struct ui_nearby_reception *reception = &receptions[first + i];
@@ -70,7 +88,7 @@ void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_receptio
 		row->value = view->sort == UI_NEARBY_RECENT ? reception->heard_ms : signal(reception, view->sort);
 		utf8_to_latin1(name, reception->name, sizeof(name));
 		const char *text = name[0] ? name : "Unnamed";
-		format_label(row->name, name_width[view->sort], text, reception->qualifier);
+		format_label(row->name, name_width, text, reception->qualifier);
 	}
 }
 
@@ -97,13 +115,13 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 		snprintf(heading, sizeof(heading), "Nearby (%u) %s", view->total, sort_labels[view->sort]);
 	}
 
-	mc_display_text(10, 2, heading, false);
-	mc_display_hline(10, 20, mc_display_width() - 20);
-	mc_display_text(10, 184, pages > 1 ? "Tap sort Hold next" : "Tap sort", false);
+	mc_display_text(LEFT_MARGIN, 2, heading, false);
+	mc_display_hline(LEFT_MARGIN, 20, mc_display_width() - 2 * LEFT_MARGIN);
+	mc_display_text(LEFT_MARGIN, 184, pages > 1 ? "Tap sort Hold next" : "Tap sort", false);
 
 	if (!view->total) {
-		mc_display_text(10, 57, "No direct", false);
-		mc_display_text(10, 77, "repeaters heard", false);
+		mc_display_text(LEFT_MARGIN, 57, "No direct", false);
+		mc_display_text(LEFT_MARGIN, 77, "repeaters heard", false);
 		return;
 	}
 
@@ -112,7 +130,7 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 		const struct ui_nearby_row *row = &view->rows[i];
 		char value[sizeof("-32768")];
 		int y = 24 + i * 18;
-		mc_display_text(10, y, row->name, false);
+		mc_display_text(LEFT_MARGIN, y, row->name, false);
 		int length;
 		if (view->sort == UI_NEARBY_RECENT) {
 			int64_t age_ms = now_ms - row->value;
@@ -121,6 +139,6 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 		} else {
 			length = snprintf(value, sizeof(value), "%d", (int)row->value);
 		}
-		mc_display_text(200 - length * mc_display_font_width(), y, value, false);
+		mc_display_text(mc_display_width() - length * mc_display_font_width(), y, value, false);
 	}
 }

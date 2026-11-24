@@ -739,6 +739,10 @@ if(CONFIG_ZEPHCORE_UI_DISPLAY)
   )
 endif()
 
+if(CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT)
+  target_sources(app PRIVATE helpers/ui/cfb_font_0816.c)
+endif()
+
 if(CONFIG_ZEPHCORE_DISPLAY_MONO_TFT)
   target_sources(app PRIVATE
     helpers/ui/display_mono_tft.c
