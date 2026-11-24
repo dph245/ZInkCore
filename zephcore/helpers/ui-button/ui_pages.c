@@ -111,7 +111,7 @@ static inline int ui_content_y(void)
 #define UI_COLOR_RX         UI_COLOR_OK
 
 /* Glyph cell of the color renderer (display.c upscales the 6x8 font under
- * LARGE_FONT) — NOT the CFB font metrics, which can differ (10x16 vs 9x12). */
+ * LARGE_FONT) — use these metrics for RGB pages (8x16 CFB vs 9x12 RGB). */
 #define COLOR_FONT_W  mc_display_color_font_width()
 #define COLOR_FONT_H  mc_display_color_font_height()
 #define ACTIVITY_GRAPH_SAMPLES 16
@@ -1733,9 +1733,6 @@ static void render_status(void)
 		uint8_t mm = (day_sec % 3600) / 60;
 		uint8_t ss = day_sec % 60;
 
-		/* "T:" rather than "Time:" so an 8-character zone label still fits
-		 * the 20-column budget of the 200x200 e-paper boards, which pair
-		 * CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT (10x16) with this page. */
 		snprintf(buf, sizeof(buf), "T: %02u:%02u:%02u %s", hh, mm, ss,
 			 tz_label());
 		if (color) {
