@@ -501,8 +501,7 @@ int mc_display_init(void)
 		return ret;
 	}
 
-	/* Font selection: the smallest height by default; with LARGE_FONT the
-	 * smallest font at least 16 high, falling back to the smallest overall. */
+	/* Prefer the compact 8x16 face in large mode, then the shortest large font. */
 	const bool want_large = IS_ENABLED(CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT);
 	int num_fonts = cfb_get_numof_fonts(disp_dev);
 
@@ -517,6 +516,10 @@ int mc_display_init(void)
 		cfb_get_font_size(disp_dev, i, &fw, &fh);
 		LOG_DBG("  font[%d]: %ux%u", i, fw, fh);
 		if (want_large) {
+			if (fw == 8 && fh == 16) {
+				best_idx = i;
+				break;
+			}
 			if (fh >= 16 && fh < best_h) {
 				best_h = fh;
 				best_idx = i;
