@@ -13,8 +13,10 @@ Entries expire 30 seconds after their latest reception, including during radio
 silence.
 See the [ThinkNode M1 e-paper guide](../docs/THINKNODE_M1_EINK.md).
 
-The large display font now renders German umlauts and ß in node and repeater
-names, along with the other Latin letters supported by the small font.
+The large monochrome display font uses narrower, bold 8×16 characters.
+Nearby can show more of each repeater name next to its measurement. The
+font supports German umlauts and ß along with the other Latin letters
+supported by the small font.
 
 The display, BLE scan response and Device Information, USB descriptors, and
 CLI now identify the firmware as ZInkCore. The MeshCore-compatible device
