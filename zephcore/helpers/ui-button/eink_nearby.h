@@ -10,7 +10,6 @@ extern "C" {
 #endif
 
 #define UI_NEARBY_ROWS 9
-#define UI_NEARBY_NAME_WIDTH 16
 
 enum ui_nearby_sort {
 	UI_NEARBY_RECENT,
@@ -28,7 +27,7 @@ struct ui_nearby_reception {
 
 struct ui_nearby_row {
 	int64_t value; /* Reception uptime in NEW, signal reading otherwise. */
-	char name[UI_NEARBY_NAME_WIDTH + 1];
+	char name[24];
 };
 
 struct ui_nearby_view {

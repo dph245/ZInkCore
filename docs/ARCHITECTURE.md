@@ -1116,9 +1116,10 @@ Hardware buttons → Zephyr input subsystem → Longpress filter → Multi-tap f
 ```
 
 Color TFT panels (T114, T096, Wireless Tracker) are wrapped as 1bpp displays for CFB via the `zephcore,mono-tft` shim (`display_mono_tft.c`).
-Both the 6×8 font and the 10×16 font selected by
+Both the 6×8 font and the bold 8×16 CFB font selected by
 `CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT` support the display charset's Latin-1
-and additional Latin letter slots.
+and additional Latin letter slots. The 8×16 bitmap is derived from Terminus
+Font under the SIL Open Font License (`helpers/ui/cfb_font_0816.LICENSE`).
 
 E-paper (SSD16xx): the auto-off keeps the image and puts the controller in deep sleep (`ssd16xx_deep_sleep()`, patch 0009); a frame drawn while off wakes it and it sleeps again after. Upstream's `GxEPDDisplay::turnOff()` hibernate (#3793).
 
@@ -1135,7 +1136,8 @@ check the atomic page selection before collecting receptions. The main thread
 expires entries after 30 seconds of monotonic uptime since their last hit.
 A one-shot timer posts the next expiry to the main thread while Nearby is
 open. Leaving stops the timer, and opening prunes expired rows before
-publishing the view. Nearby reserves one value column for the active sort.
+publishing the view. Nearby reserves one value column for the active sort and
+fits the name and any qualifier into the remaining width using the active font.
 Holding the action button for at least one second and releasing advances
 the list by one nine-row page, wrapping to the first page after the last.
 The reception age is calculated when the screen renders. Both pages reuse
