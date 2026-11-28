@@ -150,6 +150,22 @@ touch before writing code. Decisions are in `docs/adr/`.
   `releasenotes/RELEASE_NOTES_<firmware-version>.md` for anything a user sees (for example,
   `RELEASE_NOTES_0.2.0-zinkcore.md`).
 
+### Updating from ZephCore dev
+
+1. Fetch `upstream/dev` from ZephCore. Record the exact incoming commit, the previous ZephCore base,
+   and the ZInkCore tip that contains the fork work to carry forward, including Nearby.
+2. In an isolated checkout, create a new integration branch from that ZInkCore tip. Run
+   `git rebase --onto <incoming-zephcore-dev> <previous-zephcore-base>`. Review the result against both
+   the incoming ZephCore commit and the original ZInkCore tip. Keep upstream implementations of fixes
+   already present there and carry forward applicable fork regression tests, including the SX126x CAD
+   symbol-encoding test.
+3. Run the rebased tree's host suite normally and with ASan/UBSan using its documented runner syntax.
+   Use a separate west workspace at the rebased manifest's pinned revisions. Build ThinkNode M1 Companion,
+   ThinkNode M1 Repeater and LilyGO T-Echo Companion from pristine build directories. Record the commit,
+   build and test results. Track M1 Nearby, RF reception and E-Paper wake as hardware checks.
+4. Keep the existing development branches intact. Publish the integration branch to the private
+   ZInkCore `origin` when requested, and agree on branch promotion separately.
+
 ## Build and artifact delivery
 
 - Set up a west workspace with `west init -l zephcore` and `west update`, or use the dev container.
