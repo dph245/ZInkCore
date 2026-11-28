@@ -140,3 +140,13 @@ TEST(heltec_retention_errors, "UNIT-HELTEC-004", "Retention errors propagate and
 	enabled::sx126x_retention_debug_check(&dev, "corrupt", true);
 	CHECK(d.retention_fails == 1 && d.warnings == 1);
 }
+
+TEST(sx126x_cad_symbols, "UNIT-SX126X-001", "SX126x CAD symbol counts encode to SetCadParams values") {
+	for (auto encode : {enabled::sx126x_cad_symb_code, disabled::sx126x_cad_symb_code}) {
+		CHECK(encode(1) == 0x00);
+		CHECK(encode(2) == 0x01);
+		CHECK(encode(4) == 0x02);
+		CHECK(encode(8) == 0x03);
+		CHECK(encode(16) == 0x04);
+	}
+}

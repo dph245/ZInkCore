@@ -159,7 +159,7 @@ touch before writing code. Decisions are in `docs/adr/`.
   Companion. For the Repeater use a separate build directory and add
   `-- -DEXTRA_CONF_FILE=boards/common/repeater.conf`. Consult `docs/BUILDING.md` before building other
   roles or platforms. Manifest rows define release builds and emitted formats.
-- Linux CI uses `python3 tests/run.py run --profile quick --sanitize`. If sandbox restrictions
+- Linux CI uses `python3 tests/run.py run --sanitize`. If sandbox restrictions
   prevent LeakSanitizer from running, a rerun with `ASAN_OPTIONS=detect_leaks=0:halt_on_error=1`
   validates ASan and UBSan with leak detection disabled. Record that scope.
 - On request, deliver a versioned M1 UF2 in `firmware/` and verify the copied artifact against

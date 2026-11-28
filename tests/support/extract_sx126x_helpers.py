@@ -10,9 +10,13 @@ def extract(patch):
     source = "\n".join(line[1:] for line in section.splitlines()
                        if line.startswith(("+", " ")) and not line.startswith("+++"))
     functions = []
-    for name in ("sx126x_retention_debug_check", "sx126x_apply_heltec_rx_patch",
-                 "sx126x_install_retention_list"):
-        start = re.search(r"^static (?:void|int) " + name + r"\(", source, re.M)
+    for name in (
+        "sx126x_retention_debug_check",
+        "sx126x_apply_heltec_rx_patch",
+        "sx126x_install_retention_list",
+        "sx126x_cad_symb_code",
+    ):
+        start = re.search(r"^static (?:void|int|uint8_t) " + name + r"\(", source, re.M)
         if start is None:
             raise ValueError("Driver helper missing: " + name)
         opening = source.index("{", start.start())

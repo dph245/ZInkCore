@@ -22,3 +22,7 @@ The display, BLE scan response and Device Information, USB descriptors, and
 CLI now identify the firmware as ZInkCore. The MeshCore-compatible device
 version field reports `0.2.0-zinkcore`. The CLI `ver` command also shows
 the ZephCore 1.18.3 base.
+
+SX126x boards, including the ThinkNode M1, now scan four LoRa symbols
+instead of sixteen during channel activity detection. The shorter scan
+leaves more of an incoming packet's preamble available for reception.
