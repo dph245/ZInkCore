@@ -67,6 +67,21 @@ static inline uint32_t zc_lora_ms_to_steps24(uint32_t ms, uint32_t step_hz)
 	return steps > 0x00FFFFFFU ? 0x00FFFFFFU : (uint32_t)steps;
 }
 
+/* SX126x SetCadParams encodes 1, 2, 4, 8 and 16 symbols as 0x00..0x04. */
+static inline uint8_t sx126x_cad_symb_code(uint8_t symbols)
+{
+	if (symbols >= 16) {
+		return 0x04;
+	} else if (symbols >= 8) {
+		return 0x03;
+	} else if (symbols >= 4) {
+		return 0x02;
+	} else if (symbols >= 2) {
+		return 0x01;
+	}
+	return 0x00;
+}
+
 #ifdef __cplusplus
 }
 #endif

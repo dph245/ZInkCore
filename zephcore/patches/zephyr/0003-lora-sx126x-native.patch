@@ -728,7 +728,7 @@ Regenerate with:
 appended to this preamble.
 
 diff --git a/drivers/lora/native/sx126x/sx126x.c b/drivers/lora/native/sx126x/sx126x.c
-index c23685301a5..ff9356da3f6 100644
+index c23685301a5..3a8ffa2fbd7 100644
 --- a/drivers/lora/native/sx126x/sx126x.c
 +++ b/drivers/lora/native/sx126x/sx126x.c
 @@ -6,15 +6,54 @@
@@ -3005,7 +3005,7 @@ index c23685301a5..ff9356da3f6 100644
 +	 * see the cad_exit_rx branch in the DIO1 work handler. */
 +	uint32_t cad_timeout = 0U;
 +
-+	buf[0] = symb_nb;
++	buf[0] = sx126x_cad_symb_code(symb_nb);
 +	buf[1] = detect_peak;
 +	buf[2] = mc->cad.detection_minimum ? mc->cad.detection_minimum : 10;
 +	buf[3] = 0x00;  /* CAD_ONLY -- see the cad_timeout note above */

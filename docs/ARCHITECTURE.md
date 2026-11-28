@@ -491,7 +491,9 @@ it. Probe +
 offset plumbing is per-driver extension API (`*_cad_probe`,
 `*_cad_set_peak_offset`, `*_cad_base_peak`); LBT CAD runs 4 symbols (set in
 `buildModemConfig`), drivers scale their blocking-CAD timeout to
-`nSym·Tsym + margin`. CLI: `get cad.stats` (3-rung window, `*`=operating, `bc:`=cap),
+`nSym·Tsym + margin`. The SX126x driver encodes the symbol count when writing
+`SetCadParams`, where four symbols are represented by `0x02`.
+CLI: `get cad.stats` (3-rung window, `*`=operating, `bc:`=cap),
 `set cad.auto/offset/probe.interval/busycap/reset`. SX127x: unsupported (no HW
 CAD). Full mental model + tuning: `ADAPTIVE_CAD.md`.
 

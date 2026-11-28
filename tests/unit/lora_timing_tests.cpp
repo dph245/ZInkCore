@@ -43,3 +43,11 @@ TEST(lr11xx_cad_peak, "UNIT-LORATIME-004", "LR11xx detPeak base table cells symb
                 CHECK(p >= LR11XX_CAD_PEAK_MIN && p <= LR11XX_CAD_PEAK_MAX);
             }
 }
+
+TEST(sx126x_cad_symbols, "UNIT-LORATIME-005", "SX126x CAD symbol counts encode to SetCadParams values") {
+	CHECK(sx126x_cad_symb_code(1) == 0x00);
+	CHECK(sx126x_cad_symb_code(2) == 0x01);
+	CHECK(sx126x_cad_symb_code(4) == 0x02);
+	CHECK(sx126x_cad_symb_code(8) == 0x03);
+	CHECK(sx126x_cad_symb_code(16) == 0x04);
+}
