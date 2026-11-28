@@ -11,7 +11,8 @@ import re
 import sys
 from pathlib import Path
 
-HELPERS = ("sx126x_retention_debug_check", "sx126x_apply_heltec_rx_patch", "sx126x_install_retention_list")
+HELPERS = ("sx126x_retention_debug_check", "sx126x_apply_heltec_rx_patch", "sx126x_install_retention_list",
+           "sx126x_cad_symb_code")
 ZC = ("op_is_rx", "zc_reset_rx_busy", "zc_now_stamp", "zc_cad_rx_note", "zc_cad_rx_resolve",
       "lora_radio_zc_rx_reset", "lora_radio_zc_count_dc_restart", "lora_radio_zc_irq_note",
       "zc_bus_allowed", "zc_release_gate", "lora_radio_zc_is_receiving", "lora_radio_zc_dc_restarts",
