@@ -710,7 +710,8 @@ config ZEPHCORE_SX126X_HELTEC_REG_PATCH
 	depends on ZEPHCORE_RADIO_NATIVE
 	default n
 	help
-	  Sets the LSB of undocumented register 0x8B5 after the first lora_config().
+	  Sets the LSB of undocumented register 0x8B5 while awake during radio
+	  configuration and retains it across warm sleep and AGC recalibration.
 	  Described by Heltec engineer @Quency-D in MeshCore PR#1398 — consistently
 	  improves RX reception on boards with GC1109 or KCT8103L PA (Heltec V4/V4.3/V4-R8).
 	  Upstream MeshCore also enables it for the RAK3401's SKY66122 FEM, so it is
@@ -791,6 +792,20 @@ config ZEPHCORE_PACKET_LOGGING
 	  The lines are printk(), so they need no logging subsystem:
 	  packet_logging.conf keeps CONFIG_LOG=n and the console carries
 	  nothing else.
+
+config ZEPHCORE_LBT_LOGGING
+	bool "Log every listen-before-talk outcome (diagnostic)"
+	default n
+	depends on ZEPHCORE_PACKET_LOGGING
+	help
+	  One "LBT ..." line per transmit attempt and per hold-back: CAD
+	  clear/busy (with the RSSI right after a busy), driver errors,
+	  gate refusals, RX-busy holds, the 4 s recovery, the starvation
+	  relax, and the backoff picked. Printed like the packet lines, on
+	  the mesh thread, so packet lines stay whole; line-parsing tools
+	  such as mctomqtt ignore them. Adds "+lbtlog" to the version.
+	  Build with lbt_logging.conf after packet_logging.conf. Format:
+	  docs/CLI_commands.md (get lbt.stats) and LLD 03.
 
 endmenu
 
@@ -1121,6 +1136,62 @@ config ZEPHCORE_GPS_REAPPLY
 	  Turn it off in a board.conf only with a reason, e.g. a CASIC board
 	  proven to lose fixes to the navigation restart PCAS04 triggers.
 
+config ZEPHCORE_GPS_GUARD
+	bool "GPS anti-spoofing guard (upstream GPS_GUARD)"
+	depends on GNSS
+	help
+	  Check every GPS fix and GPS time before they are used. A fix is
+	  rejected for fewer than 4 satellites, HDOP above 4.0, a position
+	  outside the region box (ZEPHCORE_GPS_GUARD_REGION) or the fence
+	  around the configured lat/lon (repeater and room server), or a jump
+	  faster than 250 km/h from the last trusted fix; five consecutive
+	  fixes within 100 m make it trusted. Untrusted fixes set neither the
+	  position nor the clock. GPS time is taken only with a current
+	  trusted fix, not before the build date, at most 10 minutes off a
+	  plausible clock, and after the first sync only by clock drift; a
+	  steady disagreement raises an alert that `gps guard accept` clears.
+
+	  CLI: gps guard [on|off|accept], gps fence [<m>], gps ref. Saved as
+	  gps.guard and gps.fence in prefs.json, as upstream.
+
+config ZEPHCORE_GPS_GUARD_FENCE_M
+	int "GPS guard: default fence radius in metres (0 = off)"
+	depends on ZEPHCORE_GPS_GUARD
+	default 1000
+	range 0 20000000
+	help
+	  Fixes further than this from the configured lat/lon are rejected.
+	  Only when a reference is set (lat/lon not 0,0, servers only).
+	  `gps fence <m>` overrides it and is saved.
+
+config ZEPHCORE_GPS_GUARD_REGION
+	bool "GPS guard: reject fixes outside a lat/lon box"
+	depends on ZEPHCORE_GPS_GUARD
+
+if ZEPHCORE_GPS_GUARD_REGION
+
+config ZEPHCORE_GPS_GUARD_LAT_MIN_E6
+	int "Region: southern edge, micro-degrees"
+	range -90000000 90000000
+	default -90000000
+
+config ZEPHCORE_GPS_GUARD_LAT_MAX_E6
+	int "Region: northern edge, micro-degrees"
+	range -90000000 90000000
+	default 90000000
+
+config ZEPHCORE_GPS_GUARD_LON_MIN_E6
+	int "Region: western edge, micro-degrees"
+	range -180000000 180000000
+	default -180000000
+
+config ZEPHCORE_GPS_GUARD_LON_MAX_E6
+	int "Region: eastern edge, micro-degrees"
+	range -180000000 180000000
+	default 180000000
+
+endif # ZEPHCORE_GPS_GUARD_REGION
+
 endmenu
 
 menu "WiFi OTA Update"
@@ -1304,17 +1375,12 @@ config ZEPHCORE_DISPLAY_EPD_FULL_REFRESH_INTERVAL
 	  Ignored on non-EPD displays (OLED/TFT never ghost).
 
 config ZEPHCORE_DISPLAY_LARGE_FONT
-	bool "Use a larger built-in CFB font"
+	bool "Use large display text"
 	default n
 	depends on ZEPHCORE_UI_DISPLAY && CHARACTER_FRAMEBUFFER_USE_DEFAULT_FONTS
 	help
-	  Select the smallest Zephyr built-in CFB font whose height is
-	  >= 16 pixels (typically the 10x16 font).  Intended for larger
-	  e-paper panels (T-Echo, ThinkNode M1) where the default 6x8
-	  glyph is too small to read comfortably.  The ui_pages.c layout
-	  auto-centers its content rows using the active font height, so
-	  no per-page changes are needed.  Requires Zephyr's default CFB
-	  fonts to be compiled in (CONFIG_CHARACTER_FRAMEBUFFER_USE_DEFAULT_FONTS).
+	  Select the bold 8x16 CFB font and enlarge text on RGB pages.
+	  Intended for displays where the default 6x8 font is too small.
 
 config ZEPHCORE_DISPLAY_MONO_TFT
 	bool "Monochrome TFT wrapper (MONO01 => RGB565)"

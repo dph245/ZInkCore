@@ -57,15 +57,6 @@ LOG_MODULE_REGISTER(zephcore_room, CONFIG_ZEPHCORE_MAIN_LOG_LEVEL);
 #define POST_SYNC_DELAY_SECS        2
 
 
-/* Helper: futureMillis */
-static inline unsigned long futureMillis(uint32_t delta_ms) {
-  return k_uptime_get() + delta_ms;
-}
-
-static inline bool millisHasNowPassed(unsigned long target) {
-  return (int64_t)k_uptime_get() >= (int64_t)target;
-}
-
 static void radio_set_tx_power(uint8_t power_dbm) {
   /* TX power is configured as part of lora_config() in radio_set_params
    * The Zephyr LoRa driver doesn't have a separate lora_set_tx_power API.
@@ -317,6 +308,10 @@ void RoomServerMesh::logTxFail(mesh::Packet* pkt, int len) {
       pkt->payload_len);
   }
 }
+// ZEPHCORE: ours. LBT diagnostic lines (CONFIG_ZEPHCORE_LBT_LOGGING), helpers/PacketLog.h.
+void RoomServerMesh::logTxAttempt(const mesh::Packet* pkt, const char* outcome, uint32_t retry_ms) {
+  packet_log_lbt(outcome, pkt, getLbtRefusals(), retry_ms, _radio->getNoiseFloor());
+}
 
 // ZEPHCORE: no calcRxDelay() here: rx delay is replaced by the adaptive contention window
 
@@ -337,13 +332,14 @@ const char* RoomServerMesh::getLogDateTime() {
   return tmp;
 }
 
-// ZEPHCORE: ours. Adaptive contention window.
+// ZEPHCORE: ours. Flood and direct forwards: one LBT slot draw (LLD 02 §21).
 uint32_t RoomServerMesh::getRetransmitDelay(const mesh::Packet* packet) {
-  return computeAdaptiveFloodDelay(packet);
+  (void)packet;
+  return computeForwardDelay();
 }
-// ZEPHCORE: ours. Adaptive contention window.
 uint32_t RoomServerMesh::getDirectRetransmitDelay(const mesh::Packet* packet) {
-  return computeAdaptiveDirectDelay(packet);
+  (void)packet;
+  return computeForwardDelay();
 }
 
 // ZEPHCORE: ours. The room server never forwards (UPSTREAM_TRACKER fad11c90).
@@ -757,7 +753,6 @@ void RoomServerMesh::begin(RepeaterDataStore* store) {
    * begin() — the radio reads freq/bw/sf/cr through _prefs during
    * Mesh::begin() → Dispatcher::begin() → Radio::begin(). */
   mesh::Mesh::begin();
-  _contention.setBackoffMultiplier(_prefs.backoff_multiplier);
   acl.load(_store->getFS(), self_id);
   /* last_timestamp is RAM only: every client starts at the boot clock less
    * REPLAY_BOOT_SLACK, so frames recorded before that do not run again after a

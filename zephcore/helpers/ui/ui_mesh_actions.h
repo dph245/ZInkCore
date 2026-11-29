@@ -43,8 +43,10 @@ void ui_mesh_actions_init(struct k_event *mesh_events, uint32_t mesh_event_ui_ac
 void mesh_handle_ui_actions(void);
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+bool ui_nearby_visible(void);
+void mesh_nearby_refresh(void);
 void ui_notify_nearby_changed(void);
-void mesh_nearby_refresh(bool advance);
+void mesh_nearby_action(bool advance);
 #endif
 
 /**
@@ -68,9 +70,12 @@ void mesh_set_offgrid_mode(bool enable);
 bool mesh_offgrid_available(void);
 void mesh_set_leds_disabled(bool disabled);
 void mesh_reboot_to_ota_dfu(void);
-/* BLE OTA window (CONFIG_ZEPHCORE_BLE_OTA, ESP32 companions): open it, and the
- * seconds left in it. False / 0 in builds without BLE OTA. */
-bool mesh_ble_ota_open(void);
+/* BLE OTA window (CONFIG_ZEPHCORE_BLE_OTA, ESP32 companions). Opening is
+ * deferred to the mesh thread like every other button action that touches
+ * the Bluetooth host, so this posts the request and returns immediately --
+ * poll mesh_ble_ota_remaining_s() (0 in builds without BLE OTA) to know
+ * whether/when it actually opened. */
+void mesh_ble_ota_open(void);
 uint32_t mesh_ble_ota_remaining_s(void);
 void mesh_save_brightness(uint8_t brightness);
 void mesh_save_and_restart(void);

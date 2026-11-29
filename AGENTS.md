@@ -1,8 +1,77 @@
 # AGENTS.md
 
-Rules for AI-assisted contributions to ZephCore. They apply to human contributors too. Read the section of
+Rules for AI-assisted contributions to ZInkCore and its ZephCore base. They apply to human contributors too. Read the section of
 `docs/DESIGN.md` (invariants, layer rules) and `docs/ARCHITECTURE.md` (component reference) for the area you
 touch before writing code. Decisions are in `docs/adr/`.
+
+## Project scope and stack
+
+- ZInkCore is a history-preserving fork of ZephCore, the Zephyr RTOS port of Arduino MeshCore. The
+  fork's focus is a native, low-power E-Paper UI for the Elecrow ThinkNode M1 Companion. Preserve
+  MeshCore interoperability, existing CLI commands, radio operation and Companion app behavior.
+- The M1 has an nRF52840, SX1262 and 200×200 monochrome SSD1681 panel. Reuse the Zephyr
+  character framebuffer (CFB), frontlight, button and buzzer drivers. InkCore was a design reference.
+  Implement the UI with existing Zephyr and ZephCore interfaces. Do not import InkCore code or assets.
+  Check the provenance, license and redistribution requirements of any added asset.
+- Firmware is C/C++ with Zephyr, west, CMake/Ninja, Kconfig and devicetree. The manifest
+  `zephcore/west.yml` pins Zephyr and imports its modules. CI uses Zephyr SDK 1.0.1. Python powers
+  the native-test harness, board manifests and release catalog. See `docs/BUILDING.md` for toolchains,
+  vendor blobs and platform setup, and `tests/README.md` for host prerequisites.
+- Each image chooses one role at build time (Companion, Repeater, Room Server, Observer or KISS
+  modem). The mesh engine is in `zephcore/src/` and `zephcore/include/mesh/`, protocol
+  helpers in `zephcore/helpers/`, role policy in `zephcore/app/`, hardware implementations in
+  `zephcore/adapters/` and presentation in `zephcore/helpers/ui*`. Wire concrete components at the
+  composition roots. Keep dependencies downward and board specifics in the platform layer.
+- See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the branch handover and verification record.
+  The [M1 guide](docs/THINKNODE_M1_EINK.md) owns the detailed button behavior and measured milestones.
+- ADR 0003 defines devicetree overlay precedence, ADR 0004 preserves interoperable BLE privacy,
+  ADR 0005 explains the Zephyr revision pin, and ADR 0008 defines the storage and settings backend.
+  Consult ADRs 0001, 0002 and 0011 for the ESP32 boot, USB and OTA paths.
+
+## Working with the maintainer
+
+- Begin hardware, protocol and power investigations with source and evidence at named revisions.
+  Cite paths, symbols and measurements. Label hypotheses and verify the exact build or binary
+  under discussion. An analysis-only task does not authorize edits, builds, flashing or radio tests.
+- Work in small, individually verifiable milestones and stop at the requested scope. Keep independent
+  UI and branding changes separate. Isolate a failing test and establish its intended boundary
+  before touching production logic or fixtures.
+- Report the exact checks, targets, roles and untested areas. Measure flash and static RAM using
+  comparable ELF/linker builds. UF2 file size includes framing and padding. Build success gives
+  no panel, BLE latency, peak stack or battery measurements.
+- Preserve existing work and Git ancestry. Verify backups before any history recovery, including
+  hidden and ignored files in the backup scope. Keep credentials and private keys out of
+  documentation, logs, fixtures, release assets and version control.
+- `upstream` is ZephCore and `origin` is the fork's private Git server.
+  Inspect the current branch, merge base and remote
+  tracking before integrating. Never force-push a development branch. Commit, push, publish,
+  flash or erase when the current task authorizes that action.
+
+## M1 UI contracts and pitfalls
+
+- Mesh, contacts and reception state belong to the main thread. Send display events through the
+  existing notification interface, hand actions back through `ui_mesh_actions`, and render
+  snapshots on the existing system workqueue. Reuse the 5,000-byte framebuffer and existing
+  debounce, frame-signature suppression, frontlight and anti-ghosting paths. Coalesce new events
+  without repeatedly postponing the scheduled refresh. Use one-shot expiry timers where needed.
+- Nearby is passive Last Heard. Use the immediately received flood's last hop and the corresponding
+  RX measurements. A validated direct repeater advert can contribute its sender. A contact timestamp
+  or `out_path_len` provides no evidence of direct reception. Preserve ambiguity in hash matching
+  as in PocketMonitor and display a `?` on all one-byte hops. Keep the table bounded, update it
+  only with Nearby open and expire entries by monotonic time. Do not add DISCOVER, TRACE, ADVERT
+  or periodic radio traffic. Reception alone cannot establish distance or a working return path.
+- Preserve full-page navigation without a selection marker and show only the active sort metric.
+  Measure available pixels before shortening names. For font changes verify both the UTF-8
+  conversion and the CFB font linked into the firmware, including its glyph range and layout.
+  Keep the 8×16 font's license with the font and artifact handoff when applicable.
+- Preserve `MeshCore-` discovery compatibility, the stored node name, GAP name and BLE bonds.
+  ZInkCore branding is user-facing and preserves the ZephCore base version in `ver`.
+  `ZEPHCORE_FIRMWARE_VERSION` in `zephcore/CMakeLists.txt` feeds the device version and release tag.
+- Role switches between Companion and server storage layouts can format the volume. Export
+  identity before an authorized switch. LittleFS stores the identity and settings, while BLE
+  bonds live in NVS on M1. The formatter erases both internal storage partitions and detected
+  external QSPI. Judge completion by the CDC output, since DFU reboot also follows an error.
+  For UICR analysis include startup code and devicetree, especially M1's NFC pins as GPIO.
 
 ## How a change is judged
 
@@ -30,14 +99,21 @@ touch before writing code. Decisions are in `docs/adr/`.
 8. **A real platform difference is stated as one.** If something truly is specific to one SoC or chip (an
    erratum, a vendor blob, a peripheral that exists nowhere else), it lives in that platform's layer and the PR
    cites the source that makes it specific. "Only seen on X" is not that.
+9. **Chip state belongs to the driver.** A register or mode is set inside the driver, while the chip is awake and
+   under the driver's lock, and must survive every sleep the driver uses (SX126x: the warm-start retention
+   list). A write from an adapter hook after `begin()` is lost at the next sleep. Bus errors are returned to the
+   caller, not discarded with `(void)`.
 
 ## Invariants: do not change without an ADR
 
 - Byte compatibility with Arduino MeshCore on the air and on the companion protocol; `prefs.json` format.
 - Settings persist in `prefs.json` only. The legacy binary prefs files are frozen: no new fields in
-  `PrefsCodec`, no change to its size constants or to the pinned offsets and lengths in its tests.
+  `PrefsCodec`, no change to its size constants or to the pinned offsets and lengths in its tests
+  (`tests/support/prefs_layout.h`).
 - The wall clock only moves forward.
-- Mesh, GPS state and UI run on the main thread; loops are event-driven, no polling.
+- Mesh, GPS state and UI run on the main thread; loops are event-driven, no polling. A button, UI or work-queue
+  thread that needs the mesh or the Bluetooth host sets a flag in `pending_ui_actions` and lets
+  `mesh_handle_ui_actions()` make the call on the main thread; it never calls in directly.
 - No heap in the packet path. Companion builds are RAM-bound.
 - Never write to a peripheral that was not cleanly identified first.
 - BLE: no proactive SMP Security Request, keep `BT_LE_ADV_OPT_USE_IDENTITY` (ADR 0004), leave connection
@@ -49,15 +125,19 @@ touch before writing code. Decisions are in `docs/adr/`.
 
 ## Mechanics
 
-- Branch from `dev`, target `dev`, rebase instead of merging.
-- After a rebase, re-read the whole diff against `dev`: a branch older than the code around it can undo newer
+- Branch from the fork's `zinkcore/dev`, target it and rebase instead of merging.
+- After a rebase, re-read the whole diff against `zinkcore/dev`: a branch older than the code around it can undo newer
   work without a conflict.
 - Tabs for indentation, except the upstream-ported files.
 - Build with `--pristine` when the board or role changes; ESP32 S3/C-series repeaters need `--sysbuild`.
-- Host tests: `python3 tests/run.py run --profile quick` (Linux or WSL). A new case needs a
-  `tests/catalog.json` entry. A failing pinned test is a finding: do not edit the pinned values to make it pass.
+- Host tests: `python3 tests/run.py run --sanitize` (Linux or WSL). A new case is a `TEST()` in `tests/unit/`.
+  A failing pinned test is a finding: do not edit the pinned values to make it pass.
 - Logic that runs without hardware (a protocol parser, a state machine, a timing rule, a `// ZEPHCORE:` change
-  to upstream behaviour) comes with host tests that pin it.
+  to upstream behaviour) comes with host tests that pin it. Driver code in a Zephyr patch counts too: extract the
+  functions from the patch at configure time, as `tests/support/extract_sx126x_helpers.py` does, and fake the bus.
+- A changed `zephcore/patches/zephyr` patch must apply to the pinned Zephyr; check it before pushing.
+- Remove what the change orphans: a hook, API or Kconfig symbol left with no user goes in the same PR. Grep
+  docs, comments and patch headers for every name and number you changed.
 - PR CI runs the host tests only. Build every board you touched and one you did not, and run each role you
   changed. Releases build from `zephcore.yml` alone, so nothing may depend on a hand-passed fragment. A role or
   fragment no `zephcore.yml` row builds goes into the "compile-only roles" step of `.github/workflows/build.yml`.
@@ -67,7 +147,45 @@ touch before writing code. Decisions are in `docs/adr/`.
   `... docs`.
 - Docs in the same PR: a clause in `docs/ARCHITECTURE.md` when behaviour, an interface or a limit changes;
   `docs/CLI_commands.md` for any CLI change; an ADR when a decision is taken or reversed; the next release's
-  `releasenotes/RELEASE_NOTES_<version>-zephcore.md` for anything a user sees.
+  `releasenotes/RELEASE_NOTES_<firmware-version>.md` for anything a user sees (for example,
+  `RELEASE_NOTES_0.2.0-zinkcore.md`).
+
+### Updating from ZephCore dev
+
+1. Fetch `upstream/dev` from ZephCore. Record the exact incoming commit, the previous ZephCore base,
+   and the ZInkCore tip that contains the fork work to carry forward, including Nearby.
+2. In an isolated checkout, create a new integration branch from that ZInkCore tip. Run
+   `git rebase --onto <incoming-zephcore-dev> <previous-zephcore-base>`. Review the result against both
+   the incoming ZephCore commit and the original ZInkCore tip. Keep upstream implementations of fixes
+   already present there and carry forward applicable fork regression tests, including the SX126x CAD
+   symbol-encoding test.
+3. Run the rebased tree's host suite normally and with ASan/UBSan using its documented runner syntax.
+   Use a separate west workspace at the rebased manifest's pinned revisions. Build ThinkNode M1 Companion,
+   ThinkNode M1 Repeater and LilyGO T-Echo Companion from pristine build directories. Record the commit,
+   build and test results. Track M1 Nearby, RF reception and E-Paper wake as hardware checks.
+4. Keep the existing development branches intact. Publish the integration branch to the private
+   ZInkCore `origin` when requested, and agree on branch promotion separately.
+
+## Build and artifact delivery
+
+- Set up a west workspace with `west init -l zephcore` and `west update`, or use the dev container.
+  Reuse matching modules if available. Build patches can modify dependency worktrees, so keep a
+  separate writable workspace for fork patches and protect reference checkouts.
+- Run `west build -b thinknode_m1 -d build-m1-companion zephcore --pristine` for the default
+  Companion. For the Repeater use a separate build directory and add
+  `-- -DEXTRA_CONF_FILE=boards/common/repeater.conf`. Consult `docs/BUILDING.md` before building other
+  roles or platforms. Manifest rows define release builds and emitted formats.
+- Linux CI uses `python3 tests/run.py run --sanitize`. If sandbox restrictions
+  prevent LeakSanitizer from running, a rerun with `ASAN_OPTIONS=detect_leaks=0:halt_on_error=1`
+  validates ASan and UBSan with leak detection disabled. Record that scope.
+- On request, deliver a versioned M1 UF2 in `firmware/` and verify the copied artifact against
+  `zephyr.bin`. Check UF2 block numbering, address range and payload, allowing final `0xff` padding.
+  Record the commit, board, role and hash. `firmware/` is ignored by Git. A code push does not
+  transfer a local UF2.
+- The GitHub release workflow in `.github/workflows/build.yml` runs on a push to `master`. It builds
+  the matrix, publishes versioned releases and updates the `firmware-dist` provider catalog for
+  regular releases. Reusing the firmware version replaces that release and tag. Pre-releases
+  skip catalog publishing. See `docs/PROVIDER_CATALOG.md` and verify the target before publishing.
 
 ## PR description
 

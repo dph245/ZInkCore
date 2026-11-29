@@ -24,8 +24,17 @@ bool mesh::Utils::fromHex(uint8_t *dest, int dest_size, const char *src_hex) {
     }
     return true;
 }
+static const char hex_chars[] = "0123456789ABCDEF";
+void mesh::Utils::toHex(char *dest, const uint8_t *src, size_t len) {
+    while (len > 0) {
+        uint8_t byte = *src++;
+        *dest++ = hex_chars[byte >> 4];
+        *dest++ = hex_chars[byte & 0x0F];
+        --len;
+    }
+    *dest = 0;
+}
 void mesh::Utils::printHex(Stream &s, const uint8_t *src, size_t len) {
-    static const char hex_chars[] = "0123456789ABCDEF";
     while (len > 0) {
         uint8_t b = *src++;
         s.print(hex_chars[b >> 4]);

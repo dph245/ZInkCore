@@ -33,10 +33,9 @@ list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 # Service advertises (CONFIG_BT_DIS_FW_REV_STR, generated from it below), what the
 # GitHub release is tagged/named, and what the Mesh America catalog uses as its
 # version key. The release workflow reads this line directly — keep its form.
-set(ZEPHCORE_FIRMWARE_VERSION "0.2.0-zinkcore")
+set(ZEPHCORE_FIRMWARE_VERSION "0.2.1-zinkcore")
 set(ZEPHCORE_BASE_VERSION "1.18.3")
 string(REGEX REPLACE "-zinkcore$" "" _zinkcore_version "${ZEPHCORE_FIRMWARE_VERSION}")
-set(ZINKCORE_VERSION_DESCRIPTION "ZInkCore ${_zinkcore_version} (based on ZephCore ${ZEPHCORE_BASE_VERSION})")
 
 # ========== Helpers ==========
 # Append FILE to the overlay list once, keeping its FIRST position. Position is
@@ -346,7 +345,13 @@ add_definitions(-DFIRMWARE_BUILD_EPOCH=${ZEPHCORE_BUILD_EPOCH}u)
 # Version string: set once near the top of this file (the release workflow reads
 # that line). The per-app `#ifndef FIRMWARE_VERSION` fallbacks only apply to
 # builds that bypass this injection.
-add_definitions(-DFIRMWARE_VERSION="${ZEPHCORE_FIRMWARE_VERSION}")
+set(_zc_fw_version "${ZEPHCORE_FIRMWARE_VERSION}")
+if(CONFIG_ZEPHCORE_LBT_LOGGING)
+    string(APPEND _zinkcore_version "+lbtlog")
+    string(APPEND _zc_fw_version "+lbtlog")   # diagnostic build, visible in `ver`
+endif()
+add_definitions(-DFIRMWARE_VERSION="${_zc_fw_version}")
+set(ZINKCORE_VERSION_DESCRIPTION "ZInkCore ${_zinkcore_version} (based on ZephCore ${ZEPHCORE_BASE_VERSION})")
 add_definitions(-DZINKCORE_VERSION_DESCRIPTION="${ZINKCORE_VERSION_DESCRIPTION}")
 
 add_subdirectory(lib/monocypher)
@@ -428,6 +433,7 @@ target_sources(app PRIVATE adapters/clock/ZephyrRTCDiscover.c)
 
 # SPA06-003 barometer. No upstream Zephyr driver; compiles to nothing when no
 # goertek,spa06 node is present.
+target_sources_ifdef(CONFIG_ZEPHCORE_GPS_GUARD app PRIVATE helpers/gps_guard.cpp)
 target_sources_ifdef(CONFIG_SENSOR app PRIVATE adapters/sensors/spa06.c)
 
 # T1000-E onboard NTC + photocell on the SAADC. Same deal: compiles to nothing
@@ -462,6 +468,15 @@ zephcore_board_file(_BOARD_SD_QUIESCE sd_quiesce.c)
 if(_BOARD_SD_QUIESCE)
   message(STATUS "ZInkCore SD: shared-bus quiesce (${_BOARD_SD_QUIESCE})")
   target_sources(app PRIVATE "${_BOARD_SD_QUIESCE}")
+endif()
+
+# Optional per-board board_init.c — boot-time setup of board hardware that has
+# no Zephyr driver (e.g. the T-Impulse Plus charger). Registers itself with
+# SYS_INIT, so it is simply compiled in when the board provides one.
+zephcore_board_file(_BOARD_INIT board_init.c)
+if(_BOARD_INIT)
+  message(STATUS "ZephCore board init: ${_BOARD_INIT}")
+  target_sources(app PRIVATE "${_BOARD_INIT}")
 endif()
 
 # ESP32 pre-RF entropy source (bootloader_random).
@@ -559,10 +574,12 @@ if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER)
     app/RepeaterDataStore.cpp
     helpers/ClientACL.cpp
     helpers/RegionMap.cpp
+    helpers/FwdFilter.cpp
     helpers/TransportKeyStore.cpp
     helpers/compat/SHA256.cpp
     helpers/compat/ZephyrFS.cpp
     helpers/CommonCLI.cpp
+    helpers/gps_cli_text.cpp
   )
   # Headless build (e.g. native-Linux SBC): no display/buttons/buzzer, so the
   # real ui_* implementation (helpers/ui-button or helpers/ui-joystick) isn't
@@ -654,6 +671,7 @@ else()
     # must be compiled unconditionally. Builds without CONFIG_LOG/COMPANION_USB/
     # COMPANION_SERIAL (e.g. plain ESP32/S3 companions) failed to link otherwise.
     helpers/CommonCLI.cpp
+    helpers/gps_cli_text.cpp
   )
   # Companion transports: main_companion.cpp registers every one the build
   # has in upstream's MultiSerialInterface — BLE NUS when there is a
@@ -737,6 +755,10 @@ if(CONFIG_ZEPHCORE_UI_DISPLAY)
     helpers/ui/display.c
     helpers/ui/cfb_font_0608.c
   )
+endif()
+
+if(CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT)
+  target_sources(app PRIVATE helpers/ui/cfb_font_0816.c)
 endif()
 
 if(CONFIG_ZEPHCORE_DISPLAY_MONO_TFT)

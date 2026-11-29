@@ -56,8 +56,10 @@ LOG_MODULE_REGISTER(zephcore_ui_actions, CONFIG_ZEPHCORE_UI_ACTIONS_LOG_LEVEL);
 #define UI_ACTION_GPS_DUTY_SAVE     BIT(12)
 #define UI_ACTION_DISPLAY_ROTATE_SAVE BIT(13)
 #define UI_ACTION_INPUT_ROTATE_SAVE BIT(14)
-#define UI_ACTION_NEARBY_REFRESH    BIT(15)
+#define UI_ACTION_BLE_OTA_OPEN      BIT(15)
+#define UI_ACTION_NEARBY_SORT       BIT(18)
 #define UI_ACTION_NEARBY_ADVANCE    BIT(16)
+#define UI_ACTION_NEARBY_REFRESH    BIT(17)
 
 /* Module-local pointers, set by init */
 static CompanionMesh *s_mesh;
@@ -70,6 +72,9 @@ static uint32_t s_mesh_event_ui_action;
 
 /* Atomic UI action flags — set from input thread, consumed in mesh event loop */
 static atomic_t pending_ui_actions;
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+static atomic_t nearby_actions_ready;
+#endif
 
 /* Pending state for toggle actions (pass the value to mesh thread).
  * Written before atomic_or on pending_ui_actions, read after atomic_clear,
@@ -100,6 +105,12 @@ extern "C" void ui_mesh_actions_init(struct k_event *mesh_events,
 	s_lora_radio = static_cast<mesh::LoRaRadio *>(lora_radio);
 	s_board = static_cast<mesh::ZephyrBoard *>(zephyr_board);
 	s_rtc_clock = static_cast<mesh::ZephyrRTCClock *>(rtc_clock);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	atomic_set(&nearby_actions_ready, 1);
+	if (ui_nearby_visible()) {
+		mesh_nearby_refresh();
+	}
+#endif
 }
 
 /* ========== Button action wrappers (called from input thread) ========== */
@@ -127,9 +138,7 @@ extern "C" void mesh_gps_set_enabled(bool enable)
 
 extern "C" void mesh_ble_set_enabled(bool enable)
 {
-#if IS_ENABLED(CONFIG_BT)
-	zephcore_ble_set_enabled(enable);
-#endif
+	/* Bluetooth host calls run on the mesh thread (LLD 11 §21). */
 	atomic_set(&pending_ble_disabled, enable ? 0 : 1);
 	atomic_or(&pending_ui_actions, UI_ACTION_BLE_TOGGLE);
 	k_event_post(s_mesh_events, s_mesh_event_ui_action);
@@ -227,15 +236,12 @@ extern "C" void mesh_reboot_to_ota_dfu(void)
 	/* Never returns on nRF52; returns elsewhere (no BLE DFU bootloader). */
 }
 
-extern "C" bool mesh_ble_ota_open(void)
+extern "C" void mesh_ble_ota_open(void)
 {
-#if IS_ENABLED(CONFIG_ZEPHCORE_BLE_OTA)
-	int err = ble_ota_start();
-
-	return err == 0 || err == -EALREADY;
-#else
-	return false;
-#endif
+	/* Opened on the mesh thread (LLD 11 §21); the UIs poll
+	 * mesh_ble_ota_remaining_s() for the result. */
+	atomic_or(&pending_ui_actions, UI_ACTION_BLE_OTA_OPEN);
+	k_event_post(s_mesh_events, s_mesh_event_ui_action);
 }
 
 extern "C" uint32_t mesh_ble_ota_remaining_s(void)
@@ -248,27 +254,80 @@ extern "C" uint32_t mesh_ble_ota_remaining_s(void)
 }
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-static void publish_nearby(bool advance, bool interactive)
+static void post_nearby_action(atomic_val_t action)
 {
-	static unsigned int selected;
+	if (atomic_get(&nearby_actions_ready)) {
+		atomic_or(&pending_ui_actions, action);
+		k_event_post(s_mesh_events, s_mesh_event_ui_action);
+	}
+}
+
+extern "C" void mesh_nearby_refresh(void)
+{
+	post_nearby_action(UI_ACTION_NEARBY_REFRESH);
+}
+
+static void nearby_expired(struct k_timer *)
+{
+	if (ui_nearby_visible()) {
+		mesh_nearby_refresh();
+	}
+}
+
+K_TIMER_DEFINE(nearby_expiry_timer, nearby_expired, nullptr);
+
+static void set_nearby_expiry(int64_t deadline)
+{
+	static int64_t armed_deadline;
+	if (deadline == armed_deadline) {
+		return;
+	}
+	armed_deadline = deadline;
+	if (deadline) {
+		k_timer_start(&nearby_expiry_timer, K_TIMEOUT_ABS_MS(deadline), K_NO_WAIT);
+	} else {
+		k_timer_stop(&nearby_expiry_timer);
+	}
+}
+
+static void publish_nearby(bool advance, bool change_sort, bool immediate)
+{
+	if (!ui_nearby_visible()) {
+		set_nearby_expiry(0);
+		return;
+	}
+
+	static unsigned int page;
+	static enum ui_nearby_sort sort = UI_NEARBY_RECENT;
+	if (change_sort) {
+		sort = sort == UI_NEARBY_RSSI ? UI_NEARBY_RECENT : (enum ui_nearby_sort)(sort + 1);
+		page = 0;
+	}
+
+	auto &repeaters = s_mesh->getNearbyRepeaters();
+	bool expired = repeaters.expire(k_uptime_get());
+	set_nearby_expiry(repeaters.nextExpiry());
+	struct ui_nearby_reception receptions[NearbyRepeaters::capacity];
+	for (unsigned int i = 0; i < repeaters.count(); ++i) {
+		const auto &entry = repeaters.entries()[i];
+		receptions[i] = {entry.name, entry.rssi, entry.snr, entry.qualifier, entry.heard_ms};
+	}
 	struct ui_nearby_view view = {};
-	view.selected = selected;
-	const char *names[ADVERT_PATH_TABLE_SIZE];
-	unsigned int total = s_mesh->getDirectRepeaterNames(names);
-	ui_eink_nearby_build(&view, names, total, advance);
-	selected = view.selected;
-	ui_nearby_publish(&view, interactive);
+	view.page = page;
+	view.sort = sort;
+	ui_eink_nearby_build(&view, receptions, repeaters.count(), advance);
+	page = view.page;
+	ui_nearby_publish(&view, immediate || expired);
 }
 
 extern "C" void ui_notify_nearby_changed(void)
 {
-	publish_nearby(false, false);
+	publish_nearby(false, false, false);
 }
 
-extern "C" void mesh_nearby_refresh(bool advance)
+extern "C" void mesh_nearby_action(bool advance)
 {
-	atomic_or(&pending_ui_actions, advance ? UI_ACTION_NEARBY_ADVANCE : UI_ACTION_NEARBY_REFRESH);
-	k_event_post(s_mesh_events, s_mesh_event_ui_action);
+	post_nearby_action(advance ? UI_ACTION_NEARBY_ADVANCE : UI_ACTION_NEARBY_SORT);
 }
 #endif
 
@@ -283,8 +342,8 @@ extern "C" void mesh_handle_ui_actions(void)
 	}
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-	if (actions & (UI_ACTION_NEARBY_REFRESH | UI_ACTION_NEARBY_ADVANCE)) {
-		publish_nearby(actions & UI_ACTION_NEARBY_ADVANCE, true);
+	if (actions & (UI_ACTION_NEARBY_SORT | UI_ACTION_NEARBY_ADVANCE | UI_ACTION_NEARBY_REFRESH)) {
+		publish_nearby(actions & UI_ACTION_NEARBY_ADVANCE, actions & UI_ACTION_NEARBY_SORT, true);
 	}
 #endif
 
@@ -334,9 +393,21 @@ extern "C" void mesh_handle_ui_actions(void)
 
 	if (actions & UI_ACTION_BLE_TOGGLE) {
 		bool bd = atomic_get(&pending_ble_disabled) != 0;
+#if IS_ENABLED(CONFIG_BT)
+		zephcore_ble_set_enabled(!bd);
+#endif
 		s_mesh->prefs.ble_disabled = bd ? 1 : 0;
 		LOG_INF("ble_disabled=%d (button)", bd);
 		need_save = true;
+	}
+
+	if (actions & UI_ACTION_BLE_OTA_OPEN) {
+#if IS_ENABLED(CONFIG_ZEPHCORE_BLE_OTA)
+		int err = ble_ota_start();
+
+		LOG_INF("BLE OTA window: %s (button)",
+			(err == 0 || err == -EALREADY) ? "open" : "failed");
+#endif
 	}
 
 	if (actions & UI_ACTION_BRIGHTNESS_SAVE) {

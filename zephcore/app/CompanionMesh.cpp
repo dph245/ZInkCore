@@ -753,15 +753,17 @@ void CompanionMesh::onDiscoveredContact(ContactInfo &contact, bool is_new, uint8
 		/* path source is from inbound advert; upstream parser bounds it within
 		 * the packet payload.  AdvertPath::path is MAX_PATH_SIZE-sized. */
 		ap->path_len = mesh::Packet::copyPath(ap->path, path, MAX_PATH_SIZE, path_len);
-#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-		bool was_direct = ap->direct_repeater;
-		ap->direct_repeater = isDirectRepeaterAdvert(*_advert_rx, contact.type,
-							    isImportedAdvert(_advert_rx));
-		if (was_direct || ap->direct_repeater) {
-			ui_notify_nearby_changed();
-		}
-#endif
 	}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (ui_nearby_visible() &&
+	    isDirectRepeaterAdvert(*_advert_rx, contact.type, isImportedAdvert(_advert_rx))) {
+		_nearby_repeaters.heardAdvert(contact.id.pub_key, contact.name,
+					     (int16_t)_radio->getLastRSSI(), (int8_t)_radio->getLastSNR(),
+					     k_uptime_get());
+		ui_notify_nearby_changed();
+	}
+#endif
 
 	// Send push notification
 	if (is_new) {
@@ -1011,14 +1013,19 @@ static bool isUpstreamCompanionCommand(const char *cmd)
 		"get path.hash.mode", "get multi.acks", "get txdelay", "get direct.txdelay",
 		"reboot", "poweroff", "shutdown", "get name", "get wifi.pwd", "set wifi.clear",
 		"get wifi.ssid", "get wifi.enabled", "get wifi.status", "get wifi.ip",
-		"board", "ver", "get tz.offset",
+		"board", "ver", "get tz.offset", "get adc.multiplier",
+		"gps", "gps fix", "gps period", "gps fix_stats", "gps diag",
+		"gps guard", "gps fence", "gps ref",  /* CONFIG_ZEPHCORE_GPS_GUARD */
 	};
 	static const char *const prefix[] = {
 		"set radio ", "set af ", "set dutycycle ", "set int.thresh ", "set cad ",
 		"set radio.rxgain ", "get tx ", "set tx ", "set rxdelay ", "set agc.reset.interval ",
 		"set path.hash.mode ", "set multi.acks ", "set txdelay ", "set direct.txdelay ",
 		"set name ", "set pin ", "set wifi.ssid ", "set wifi.pwd ", "set wifi.enabled ",
-		"set tz.offset ",
+		"set tz.offset ", "set adc.multiplier ",
+		/* upstream's CommonGpsPrefs, matched by prefix as there */
+		"gps once", "gps on", "gps off", "gps period ", "gps sync",
+		"gps guard ", "gps fence ",
 	};
 	for (const char *e : exact) {
 		if (strcmp(cmd, e) == 0) return true;
@@ -1260,6 +1267,22 @@ uint8_t CompanionMesh::onContactRequest(const ContactInfo &contact, uint32_t sen
 void CompanionMesh::logRx(mesh::Packet *pkt, int len, float score)
 {
 	packet_log_rx(getLogDateTime(), pkt, _radio->getLastRSSI(), score, _radio->getEstAirtimeFor(len));
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	const uint8_t *last = ui_nearby_visible() ? NearbyHop::lastFloodHop(*pkt) : nullptr;
+	if (last) {
+		NearbyHop hop{last, pkt->getPathHashSize()};
+		ContactInfo contact;
+		auto contacts = startContactsIterator();
+		while (contacts.hasNext(this, contact)) {
+			hop.consider(contact);
+		}
+		if (ui_nearby_visible()) {
+			_nearby_repeaters.heardHop(hop, (int16_t)_radio->getLastRSSI(), (int8_t)_radio->getLastSNR(),
+						  k_uptime_get());
+			ui_notify_nearby_changed();
+		}
+	}
+#endif
 }
 
 void CompanionMesh::logTx(mesh::Packet *pkt, int)
@@ -1544,14 +1567,17 @@ void CompanionMesh::onRawDataRecv(mesh::Packet *packet)
 	sendPush(buf[0], &buf[1], i - 1);
 }
 
+/* Off-grid repeat, flood and direct: one LBT slot draw (LLD 02 §21). */
 uint32_t CompanionMesh::getRetransmitDelay(const mesh::Packet *packet)
 {
-	return computeAdaptiveFloodDelay(packet);
+	(void)packet;
+	return computeForwardDelay();
 }
 
 uint32_t CompanionMesh::getDirectRetransmitDelay(const mesh::Packet *packet)
 {
-	return computeAdaptiveDirectDelay(packet);
+	(void)packet;
+	return computeForwardDelay();
 }
 
 uint32_t CompanionMesh::getInitialFloodJitter(const mesh::Packet *packet)
@@ -1564,7 +1590,7 @@ uint32_t CompanionMesh::getInitialFloodJitter(const mesh::Packet *packet)
 uint8_t CompanionMesh::getDutyCyclePercent() const
 {
 	/* Arduino formula: duty% = 100 / (af + 1). af=0 → 100%, af=9 → 10%. */
-	return (uint8_t)(100.0f / (prefs.airtime_factor + 1.0f) + 0.5f);
+	return zcDutyCyclePercent(prefs.airtime_factor);
 }
 
 uint8_t CompanionMesh::getExtraAckTransmitCount() const
@@ -1671,19 +1697,6 @@ int CompanionMesh::getRecentlyHeard(AdvertPath dest[], int max_num)
 
 	return count;
 }
-
-#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-unsigned int CompanionMesh::getDirectRepeaterNames(const char *names[ADVERT_PATH_TABLE_SIZE]) const
-{
-	unsigned int count = 0;
-	for (const auto &advert : _advert_paths) {
-		if (advert.direct_repeater) {
-			names[count++] = advert.name;
-		}
-	}
-	return count;
-}
-#endif
 
 const AdvertPath *CompanionMesh::findAdvertPath(const uint8_t *pubkey_prefix, int prefix_len)
 {
@@ -2481,8 +2494,7 @@ bool CompanionMesh::handleCmdSetRadioParams(const uint8_t *data, size_t len)
 		 * setting used to vanish on reboot. */
 		} else if (freq >= (uint32_t)(ZC_RADIO_FREQ_MIN_MHZ * 1000.0f) &&
 		    freq <= (uint32_t)(ZC_RADIO_FREQ_MAX_MHZ * 1000.0f) &&
-		    bw >= (uint32_t)(ZC_RADIO_BW_MIN_KHZ * 1000.0f) &&
-		    bw <= (uint32_t)(ZC_RADIO_BW_MAX_KHZ * 1000.0f) &&
+		    zcRadioBwValid((float)bw / 1000.0f) &&
 		    sf >= 5 && sf <= 12 &&
 		    cr >= 5 && cr <= 8) {
 			/* Coding rate is deliberately not in this test:
@@ -2536,8 +2548,14 @@ bool CompanionMesh::handleCmdSetTuningParams(const uint8_t *data, size_t len)
 		writeErrFrame(ERR_ILLEGAL_ARG);
 		return true;
 	}
+	/* Same range as `set af`: a larger factor would not survive a reload. */
+	float af = (float)get_le32(&data[5]) / 1000.0f;
+	if (af > ZC_AIRTIME_FACTOR_MAX) {
+		writeErrFrame(ERR_ILLEGAL_ARG);
+		return true;
+	}
 	prefs.rx_delay_base = (float)get_le32(&data[1]) / 1000.0f;
-	prefs.airtime_factor = (float)get_le32(&data[5]) / 1000.0f;
+	prefs.airtime_factor = af;
 	_store->savePrefs(prefs);
 	writeOKFrame();
 	return true;

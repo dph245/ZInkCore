@@ -378,6 +378,17 @@ static void color_flush_ops(void)
 /* Auto-off work */
 static struct k_work_delayable auto_off_work;
 
+/* E-paper off: the controller goes to deep sleep (the image stays); the
+ * driver wakes it on the next draw. LLD 11. */
+static void epd_sleep(void)
+{
+#if ZEPHCORE_DISPLAY_HAS_SSD16XX
+	if (is_epd) {
+		ssd16xx_deep_sleep(disp_dev);
+	}
+#endif
+}
+
 static void auto_off_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
@@ -392,6 +403,7 @@ static void auto_off_handler(struct k_work *work)
 	if (is_epd) {
 		backlight_set(false);
 		disp_set_on(false);
+		epd_sleep();
 		return;
 	}
 	if (disp_on) {
@@ -489,8 +501,7 @@ int mc_display_init(void)
 		return ret;
 	}
 
-	/* Font selection: the smallest height by default; with LARGE_FONT the
-	 * smallest font at least 16 high, falling back to the smallest overall. */
+	/* Prefer the compact 8x16 face in large mode, then the shortest large font. */
 	const bool want_large = IS_ENABLED(CONFIG_ZEPHCORE_DISPLAY_LARGE_FONT);
 	int num_fonts = cfb_get_numof_fonts(disp_dev);
 
@@ -505,6 +516,10 @@ int mc_display_init(void)
 		cfb_get_font_size(disp_dev, i, &fw, &fh);
 		LOG_DBG("  font[%d]: %ux%u", i, fw, fh);
 		if (want_large) {
+			if (fw == 8 && fh == 16) {
+				best_idx = i;
+				break;
+			}
 			if (fh >= 16 && fh < best_h) {
 				best_h = fh;
 				best_idx = i;
@@ -873,6 +888,9 @@ void mc_display_finalize(void)
 		cfb_framebuffer_finalize(disp_dev);
 		epd_partial_count = 0;
 		epd_last_frame_hash = epd_frame_hash;
+		if (!disp_on) {
+			epd_sleep();
+		}
 		return;
 	}
 
@@ -881,6 +899,10 @@ void mc_display_finalize(void)
 
 	if (is_epd) {
 		epd_last_frame_hash = epd_frame_hash;
+		/* Drawn while off (e.g. a clock tick): back to sleep. */
+		if (!disp_on) {
+			epd_sleep();
+		}
 	}
 }
 
