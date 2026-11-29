@@ -6,6 +6,7 @@ build-*/
 **/build-*/
 **/build_*/
 /twister-out*/
+/test-results/
 CMakeCache.txt
 CMakeFiles/
 .ninja_*
