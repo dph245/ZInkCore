@@ -138,6 +138,7 @@ protected:
 	{
 		ZcCommonJson::structure();
 		def("ble_off", _p->ble_disabled);
+		def("ble_name", _p->ble_short_name, sizeof(_p->ble_short_name));
 		def("bright", _p->display_brightness);
 		def("wake", _p->wake_on_msg);
 		def("scr_off", _p->screen_off_secs);
@@ -332,6 +333,9 @@ bool companionPrefsFromJson(NodePrefs &p, Stream &in)
 	t.powersaving_set = 0;
 	if (!j.load(in)) {
 		return false;
+	}
+	if (!validBleShortName(t.ble_short_name)) {
+		t.ble_short_name[0] = '\0';
 	}
 	auto_shutdown_upgrade(&t);
 	powersaving_upgrade(&t);

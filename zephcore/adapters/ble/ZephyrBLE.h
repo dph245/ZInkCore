@@ -29,8 +29,9 @@ struct ble_callbacks {
 	void (*on_dfu_request)(void);
 };
 
-/** Register callbacks and auth handlers. Call before bt_enable(). */
-void zephcore_ble_init(const struct ble_callbacks *cbs);
+/** Register callbacks and auth handlers and set the optional scan short name.
+ * Pass an empty string to use the node name. Call before bt_enable(). */
+void zephcore_ble_init(const struct ble_callbacks *cbs, const char *short_name);
 
 /** Load settings, build adv data, start advertising if enabled. Call from bt_ready(). */
 void zephcore_ble_start(const char *device_name);

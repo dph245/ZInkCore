@@ -703,7 +703,11 @@ static bool handle_vcontact_cli(const char *line, char *reply)
 		       " autoshutdown <mV>, 0 = off\r\n"
 #endif
 		       " v.contact on|off\r\n"
-		       " v.batteryalert <mV>|0|default");
+		       " v.batteryalert <mV>|0|default"
+#if IS_ENABLED(CONFIG_BT)
+		       "\r\n ble.name <shortname>|default"
+#endif
+		);
 		return true;
 	}
 	if (strcmp(line, "get v.contact") == 0) {
@@ -801,6 +805,34 @@ static void companion_cli_exec(const char *line, uint32_t sender_timestamp,
 	}
 #if IS_ENABLED(CONFIG_ZEPHCORE_COMPANION_WIFI)
 	if (companion_wifi_cli(line, companion_mesh.prefs, save_prefs_to_flash, reply)) {
+		return;
+	}
+#endif
+#if IS_ENABLED(CONFIG_BT)
+	auto &short_name = companion_mesh.prefs.ble_short_name;
+	if (strcmp(line, "get ble.name") == 0) {
+		snprintf(reply, CLI_REPLY_SIZE, "> %s", short_name[0] ? short_name : "default");
+		return;
+	}
+	constexpr char set_ble_name[] = "set ble.name ";
+	if (strncmp(line, set_ble_name, sizeof(set_ble_name) - 1) == 0) {
+		const char *arg = line + sizeof(set_ble_name) - 1;
+		if (strcmp(arg, "default") == 0) {
+			arg = "";
+		} else if (!validBleShortName(arg)) {
+			snprintf(reply, CLI_REPLY_SIZE, "Error: use 1-%u chars A-Z a-z 0-9 _ - or default",
+				 (unsigned)BLE_SHORT_NAME_MAX);
+			return;
+		}
+		char previous[sizeof(short_name)];
+		memcpy(previous, short_name, sizeof(previous));
+		strcpy(short_name, arg);
+		if (!data_store.savePrefs(companion_mesh.prefs)) {
+			memcpy(short_name, previous, sizeof(previous));
+			strcpy(reply, "Error: could not save BLE name");
+			return;
+		}
+		strcpy(reply, "OK - reboot to apply");
 		return;
 	}
 #endif
@@ -1204,7 +1236,11 @@ int main(void)
 
 	/* Register every transport this build has, as upstream's main.cpp does. */
 #if IS_ENABLED(CONFIG_BT)
-	zephcore_ble_init(&ble_cbs);
+#ifdef ZEPHCORE_LORA
+	zephcore_ble_init(&ble_cbs, companion_mesh.prefs.ble_short_name);
+#else
+	zephcore_ble_init(&ble_cbs, "");
+#endif
 	interface_manager.addInterface(InterfaceType::Bluetooth, &ble_interface);
 #endif
 #if ZEPHCORE_USB_STACK
