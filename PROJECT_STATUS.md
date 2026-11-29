@@ -101,6 +101,12 @@ dem passenden Commit neu bauen. In den lokalen Tags wurde kein ZInkCore-Tag
 gefunden. Eine veröffentlichte GitHub-Version oder ein aktiver ZInkCore-Eintrag
 beim Browser-Flasher ist für diesen Fork nicht bestätigt.
 
+### Hardwaretest mit ZInkCore 0.2.2
+
+Laut Rückmeldung des Maintainers ließ sich der BLE-Kurzname mit der
+Companion-Firmware `0.2.2-zinkcore` (Commit `68da3c7`) auf dem ThinkNode M1,
+dem Heltec V3 und dem SenseCAP T1000-E erfolgreich umstellen.
+
 ## Offene Punkte und nächste Schritte
 
 1. **Nearby und 8×16 am ThinkNode M1 abnehmen.** Lesbarkeit von Umlauten und
