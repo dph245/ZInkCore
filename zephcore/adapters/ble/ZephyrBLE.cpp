@@ -34,6 +34,7 @@ LOG_MODULE_REGISTER(zephcore_ble, CONFIG_ZEPHCORE_BLE_LOG_LEVEL);
 #include "ZephyrBLE.h"
 #include "ble_internal.h"
 #include "frame_txq.h"
+#include <helpers/BleScanName.h>
 #include <helpers/pm_sleep_guard.h>
 
 /* ========== Constants ========== */
@@ -79,8 +80,8 @@ void zephcore_ble_dfu_request(void)
 #endif
 
 /* Advertising data */
-static char device_name[DEVICE_NAME_MAX];
-static char custom_name[DEVICE_NAME_MAX];  /* `set ble.name`, "" = default */
+static char device_name[BLE_SCAN_NAME_SIZE];
+static bool scan_short_name_active;
 static const uint8_t ad_flags = BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR;
 static const int8_t ad_tx_power = BLE_TX_POWER;
 static const uint8_t nus_uuid[] = { BT_UUID_NUS_SRV_VAL };
@@ -247,30 +248,6 @@ static int secure_nus_send(struct bt_conn *conn, const void *data, uint16_t len)
 
 /* ========== Device name and advertising data ========== */
 
-/* Sanitize the advertised name to printable ASCII, in place: ':' and ';'
- * become '-', non-ASCII bytes are dropped (iOS blanks a name containing any).
- * Returns the new length. The mesh node name is untouched. */
-static size_t sanitize_device_name(void)
-{
-	size_t w = 0;
-	for (size_t r = 0; device_name[r]; r++) {
-		unsigned char c = (unsigned char)device_name[r];
-		if (c == ':' || c == ';') {
-			device_name[w++] = '-';
-		} else if (c >= 0x20 && c < 0x7F) {
-			device_name[w++] = (char)c;
-		}
-		/* else: drop control / non-ASCII (multi-byte UTF-8) bytes */
-	}
-	device_name[w] = '\0';
-	return w;
-}
-
-void zephcore_ble_set_custom_name(const char *name)
-{
-	snprintf(custom_name, sizeof(custom_name), "%s", name ? name : "");
-}
-
 static void build_device_name_and_adv(const char *name_from_prefs)
 {
 	char gap_name[DEVICE_NAME_MAX];
@@ -294,10 +271,9 @@ static void build_device_name_and_adv(const char *name_from_prefs)
 
 	/* bt_set_name() stores the GAP name. Brand only the scan response. */
 	bt_set_name(gap_name);
-	static constexpr char prefix[] = "MeshCore-ZInkCore";
-	const char *suffix = gap_name + sizeof("MeshCore") - 1;
-	snprintf(device_name, sizeof(device_name), "%s%.*s", prefix,
-		 (int)(sizeof(device_name) - sizeof(prefix)), suffix);
+	if (!scan_short_name_active) {
+		formatBleScanName(device_name, gap_name + sizeof("MeshCore") - 1, "");
+	}
 
 	ad[0].type = BT_DATA_FLAGS;
 	ad[0].data_len = 1;
@@ -849,8 +825,13 @@ static void start_fast_adv(void)
 
 /* ========== Public API ========== */
 
-void zephcore_ble_init(const struct ble_callbacks *cbs)
+void zephcore_ble_init(const struct ble_callbacks *cbs, const char *short_name)
 {
+	scan_short_name_active = short_name[0] != '\0';
+	if (scan_short_name_active) {
+		formatBleScanName(device_name, "", short_name);
+	}
+
 	ble_cbs = cbs;
 	frame_txq_init(&ble_txq, &ble_send_queue, FRAME_QUEUE_SIZE, "ble",
 		       ble_link_up, kick_tx_drain);
