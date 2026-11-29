@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "LoRaConfig.h"
+#include "BleScanName.h"
 
 /* LEDS_RADIO_* / LEDS_HB_* mode values for the leds_radio_mode and leds_hb_mode
  * fields below.  They live in led_gate.h because the heartbeat consumers are C
@@ -218,9 +219,6 @@ struct NodePrefs {
 	uint8_t telemetry_mode_loc;
 	uint8_t telemetry_mode_env;
 	uint32_t ble_pin;
-	/* `set ble.name` (upstream's ble_name): the advertised BLE name, "" =
-	 * "MeshCore-" + node name. Read at boot. */
-	char ble_name[32];
 	uint8_t buzzer_quiet;
 	uint8_t autoadd_config;
 	uint8_t client_repeat;          // 1 = offgrid mode (forward packets)
@@ -233,6 +231,7 @@ struct NodePrefs {
 	char default_scope_name[31];    // companion: default flood scope region name ("" = null)
 	uint8_t default_scope_key[16];  // companion: default flood scope TransportKey
 	uint8_t ble_disabled;           // 1 = BLE advertising off
+	char ble_short_name[BLE_SHORT_NAME_MAX + 1]; // empty = use mesh node name
 	uint8_t display_brightness;     // 0 = default (100%), else 10–100
 	uint8_t wake_on_msg;            // 0 = don't wake display on message, 1 = wake (default)
 	uint16_t screen_off_secs;       // 0 = default (Kconfig), else 5–300

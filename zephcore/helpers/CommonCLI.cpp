@@ -22,9 +22,6 @@ extern "C" void power_diag_line(int n, char *out, size_t cap);  /* TEMPORARY: he
 #include <adapters/board/ZephyrBoard.h>
 #include <adapters/gps/ZephyrGPSManager.h>
 #include <helpers/gps_cli_text.h>
-#ifdef ZEPHCORE_COMPANION
-#include <adapters/ble/ZephyrBLE.h>  /* ZEPHCORE_BLE_NAME_PREFIX */
-#endif
 #ifdef CONFIG_ZEPHCORE_GPS_GUARD
 #include <helpers/gps_guard.h>
 #endif
@@ -1227,15 +1224,6 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, const char* command, cha
 		int len = _callbacks->getSelfId().writeTo(prv_key, PRV_KEY_SIZE);
 		mesh::Utils::toHex(tmp, prv_key, len);
 		snprintf(reply, CLI_REPLY_SIZE, "> %s", tmp);
-#ifdef ZEPHCORE_COMPANION
-	} else if (strcmp(config, "ble.name") == 0) {
-		/* Upstream's companion (#3754): the saved name, or the default */
-		if (_prefs->ble_name[0]) {
-			snprintf(reply, replyCap(sender_timestamp), "> %s", _prefs->ble_name);
-		} else {
-			snprintf(reply, replyCap(sender_timestamp), "> %s%s", ZEPHCORE_BLE_NAME_PREFIX, _prefs->node_name);
-		}
-#endif
 	} else if (memcmp(config, "name", 4) == 0) {
 		snprintf(reply, CLI_REPLY_SIZE, "> %s", _prefs->node_name);
 	} else if (memcmp(config, "repeat", 6) == 0) {
@@ -1731,23 +1719,6 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, const char* command, cha
 		} else {
 			strcpy(reply, "Error, bad key");
 		}
-#ifdef ZEPHCORE_COMPANION
-	} else if (strcmp(config, "ble.name") == 0) {
-		/* Upstream's companion (#3754); read at boot */
-		_prefs->ble_name[0] = '\0';
-		savePrefs();
-		snprintf(reply, replyCap(sender_timestamp), "> BLE name reset to %s%s (reboot to apply)",
-			 ZEPHCORE_BLE_NAME_PREFIX, _prefs->node_name);
-	} else if (memcmp(config, "ble.name ", 9) == 0) {
-		if (isValidName(&config[9])) {
-			StrHelper::strncpy(_prefs->ble_name, &config[9], sizeof(_prefs->ble_name));
-			savePrefs();
-			snprintf(reply, replyCap(sender_timestamp), "> BLE name is now %s (reboot to apply)",
-				 _prefs->ble_name);
-		} else {
-			strcpy(reply, "Error, bad chars");
-		}
-#endif
 	} else if (memcmp(config, "name ", 5) == 0) {
 		if (isValidName(&config[5])) {
 			StrHelper::strncpy(_prefs->node_name, &config[5], sizeof(_prefs->node_name));

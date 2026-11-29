@@ -29,15 +29,9 @@ struct ble_callbacks {
 	void (*on_dfu_request)(void);
 };
 
-/** Register callbacks and auth handlers. Call before bt_enable(). */
-void zephcore_ble_init(const struct ble_callbacks *cbs);
-
-/* The default advertised name is this prefix + the node name. */
-#define ZEPHCORE_BLE_NAME_PREFIX "MeshCore-"
-
-/** The advertised name in place of ZEPHCORE_BLE_NAME_PREFIX + node name (`set ble.name`);
- *  NULL or "" = that default. Call before zephcore_ble_start(). */
-void zephcore_ble_set_custom_name(const char *name);
+/** Register callbacks and auth handlers and set the optional scan short name.
+ * Pass an empty string to use the node name. Call before bt_enable(). */
+void zephcore_ble_init(const struct ble_callbacks *cbs, const char *short_name);
 
 /** Load settings, build adv data, start advertising if enabled. Call from bt_ready(). */
 void zephcore_ble_start(const char *device_name);

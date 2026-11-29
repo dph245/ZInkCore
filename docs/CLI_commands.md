@@ -344,15 +344,13 @@ All `set uplink.*` changes are saved immediately and only applied after reboot.
 
 ## Companion BLE
 
-Companion builds. Upstream's commands and replies (#3754); reachable over USB, from the app's CLI and, as upstream, over the air from a contact with remote CLI permission.
+Available on BLE Companion builds over USB, the app CLI and remote CLI for contacts with that permission.
 
 | Command | Description |
 |---------|-------------|
-| `get ble.name` | The Bluetooth name: `> <name>`, the saved one or the default `MeshCore-<node name>` |
-| `set ble.name <name>` | Advertise `<name>` instead of the default, without the `MeshCore-` prefix (so apps that filter on it no longer list the node). Saved (`comp.ble_name`, up to 31 characters); `> BLE name is now <name> (reboot to apply)`. `Error, bad chars` for `[ ] \ : , ? *`, as `set name`. The advertised name is cut to 28 characters and to printable ASCII (`;` becomes `-`), as the default; a name with nothing left after that falls back to the default |
-| `set ble.name` | Back to the default: `> BLE name reset to MeshCore-<node name> (reboot to apply)` |
-
-Applies at the next boot, as upstream. Renaming the node (`set name`, the app) changes the default name at once; a saved `ble.name` stays.
+| `get ble.name` | Shows the saved BLE scan suffix, or `default` when the scan name follows the mesh node name. Available on BLE Companion builds |
+| `set ble.name <shortname\|default>` | Set an independent BLE scan suffix with 1–10 ASCII letters, digits, hyphens or underscores. For example, `set ble.name M1` produces `MeshCore-ZInkCore-M1`. `default` restores the node-name suffix. Reboot to apply. The mesh node name is unaffected. Available on BLE Companion builds |
+| `set ble.name` | Restores the node-name suffix, like `set ble.name default`. Reboot to apply. |
 
 ---
 

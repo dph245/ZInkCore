@@ -25,6 +25,8 @@ public:
 
 TEST(pjson_companion_roundtrip, "UNIT-PJSON-001", "Companion prefs survive prefs.json field for field") {
     NodePrefs p = sample();
+    strcpy(p.node_name, "CocaColaJunkieM1");
+    strcpy(p.ble_short_name, "Cola_M1-42");
     MemStream s;
     CHECK(companionPrefsToJson(p, s));
     NodePrefs q = defaults();
@@ -35,8 +37,30 @@ TEST(pjson_companion_roundtrip, "UNIT-PJSON-001", "Companion prefs survive prefs
     CHECK(q.led_brightness == 42);
     CHECK(q.offgrid_home_freq == 869.618f);
     CHECK(q.gps_first_fix == 1800);
-    CHECK(std::strcmp(q.ble_name, "My Radio") == 0);
     CHECK(q.cad_ceiling == 42);
+    CHECK(std::strcmp(q.node_name, "CocaColaJunkieM1") == 0);
+    CHECK(std::strcmp(q.ble_short_name, "Cola_M1-42") == 0);
+    CHECK(validBleShortName(q.ble_short_name));
+    CHECK(!validBleShortName("Cola_M1-420"));
+    CHECK(!validBleShortName("M 1"));
+    CHECK(!validBleShortName(""));
+
+    char scan[BLE_SCAN_NAME_SIZE];
+    formatBleScanName(scan, "-CocaColaJunkieM1", q.ble_short_name);
+    CHECK(std::strcmp(scan, "MeshCore-ZInkCore-Cola_M1-42") == 0);
+    formatBleScanName(scan, "-CocaColaJunkieV3", "V3");
+    CHECK(std::strcmp(scan, "MeshCore-ZInkCore-V3") == 0);
+
+    // Resetting the persisted short name restores the original truncation.
+    q.ble_short_name[0] = '\0';
+    MemStream reset;
+    CHECK(companionPrefsToJson(q, reset));
+    strcpy(p.ble_short_name, "M1");
+    CHECK(companionPrefsFromJson(p, reset));
+    CHECK(p.ble_short_name[0] == '\0');
+    CHECK(std::strcmp(p.node_name, "CocaColaJunkieM1") == 0);
+    formatBleScanName(scan, "-CocaColaJunkieM1", p.ble_short_name);
+    CHECK(std::strcmp(scan, "MeshCore-ZInkCore-CocaColaJu") == 0);
 }
 
 TEST(pjson_server_roundtrip, "UNIT-PJSON-002", "Server prefs survive prefs.json field for field") {
@@ -72,13 +96,19 @@ TEST(pjson_upstream_file, "UNIT-PJSON-003", "A companion prefs.json as upstream 
     CHECK(q.autoadd_max_hops == 3 && q.buzzer_quiet == 1 && q.tz_offset == 2);
     CHECK(q.default_scope_key[15] == 0x0F);
     CHECK(std::strcmp(q.wifi_ssid, "x") == 0 && std::strcmp(q.wifi_pwd, "y") == 0);
-    // Keys upstream added after v1.17 (gps.ffix, comp.ble_name) keep their defaults when absent.
-    CHECK(q.gps_first_fix == -1 && q.ble_name[0] == 0);
+    // Keys upstream added after v1.17 (gps.ffix) keep their defaults when absent.
+    CHECK(q.gps_first_fix == -1);
     // No "zc" object: ZephCore's own fields keep their defaults.
     NodePrefs d = defaults();
     CHECK(q.cad_auto == d.cad_auto && q.probe_interval == d.probe_interval && q.wake_on_msg == d.wake_on_msg);
     CHECK(q.cad_ceiling == 15);
     CHECK(q.twin_guard == 1);
+    CHECK(q.ble_short_name[0] == '\0');
+
+    MemStream invalid("{name:\"Up\",zc:{ble_name:\"bad name\"}}");
+    CHECK(companionPrefsFromJson(q, invalid));
+    CHECK(q.ble_short_name[0] == '\0');
+    CHECK(std::strcmp(q.node_name, "Up") == 0);
 }
 
 TEST(pjson_parse_errors, "UNIT-PJSON-004", "A broken prefs.json leaves prefs untouched, an empty object changes nothing") {

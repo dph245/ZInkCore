@@ -106,7 +106,6 @@ protected:
 		def("defs_nm", _p->default_scope_name, sizeof(_p->default_scope_name));
 		def("defs_key", (void *)_p->default_scope_key, sizeof(_p->default_scope_key));
 		def("pin", _p->ble_pin);
-		def("ble_name", _p->ble_name, sizeof(_p->ble_name));
 		def("buzz_q", _p->buzzer_quiet);
 		def("auto_add", _p->autoadd_config);
 		def("man_add", _p->manual_add_contacts);
@@ -141,6 +140,7 @@ protected:
 	{
 		ZcCommonJson::structure();
 		def("ble_off", _p->ble_disabled);
+		def("ble_name", _p->ble_short_name, sizeof(_p->ble_short_name));
 		def("bright", _p->display_brightness);
 		def("wake", _p->wake_on_msg);
 		def("scr_off", _p->screen_off_secs);
@@ -336,6 +336,9 @@ bool companionPrefsFromJson(NodePrefs &p, Stream &in)
 	t.powersaving_set = 0;
 	if (!j.load(in)) {
 		return false;
+	}
+	if (!validBleShortName(t.ble_short_name)) {
+		t.ble_short_name[0] = '\0';
 	}
 	auto_shutdown_upgrade(&t);
 	powersaving_upgrade(&t);
