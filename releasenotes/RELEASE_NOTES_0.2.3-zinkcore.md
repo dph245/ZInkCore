@@ -1,4 +1,4 @@
-# ZInkCore 0.2.3 (upcoming)
+# ZInkCore 0.2.3
 
 The ThinkNode M1 Nearby page adds a `KM` sort mode. It shows the straight-line
 distance to identified repeaters using the Companion's node position and the
