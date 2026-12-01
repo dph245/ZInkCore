@@ -8,6 +8,7 @@
  */
 
 #include "ui_task.h"
+#include "message_alert_policy.h"
 
 #ifdef CONFIG_ZEPHCORE_UI_BUZZER
 #include "buzzer.h"
@@ -24,6 +25,7 @@
 #include <zephyr/drivers/pwm.h>
 #include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 #include <string.h>
 
 #include <zephyr/logging/log.h>
@@ -135,39 +137,82 @@ static const struct gpio_dt_spec s_msg_led =
 #define LED_ON_MS         20   /* Normal pulse width */
 #define LED_ON_MSG_MS    200   /* Pulse width when unread messages */
 
+static atomic_t message_alert_dm_only;
+static atomic_t pending_message_alerts;
+static void ui_led_flash_msg(void);
+
+void ui_set_message_alert_dm_only(bool dm_only)
+{
+	atomic_set(&message_alert_dm_only, dm_only);
+}
+
+bool ui_message_alert_dm_only(void)
+{
+	return atomic_get(&message_alert_dm_only) != 0;
+}
+
+void ui_message_received(bool group, bool client_connected)
+{
+	unsigned alert = ui_offline_message_alert(group, client_connected);
+	if (!alert) {
+		return;
+	}
+
+	/* E-paper DMs are acknowledged individually in the reader. */
+	if (group || !IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS)) {
+		atomic_or(&pending_message_alerts, alert);
+	}
+	if (!(alert & ui_message_alert_mask(ui_message_alert_dm_only()))) {
+		return;
+	}
+#ifdef CONFIG_ZEPHCORE_UI_BUZZER
+	buzzer_play(group ? MELODY_MSG_CHANNEL : MELODY_MSG_CONTACT);
+#endif
+	ui_led_flash_msg();
+}
+
+void ui_message_queue_drained(void)
+{
+	atomic_clear(&pending_message_alerts);
+}
+
 #if HAS_ANY_HEARTBEAT_LED
 static struct k_work_delayable s_led_on_work;
 static struct k_work_delayable s_led_off_work;
 
-/*
- * Weak: returns current unread message count for pulse-width adaptation.
- * Overridden by ui_task.c (button UI) to read from ui_state.
- * Joystick UI leaves this at 0 — it drives its own message display.
- */
-__attribute__((weak)) uint16_t ui_led_get_msg_count(void) { return 0; }
+static bool message_reminder_pending(void)
+{
+	unsigned mask = ui_message_alert_mask(ui_message_alert_dm_only());
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (ui_dm_reminder_pending()) {
+		return true;
+	}
+#endif
+	return (atomic_get(&pending_message_alerts) & mask) != 0;
+}
 
 /*
  * Does the heartbeat LED light on this pass? The cycle keeps running in
  * every mode, LEDS_HB_OFF included, because the unread indicator is lit from
  * inside it.
  */
-static bool hb_should_light(uint16_t msg_count)
+static bool hb_should_light(bool unread)
 {
 	switch (zephcore_leds_hb_mode()) {
 	case LEDS_HB_OFF:    return false;
-	case LEDS_HB_UNREAD: return msg_count > 0;  /* dark unless there is news */
+	case LEDS_HB_UNREAD: return unread;          /* dark unless there is news */
 	default:             return true;           /* LEDS_HB_ALL, LEDS_HB_HB */
 	}
 }
 
 /* Pulse width for this pass.  LEDS_HB_HB is the "liveness tick only" mode, so
  * it never widens even when messages are waiting. */
-static uint16_t hb_pulse_ms(uint16_t msg_count)
+static uint16_t hb_pulse_ms(bool unread)
 {
 	if (zephcore_leds_hb_mode() == LEDS_HB_HB) {
 		return LED_ON_MS;
 	}
-	return (msg_count > 0) ? LED_ON_MSG_MS : LED_ON_MS;
+	return unread ? LED_ON_MSG_MS : LED_ON_MS;
 }
 
 static void led_off_work_handler(struct k_work *work)
@@ -184,7 +229,7 @@ static void led_off_work_handler(struct k_work *work)
 #if HAS_MSG_LED
 	gpio_pin_set_dt(&s_msg_led, 0);
 #endif
-	uint16_t on_ms = hb_pulse_ms(ui_led_get_msg_count());
+	uint16_t on_ms = hb_pulse_ms(message_reminder_pending());
 
 	k_work_reschedule(&s_led_on_work, K_MSEC(LED_CYCLE_MS - on_ms));
 }
@@ -192,18 +237,18 @@ static void led_off_work_handler(struct k_work *work)
 static void led_on_work_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
-	uint16_t mc = ui_led_get_msg_count();
-	uint16_t on_ms = hb_pulse_ms(mc);
+	bool unread = message_reminder_pending();
+	uint16_t on_ms = hb_pulse_ms(unread);
 
 	if (!zephcore_leds_disabled()) {
-		if (hb_should_light(mc) && !zephcore_led_radio_holds_pin()) {
+		if (hb_should_light(unread) && !zephcore_led_radio_holds_pin()) {
 			heartbeat_led_write(true);
 		}
 #if HAS_MSG_LED
 		/* The unread LED is a separate pin, so it is governed by the mode
 		 * but not by the radio's hold on the heartbeat pin. LEDS_HB_HB is
 		 * the liveness-only mode and deliberately suppresses it. */
-		if (mc > 0 && zephcore_leds_hb_mode() != LEDS_HB_OFF &&
+		if (unread && zephcore_leds_hb_mode() != LEDS_HB_OFF &&
 		    zephcore_leds_hb_mode() != LEDS_HB_HB) {
 			gpio_pin_set_dt(&s_msg_led, 1);
 		}
@@ -305,12 +350,13 @@ void ui_set_leds_disabled(bool disabled)
  * work chain resumes the normal heartbeat automatically.
  * No-op when LEDs are disabled, when leds.hb is "hb" or "off" (the modes
  * that never show message activity), or when hardware is absent. */
-void ui_led_flash_msg(void)
+static void ui_led_flash_msg(void)
 {
 #if HAS_ANY_HEARTBEAT_LED
 	uint8_t hb = zephcore_leds_hb_mode();
 
 	if (!zephcore_leds_disabled() && heartbeat_led_is_ready() &&
+	    !zephcore_led_radio_holds_pin() &&
 	    (hb == LEDS_HB_ALL || hb == LEDS_HB_UNREAD)) {
 		k_work_cancel_delayable(&s_led_on_work);
 		k_work_cancel_delayable(&s_led_off_work);

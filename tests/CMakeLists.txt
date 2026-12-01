@@ -54,6 +54,7 @@ add_executable(zephcore_unit
   unit/client_acl_tests.cpp
   unit/env_sensor_tests.cpp
   unit/eink_status_tests.cpp
+  unit/dm_history_tests.cpp
   support/hash_capture.cpp
   support/identity_utils_boundary.cpp
   ${PRODUCTION}/src/Dispatcher.cpp
@@ -79,6 +80,7 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/compat/ZephyrFS.cpp
   ${PRODUCTION}/helpers/ui-button/eink_status.c
   ${PRODUCTION}/helpers/ui-button/eink_nearby.c
+  ${PRODUCTION}/helpers/ui-button/dm_history.c
   ${PRODUCTION}/app/KissModem.cpp
   ${PRODUCTION}/adapters/sensors/ZephyrEnvSensors.cpp
 )

@@ -36,6 +36,7 @@ enum ui_page {
 	UI_PAGE_SHUTDOWN,       /* Hibernate / power off */
 	UI_PAGE_STATUS,         /* Repeater status (uptime, time, packets) */
 	UI_PAGE_NEARBY,
+	UI_PAGE_MESSAGE_ALERTS,
 	UI_PAGE_COUNT
 };
 
@@ -173,6 +174,12 @@ void ui_pages_set(enum ui_page page);
  * Get the current page.
  */
 enum ui_page ui_pages_current(void);
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+void ui_pages_add_dm(const char *sender, const char *text, bool unread);
+void ui_pages_advance_dm(void);
+void ui_pages_mark_dms_read(void);
+#endif
 
 /**
  * Set the node name displayed in the top bar.

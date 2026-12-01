@@ -1175,30 +1175,25 @@ void JoystickUITask::toggleInputRotate()
 }
 
 /* ===== Notifications from mesh ===== */
-void JoystickUITask::newMsg(uint8_t path_len, const char *from_name, const char *text, int msgcount)
+void JoystickUITask::newMsg(uint8_t path_len, const char *from_name, const char *text,
+			   bool client_connected)
 {
-	(void)msgcount;  /* tracked by CompanionMesh */
 	if (_unread) {
 		/* A connected app (any transport) pulls the offline queue and marks it
 		 * read; keep the message in our local history but don't count as unread. */
 		_unread->addPreview(path_len, from_name, text,
-				/*initially_read=*/_app_connected);
+				/*initially_read=*/client_connected);
 	}
 	/* Wake display if wake on msg is enabled and no app is connected.
 	 * mc_display_on() already reschedules display.c's auto-off timer. */
-	if (_wake_on_msg && !_app_connected && !_display.isOn()) {
+	if (_wake_on_msg && !client_connected && !_display.isOn()) {
 		_display.turnOn();
 	}
 	_next_refresh = 0;
-#ifdef CONFIG_ZEPHCORE_UI_BUZZER
-	if (!_app_connected) {
-		buzzer_play("MsgRcv3:d=4,o=6,b=200:32e,32g,32b,16c7");
-	}
-#endif
 }
 
 void JoystickUITask::newChannelMsg(const char *channel_name, const char *text,
-		uint32_t ts, uint8_t path_len)
+		uint32_t ts, uint8_t path_len, bool client_connected)
 {
 	/* Store in channel preview ring */
 	_ch_preview_head = (_ch_preview_head + 1) % JOYSTICK_OFFLINE_QUEUE_SIZE;
@@ -1217,17 +1212,12 @@ void JoystickUITask::newChannelMsg(const char *channel_name, const char *text,
 		snprintf(ch_from, sizeof(ch_from), "#%s", channel_name ? channel_name : "?");
 		/* App connected → it reads via the offline queue, don't count as unread. */
 		_unread->addPreview(path_len, ch_from, text,
-				/*initially_read=*/_app_connected);
+				/*initially_read=*/client_connected);
 	}
-	if (_wake_on_msg && !_app_connected && !_display.isOn()) {
+	if (_wake_on_msg && !client_connected && !_display.isOn()) {
 		_display.turnOn();  /* display.c reschedules auto-off internally */
 	}
 	_next_refresh = 0;
-#ifdef CONFIG_ZEPHCORE_UI_BUZZER
-	if (!_app_connected) {
-		buzzer_play("kerplop:d=16,o=6,b=120:32g#,32c#");
-	}
-#endif
 }
 
 void JoystickUITask::notify()

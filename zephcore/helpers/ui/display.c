@@ -1013,7 +1013,7 @@ static uint8_t display_charset_map(uint32_t cp)
 	}
 }
 
-void utf8_to_display(char *dst, const char *src, size_t dst_size)
+static void utf8_convert(char *dst, const char *src, size_t dst_size, char fallback)
 {
 	size_t di = 0;
 	size_t si = 0;
@@ -1027,6 +1027,17 @@ void utf8_to_display(char *dst, const char *src, size_t dst_size)
 		int len;
 
 		if (c < 0x80) {
+			if (fallback && c == '\r') {
+				if (src[si + 1] == '\n') {
+					si++;
+					continue;
+				}
+				c = '\n';
+			} else if (fallback && c == '\t') {
+				c = ' ';
+			} else if (fallback && ((c < ' ' && c != '\n') || c == 0x7f)) {
+				c = fallback;
+			}
 			dst[di++] = (char)c;
 			si++;
 			continue;
@@ -1043,7 +1054,7 @@ void utf8_to_display(char *dst, const char *src, size_t dst_size)
 			/* Not a UTF-8 lead byte: already display-encoded text
 			 * (or junk) — pass through so a second sanitizing pass
 			 * is harmless. */
-			dst[di++] = (char)c;
+			dst[di++] = fallback ? fallback : (char)c;
 			si++;
 			continue;
 		}
@@ -1057,18 +1068,28 @@ void utf8_to_display(char *dst, const char *src, size_t dst_size)
 			cp = (cp << 6) | ((uint8_t)src[si + k] & 0x3F);
 		}
 		if (!valid) {
-			dst[di++] = (char)c;	/* lone lead byte: pass through */
+			dst[di++] = fallback ? fallback : (char)c;
 			si++;
 			continue;
 		}
 		si += len;
 
 		uint8_t out = display_charset_map(cp);
-		if (out) {
-			dst[di++] = (char)out;
+		if (out || fallback) {
+			dst[di++] = out ? (char)out : fallback;
 		}
 	}
 	dst[di] = '\0';
+}
+
+void utf8_to_display(char *dst, const char *src, size_t dst_size)
+{
+	utf8_convert(dst, src, dst_size, 0);
+}
+
+void utf8_to_display_with_fallback(char *dst, const char *src, size_t dst_size)
+{
+	utf8_convert(dst, src, dst_size, '?');
 }
 
 /* Legacy entry point: transcode + trim leading spaces (names are sometimes
