@@ -46,6 +46,7 @@ void mesh_handle_ui_actions(void);
 bool ui_nearby_visible(void);
 void mesh_nearby_refresh(void);
 void ui_notify_nearby_changed(void);
+void ui_notify_nearby_position_changed(void);
 void mesh_nearby_action(bool advance);
 #endif
 
