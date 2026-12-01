@@ -20,6 +20,8 @@ struct k_event;
 extern "C" {
 #endif
 
+void mesh_save_message_alert_scope(void);
+
 /**
  * Initialize the UI mesh actions module.
  * Must be called after companion_mesh is constructed and before the event loop.

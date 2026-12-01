@@ -799,6 +799,7 @@ if(CONFIG_ZEPHCORE_UI_DISPLAY AND CONFIG_ZEPHCORE_UI_DESIGN_BUTTON)
 endif()
 
 target_sources_ifdef(CONFIG_ZEPHCORE_UI_EINK_STATUS app PRIVATE
+  helpers/ui-button/dm_history.c
   helpers/ui-button/eink_status.c
   helpers/ui-button/eink_nearby.c
 )

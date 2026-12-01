@@ -160,19 +160,24 @@ WEAK void ui_refresh_battery(void) { }
 WEAK void ui_invalidate_battery_cache(void) { }
 
 WEAK void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
-				 const char *text, uint16_t msg_count)
+				 const char *text, uint16_t msg_count, bool client_connected)
 {
 	ARG_UNUSED(path_len); ARG_UNUSED(from_name);
 	ARG_UNUSED(text); ARG_UNUSED(msg_count);
+	ARG_UNUSED(client_connected);
 }
 
 WEAK void ui_notify_channel_msg(const char *channel_name, const char *text,
 				 uint32_t ts, uint8_t path_len,
-				 uint16_t msg_count)
+				 uint16_t msg_count, bool client_connected)
 {
 	ARG_UNUSED(channel_name); ARG_UNUSED(text); ARG_UNUSED(ts);
 	ARG_UNUSED(path_len); ARG_UNUSED(msg_count);
+	ARG_UNUSED(client_connected);
 }
+
+WEAK void ui_set_message_alert_dm_only(bool dm_only) { ARG_UNUSED(dm_only); }
+WEAK bool ui_message_alert_dm_only(void) { return false; }
 
 WEAK void ui_notify_packet_sent(void) { }
 

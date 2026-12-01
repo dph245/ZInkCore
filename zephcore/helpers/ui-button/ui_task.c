@@ -27,9 +27,8 @@
  * wait) — the filter knows no further tap can extend it.
  *
  * Notification flow:
- *   LoRa RX → CompanionMesh → ui_notify(UI_EVENT_CONTACT_MSG)
- *     → buzzer_play(MELODY_MSG_CONTACT)
- *     → mc_display_on() + render
+ *   LoRa RX → CompanionMesh → ui_notify_contact_msg()
+ *     → local history + offline buzzer/LED alert
  */
 
 #include "ui_task.h"
@@ -68,9 +67,6 @@
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 #include "eink_nearby.h"
 #endif
-
-/* LED helpers defined in ui_common.c */
-extern void ui_led_flash_msg(void);
 
 #include <zephyr/logging/log.h>
 LOG_MODULE_REGISTER(ui_task, CONFIG_ZEPHCORE_BOARD_LOG_LEVEL);
@@ -244,6 +240,15 @@ static inline bool eink_status_visible(void)
 #endif
 }
 
+static inline bool eink_messages_visible(void)
+{
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	return ui_pages_current() == UI_PAGE_MESSAGES;
+#else
+	return false;
+#endif
+}
+
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 bool ui_nearby_visible(void)
 {
@@ -375,6 +380,14 @@ static void action_page_enter(void)
 		action_buzzer_toggle();
 		break;
 
+#ifdef CONFIG_ZEPHCORE_ROLE_COMPANION
+	case UI_PAGE_MESSAGE_ALERTS:
+		ui_set_message_alert_dm_only(!ui_message_alert_dm_only());
+		mesh_save_message_alert_scope();
+		schedule_render();
+		break;
+#endif
+
 	case UI_PAGE_LEDS:
 		/* Toggle LED on/off */
 		action_leds_toggle();
@@ -436,7 +449,11 @@ static void action_page_enter(void)
 	}
 
 	case UI_PAGE_MESSAGES:
-#ifdef CONFIG_ZEPHCORE_EASTER_EGG_DOOM
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+		ui_pages_advance_dm();
+		schedule_render();
+		break;
+#elif defined(CONFIG_ZEPHCORE_EASTER_EGG_DOOM)
 	{
 		/* Doom activation: 3 presses — double-click + single-click.
 		 * Press 1 → FIRST_PRESS
@@ -733,11 +750,10 @@ static void ui_input_cb(struct input_event *evt, void *user_data)
 	}
 
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
-	/* The e-paper home and Nearby stay visible with its frontlight off. Its controls
-	 * remain active. Other pages consume the event that woke the display. */
+	/* Keep the e-paper home, Nearby and reader controls active with the frontlight off. */
 	if (!mc_display_is_on()) {
 		mc_display_on();
-		if (!eink_status_visible() && !ui_nearby_visible()) {
+		if (!eink_status_visible() && !ui_nearby_visible() && !eink_messages_visible()) {
 			display_woken_pending = !is_ui_action_code(code);
 			schedule_render();
 			return;
@@ -893,19 +909,32 @@ int ui_init(void)
 }
 
 void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
-			   const char *text, uint16_t msg_count)
+			   const char *text, uint16_t msg_count, bool client_connected)
 {
-	(void)path_len; (void)from_name; (void)text;
+	(void)path_len;
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	ui_pages_add_dm(from_name, text, !client_connected);
+	if (ui_initialized && !splash_active && eink_messages_visible()) {
+		k_work_schedule(&render_work, K_MSEC(RENDER_DEBOUNCE_EPD_MS));
+	}
+#else
+	(void)from_name; (void)text;
+#endif
 	ui_set_msg_count(msg_count);
-	ui_notify(UI_EVENT_CONTACT_MSG);
+	if (ui_initialized) {
+		ui_message_received(false, client_connected);
+	}
 }
 
 void ui_notify_channel_msg(const char *channel_name, const char *text,
-			   uint32_t ts, uint8_t path_len, uint16_t msg_count)
+			   uint32_t ts, uint8_t path_len, uint16_t msg_count,
+			   bool client_connected)
 {
 	(void)channel_name; (void)text; (void)ts; (void)path_len;
 	ui_set_msg_count(msg_count);
-	ui_notify(UI_EVENT_CHANNEL_MSG);
+	if (ui_initialized) {
+		ui_message_received(true, client_connected);
+	}
 }
 
 void ui_notify_packet_sent(void)
@@ -919,37 +948,7 @@ void ui_notify(enum ui_event event)
 		return;
 	}
 
-	bool is_msg_event = false;
-
 	switch (event) {
-	case UI_EVENT_CONTACT_MSG:
-		is_msg_event = true;
-#ifdef CONFIG_ZEPHCORE_UI_BUZZER
-		/* Only buzz if no phone is connected to receive the message */
-		if (!get_state()->app_connected) {
-			buzzer_play(MELODY_MSG_CONTACT);
-		}
-#endif
-		break;
-
-	case UI_EVENT_CHANNEL_MSG:
-		is_msg_event = true;
-#ifdef CONFIG_ZEPHCORE_UI_BUZZER
-		if (!get_state()->app_connected) {
-			buzzer_play(MELODY_MSG_CHANNEL);
-		}
-#endif
-		break;
-
-	case UI_EVENT_ROOM_MSG:
-		is_msg_event = true;
-#ifdef CONFIG_ZEPHCORE_UI_BUZZER
-		if (!get_state()->app_connected) {
-			buzzer_play(MELODY_MSG_CHANNEL);
-		}
-#endif
-		break;
-
 	case UI_EVENT_ACK:
 #ifdef CONFIG_ZEPHCORE_UI_BUZZER
 		buzzer_play(MELODY_ACK);
@@ -968,15 +967,9 @@ void ui_notify(enum ui_event event)
 		break;
 	}
 
-	if (is_msg_event && !get_state()->app_connected) {
-		ui_led_flash_msg();
-	}
-
-	/* Wake display on non-message notifications (app connect/disconnect etc).
-	 * Message notifications use buzzer + LED flash instead of waking the display. */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 #ifndef ZEPHCORE_REPEATER
-	if (!is_msg_event && !eink_status_visible() && !ui_nearby_visible()) {
+	if (!eink_status_visible() && !ui_nearby_visible()) {
 		mc_display_on();
 		schedule_render();
 	}
@@ -993,6 +986,12 @@ void ui_set_msg_count(uint16_t count)
 	}
 
 	s->msg_count = count;
+	if (count == 0) {
+		ui_message_queue_drained();
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+		ui_pages_mark_dms_read();
+#endif
+	}
 
 	if (!ui_initialized) {
 		return;
@@ -1009,6 +1008,13 @@ void ui_set_msg_count(uint16_t count)
 		return;
 	}
 
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (eink_messages_visible()) {
+		k_work_schedule(&render_work, K_MSEC(RENDER_DEBOUNCE_EPD_MS));
+		return;
+	}
+#endif
+
 	/* Always render when the display is already on (user is looking). */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 	if (mc_display_is_on()) {
@@ -1017,10 +1023,8 @@ void ui_set_msg_count(uint16_t count)
 	}
 #endif
 
-	/* EPD is bistable and readable without backlight. If the user is parked
-	 * on the messages page, update the count silently via partial refresh
-	 * without waking the backlight. Any other page: leave it for the next
-	 * button press to avoid a pointless flash. */
+	/* Other e-paper layouts also update the visible message count without
+	 * waking the backlight. */
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 	if (mc_display_is_epd() && ui_pages_current() == UI_PAGE_MESSAGES) {
 		schedule_render();
@@ -1342,13 +1346,6 @@ static void schedule_render_auto(void)
 
 	schedule_render();
 #endif
-}
-
-/* ========== LED heartbeat overrides (ui_common.c weak functions) ========== */
-
-uint16_t ui_led_get_msg_count(void)
-{
-	return get_state()->msg_count;
 }
 
 void ui_led_on_disabled_changed(bool disabled)

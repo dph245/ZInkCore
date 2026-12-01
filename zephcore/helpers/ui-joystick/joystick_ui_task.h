@@ -50,8 +50,9 @@ public:
 	void loop();
 
 	/* Called from CompanionMesh callbacks (mesh thread context) */
-	void newMsg(uint8_t path_len, const char *from_name, const char *text, int msgcount);
-	void newChannelMsg(const char *channel_name, const char *text, uint32_t ts, uint8_t path_len);
+	void newMsg(uint8_t path_len, const char *from_name, const char *text, bool client_connected);
+	void newChannelMsg(const char *channel_name, const char *text, uint32_t ts,
+			   uint8_t path_len, bool client_connected);
 	void notify(); /* BLE connect/disconnect, ACK, etc. */
 
 	/* Alert overlay */

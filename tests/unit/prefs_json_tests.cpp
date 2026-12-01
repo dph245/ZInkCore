@@ -27,6 +27,7 @@ TEST(pjson_companion_roundtrip, "UNIT-PJSON-001", "Companion prefs survive prefs
     NodePrefs p = sample();
     strcpy(p.node_name, "CocaColaJunkieM1");
     strcpy(p.ble_short_name, "Cola_M1-42");
+    p.message_alert_dm_only = 1;
     MemStream s;
     CHECK(companionPrefsToJson(p, s));
     NodePrefs q = defaults();
@@ -36,6 +37,7 @@ TEST(pjson_companion_roundtrip, "UNIT-PJSON-001", "Companion prefs survive prefs
     // prefs.json only: not in the binary layout.
     CHECK(q.led_brightness == 42);
     CHECK(q.offgrid_home_freq == 869.618f);
+    CHECK(q.message_alert_dm_only == 1);
     CHECK(std::strcmp(q.node_name, "CocaColaJunkieM1") == 0);
     CHECK(std::strcmp(q.ble_short_name, "Cola_M1-42") == 0);
     CHECK(validBleShortName(q.ble_short_name));
@@ -91,10 +93,12 @@ TEST(pjson_upstream_file, "UNIT-PJSON-003", "A companion prefs.json as upstream 
     NodePrefs d = defaults();
     CHECK(q.cad_auto == d.cad_auto && q.probe_interval == d.probe_interval && q.wake_on_msg == d.wake_on_msg);
     CHECK(q.ble_short_name[0] == '\0');
+    CHECK(q.message_alert_dm_only == 0);
 
-    MemStream invalid("{name:\"Up\",zc:{ble_name:\"bad name\"}}");
+    MemStream invalid("{name:\"Up\",zc:{ble_name:\"bad name\",msg_dm_only:255}}");
     CHECK(companionPrefsFromJson(q, invalid));
     CHECK(q.ble_short_name[0] == '\0');
+    CHECK(q.message_alert_dm_only == 0);
     CHECK(std::strcmp(q.node_name, "Up") == 0);
 }
 
