@@ -913,6 +913,9 @@ static void gps_fix_callback(double lat, double lon, int64_t utc_time)
 	if (lat != companion_mesh.prefs.node_lat || lon != companion_mesh.prefs.node_lon) {
 		companion_mesh.prefs.node_lat = lat;
 		companion_mesh.prefs.node_lon = lon;
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+		ui_notify_nearby_position_changed();
+#endif
 		/* Zephyr LOG has no %f by default */
 		int lat_deg = (int)lat;
 		int lon_deg = (int)lon;

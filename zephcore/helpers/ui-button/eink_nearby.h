@@ -15,6 +15,7 @@ enum ui_nearby_sort {
 	UI_NEARBY_RECENT,
 	UI_NEARBY_SNR,
 	UI_NEARBY_RSSI,
+	UI_NEARBY_DISTANCE,
 };
 
 struct ui_nearby_reception {
@@ -23,10 +24,11 @@ struct ui_nearby_reception {
 	int8_t snr;
 	const char *qualifier;
 	int64_t heard_ms;
+	int32_t distance_m; /* -1 when unavailable. */
 };
 
 struct ui_nearby_row {
-	int64_t value; /* Reception uptime in NEW, signal reading otherwise. */
+	int64_t value; /* Reception uptime, signal reading or distance in tenths of a km. */
 	char name[24];
 };
 

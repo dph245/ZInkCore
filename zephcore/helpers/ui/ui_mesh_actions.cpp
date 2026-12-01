@@ -290,6 +290,8 @@ static void set_nearby_expiry(int64_t deadline)
 	}
 }
 
+static enum ui_nearby_sort nearby_sort = UI_NEARBY_RECENT;
+
 static void publish_nearby(bool advance, bool change_sort, bool immediate)
 {
 	if (!ui_nearby_visible()) {
@@ -298,9 +300,9 @@ static void publish_nearby(bool advance, bool change_sort, bool immediate)
 	}
 
 	static unsigned int page;
-	static enum ui_nearby_sort sort = UI_NEARBY_RECENT;
 	if (change_sort) {
-		sort = sort == UI_NEARBY_RSSI ? UI_NEARBY_RECENT : (enum ui_nearby_sort)(sort + 1);
+		nearby_sort = nearby_sort == UI_NEARBY_DISTANCE ? UI_NEARBY_RECENT
+			: (enum ui_nearby_sort)(nearby_sort + 1);
 		page = 0;
 	}
 
@@ -310,11 +312,13 @@ static void publish_nearby(bool advance, bool change_sort, bool immediate)
 	struct ui_nearby_reception receptions[NearbyRepeaters::capacity];
 	for (unsigned int i = 0; i < repeaters.count(); ++i) {
 		const auto &entry = repeaters.entries()[i];
-		receptions[i] = {entry.name, entry.rssi, entry.snr, entry.qualifier, entry.heard_ms};
+		int32_t distance = nearby_sort == UI_NEARBY_DISTANCE
+			? entry.distanceMetres(s_mesh->prefs.node_lat, s_mesh->prefs.node_lon) : -1;
+		receptions[i] = {entry.name, entry.rssi, entry.snr, entry.qualifier, entry.heard_ms, distance};
 	}
 	struct ui_nearby_view view = {};
 	view.page = page;
-	view.sort = sort;
+	view.sort = nearby_sort;
 	ui_eink_nearby_build(&view, receptions, repeaters.count(), advance);
 	page = view.page;
 	ui_nearby_publish(&view, immediate || expired);
@@ -323,6 +327,13 @@ static void publish_nearby(bool advance, bool change_sort, bool immediate)
 extern "C" void ui_notify_nearby_changed(void)
 {
 	publish_nearby(false, false, false);
+}
+
+extern "C" void ui_notify_nearby_position_changed(void)
+{
+	if (nearby_sort == UI_NEARBY_DISTANCE && ui_nearby_visible()) {
+		ui_notify_nearby_changed();
+	}
 }
 
 extern "C" void mesh_nearby_action(bool advance)

@@ -4,6 +4,7 @@
 
 #include <helpers/AdvertDataHelpers.h>
 #include <helpers/ContactInfo.h>
+#include <helpers/gps_distance.h>
 #include <mesh/Utils.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,7 @@ struct NearbyHop {
 	bool repeater = false;
 	uint8_t pubkey[PUB_KEY_SIZE] = {};
 	char name[32] = {};
+	int32_t lat_e6 = 0, lon_e6 = 0;
 
 	static const uint8_t *lastFloodHop(const mesh::Packet &packet)
 	{
@@ -36,6 +38,8 @@ struct NearbyHop {
 			memcpy(pubkey, contact.id.pub_key, sizeof(pubkey));
 			memcpy(name, contact.name, sizeof(name));
 			name[sizeof(name) - 1] = '\0';
+			lat_e6 = contact.gps_lat;
+			lon_e6 = contact.gps_lon;
 		}
 	}
 };
@@ -47,17 +51,35 @@ public:
 
 	struct Entry {
 		int64_t heard_ms;
+		int32_t lat_e6, lon_e6;
 		uint8_t pubkey[PUB_KEY_SIZE];
 		uint8_t key_size;
 		char name[32];
 		char qualifier[sizeof(" (4294967295?)")];
 		int16_t rssi;
 		int8_t snr;
+
+		int32_t distanceMetres(double own_lat, double own_lon) const
+		{
+			double repeater_lat = lat_e6 / 1e6;
+			double repeater_lon = lon_e6 / 1e6;
+			if (!hasPosition(own_lat, own_lon) || !hasPosition(repeater_lat, repeater_lon)) {
+				return -1;
+			}
+			return (int32_t)(gpsDistanceMetres(own_lat, own_lon, repeater_lat, repeater_lon) + 0.5);
+		}
+
+	private:
+		static bool hasPosition(double lat, double lon)
+		{
+			return (lat != 0 || lon != 0) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+		}
 	};
 
-	void heardAdvert(const uint8_t *pubkey, const char *name, int16_t rssi, int8_t snr, int64_t now)
+	void heardAdvert(const ContactInfo &contact, int16_t rssi, int8_t snr, int64_t now)
 	{
-		heard(pubkey, PUB_KEY_SIZE, name, "", rssi, snr, now);
+		heard(contact.id.pub_key, PUB_KEY_SIZE, contact.name, "", rssi, snr, now,
+		      contact.gps_lat, contact.gps_lon);
 	}
 
 	void heardHop(const NearbyHop &hop, int16_t rssi, int8_t snr, int64_t now)
@@ -79,9 +101,9 @@ public:
 		}
 
 		if (known && hop.size > 1) {
-			heard(hop.pubkey, PUB_KEY_SIZE, name, qualifier, rssi, snr, now);
+			heard(hop.pubkey, PUB_KEY_SIZE, name, qualifier, rssi, snr, now, hop.lat_e6, hop.lon_e6);
 		} else {
-			heard(hop.prefix, hop.size, name, qualifier, rssi, snr, now);
+			heard(hop.prefix, hop.size, name, qualifier, rssi, snr, now, 0, 0);
 		}
 	}
 
@@ -100,7 +122,7 @@ public:
 
 private:
 	void heard(const uint8_t *key, uint8_t key_size, const char *name, const char *qualifier,
-		   int16_t rssi, int8_t snr, int64_t now)
+		   int16_t rssi, int8_t snr, int64_t now, int32_t lat_e6, int32_t lon_e6)
 	{
 		unsigned int index = 0;
 		while (index < _count && (_entries[index].key_size != key_size ||
@@ -116,6 +138,8 @@ private:
 		}
 		memmove(&_entries[1], &_entries[0], index * sizeof(Entry));
 		_entries[0].heard_ms = now;
+		_entries[0].lat_e6 = lat_e6;
+		_entries[0].lon_e6 = lon_e6;
 		memcpy(_entries[0].pubkey, key, key_size);
 		_entries[0].key_size = key_size;
 		snprintf(_entries[0].name, sizeof(Entry::name), "%s", name);

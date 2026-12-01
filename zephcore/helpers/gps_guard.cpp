@@ -4,8 +4,7 @@
  */
 
 #include "gps_guard.h"
-
-#include <math.h>
+#include "gps_distance.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -16,19 +15,9 @@ GpsGuard::GpsGuard(uint32_t build_epoch, uint32_t fence_m)
 	strcpy(_time_status, "-");
 }
 
-/* Haversine. The differences are taken in double, the trigonometry in float
- * (the nRF52840 FPU is single precision): still sub-metre at fence distances. */
 double GpsGuard::distanceM(double lat1, double lon1, double lat2, double lon2)
 {
-	const float R = 6371000.0f, D2R = 0.017453292f;
-	float dlat = (float)(lat2 - lat1) * D2R, dlon = (float)(lon2 - lon1) * D2R;
-	float s1 = sinf(dlat / 2), s2 = sinf(dlon / 2);
-	float a = s1 * s1 + cosf((float)lat1 * D2R) * cosf((float)lat2 * D2R) * s2 * s2;
-
-	if (a > 1.0f) {
-		a = 1.0f;
-	}
-	return 2.0 * R * atan2f(sqrtf(a), sqrtf(1.0f - a));
+	return gpsDistanceMetres(lat1, lon1, lat2, lon2);
 }
 
 void GpsGuard::setRegion(double lat_min, double lat_max, double lon_min, double lon_max)
