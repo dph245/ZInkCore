@@ -311,8 +311,8 @@ static uint8_t link_transports(void)
 }
 
 /* MESH_EVENT_LINK: a transport (USB and TCP sessions included) connected or
- * disconnected. The app-connected events stay transport-agnostic (they gate
- * buzzer, LED and unread handling); the mask says which transport it is. */
+ * disconnected. The app-connected events drive the UI's connection status;
+ * the mask says which transport it is. */
 static void process_link_change(void)
 {
 	ui_set_link_transports(link_transports());
@@ -1152,6 +1152,8 @@ int main(void)
 	ui_set_offgrid_mode(companion_mesh.isOffgridActive());
 	LOG_INF("offgrid mode: %s (from prefs)",
 		companion_mesh.isOffgridActive() ? "on" : "off");
+
+	ui_set_message_alert_dm_only(companion_mesh.prefs.message_alert_dm_only != 0);
 
 	/* buzzer_init() starts quiet, so the saved mode is always applied. */
 #if IS_ENABLED(CONFIG_ZEPHCORE_UI_BUZZER)

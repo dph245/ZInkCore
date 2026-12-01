@@ -22,9 +22,6 @@ extern "C" {
 /* UI notification events (from mesh/BLE layer) */
 enum ui_event {
 	UI_EVENT_NONE = 0,
-	UI_EVENT_CONTACT_MSG,    /* New contact message received */
-	UI_EVENT_CHANNEL_MSG,    /* New channel message received */
-	UI_EVENT_ROOM_MSG,       /* New room message received */
 	UI_EVENT_ACK,            /* ACK received */
 	UI_EVENT_APP_CONNECTED,  /* an app connected, on any transport */
 	UI_EVENT_APP_DISCONNECTED, /* the last app session ended */
@@ -208,12 +205,6 @@ void ui_set_leds_disabled(bool disabled);
 void ui_set_heartbeat_led(bool enabled);
 
 /**
- * Flash the heartbeat LED immediately on message receipt.
- * Cancels the current cycle, pulses, then resumes normal heartbeat.
- */
-void ui_led_flash_msg(void);
-
-/**
  * Flash the heartbeat LED 3 times as a visual shutdown indicator.
  * Used when the buzzer is muted — gives visual feedback on power-off.
  */
@@ -255,29 +246,37 @@ void ui_invalidate_battery_cache(void);
 
 /**
  * Notify UI of a received contact message.
- * Rich UIs display the text and sender; simpler ones forward to
- * ui_notify(UI_EVENT_CONTACT_MSG) + ui_set_msg_count().
  *
  * @param path_len   Hop count (OUT_PATH_UNKNOWN = direct/unknown)
  * @param from_name  Sender display name
  * @param text       Message text
  * @param msg_count  Updated offline queue message count
+ * @param client_connected Binary Companion client at reception
  */
 void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
-			   const char *text, uint16_t msg_count);
+			   const char *text, uint16_t msg_count, bool client_connected);
 
 /**
  * Notify UI of a received channel message.
- * Rich UIs use all parameters; simpler ones fire ui_notify(UI_EVENT_CHANNEL_MSG).
  *
  * @param channel_name  Human-readable channel name
  * @param text          Message text
  * @param ts            Sender timestamp (epoch)
  * @param path_len      Hop count (OUT_PATH_UNKNOWN = direct/unknown)
  * @param msg_count     Updated offline queue message count
+ * @param client_connected Binary Companion client at reception
  */
 void ui_notify_channel_msg(const char *channel_name, const char *text,
-			   uint32_t ts, uint8_t path_len, uint16_t msg_count);
+			   uint32_t ts, uint8_t path_len, uint16_t msg_count,
+			   bool client_connected);
+
+void ui_set_message_alert_dm_only(bool dm_only);
+bool ui_message_alert_dm_only(void);
+void ui_message_received(bool group, bool client_connected);
+void ui_message_queue_drained(void);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+bool ui_dm_reminder_pending(void);
+#endif
 
 /**
  * Notify UI that an outbound packet was transmitted.
