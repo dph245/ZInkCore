@@ -87,16 +87,26 @@ ThinkNode M1 getestet. Refreshzahl, Strom und Laufzeit bleiben Hardware-Messziel
 
 Die Seitentaste wechselt mit Einzeldruck von Status zu Nearby und mit
 Doppeldruck zurück. Auf Nearby wechselt ein kurzer Druck auf die Aktionstaste
-zwischen `NEW` (zuletzt gehört), `SNR` (höchster SNR zuerst) und `RSSI`
-(stärkstes Signal zuerst). Bei gleichen Signalwerten steht der neuere Empfang
-zuerst. Wenn mehr als neun Einträge vorliegen, zeigt der Kopf die Seitennummer.
+zwischen `NEW` (zuletzt gehört), `SNR` (höchster SNR zuerst), `RSSI`
+(stärkstes Signal zuerst) und `KM` (nächster Repeater zuerst). Bei gleichen
+Werten steht der neuere Empfang zuerst. Wenn mehr als neun Einträge vorliegen,
+zeigt der Kopf die Seitennummer.
 Die Aktionstaste mindestens eine Sekunde halten und loslassen blättert zur
 nächsten Seite. Nach der letzten Seite folgt wieder die erste. Die Anzeige
 zeigt bis zu neun Zeilen mit einer Wertespalte.
 `NEW` zeigt das Empfangsalter in Sekunden, `SNR` das Signal-Rausch-Verhältnis
-in dB und `RSSI` die Signalstärke in dBm. Das Empfangsalter wird bei jedem
+in dB, `RSSI` die Signalstärke in dBm und `KM` die Luftlinie in Kilometern
+mit einer Nachkommastelle. Das Empfangsalter wird bei jedem
 regulären Zeichnen der Seite berechnet. Ein `~` markiert einen gekürzten Namen.
 Nearby bleibt bei ausgeschalteter Beleuchtung bedienbar.
+
+`KM` verwendet die eingestellte oder zuletzt per GPS aktualisierte Position
+des Companion und die beim Empfang bekannten Koordinaten aus dem direkten
+Repeater-Advert oder der Kontaktliste. Bei fehlenden oder ungültigen
+Koordinaten, mehrdeutigen oder unbekannten Hops sowie bei Ein-Byte-Hops
+erscheint `-`. Diese Einträge stehen hinter den bekannten Entfernungen.
+Die Berechnung verwendet die gespeicherte Position auch während einer
+GPS-Schlafphase.
 
 Nearby wertet bei jedem per Funk empfangenen Flood-Paket den letzten
 Pfad-Hop aus, auch bei Transport-Floods. Das geschieht vor der Mesh-Deduplizierung.

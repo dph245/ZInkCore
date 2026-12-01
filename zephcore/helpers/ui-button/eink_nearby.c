@@ -8,9 +8,22 @@
 
 enum { LEFT_MARGIN = 10 };
 
-static int signal(const struct ui_nearby_reception *reception, enum ui_nearby_sort sort)
+static int64_t reception_value(const struct ui_nearby_reception *reception, enum ui_nearby_sort sort)
 {
-	return sort == UI_NEARBY_SNR ? reception->snr : reception->rssi;
+	switch (sort) {
+	case UI_NEARBY_SNR: return reception->snr;
+	case UI_NEARBY_RSSI: return reception->rssi;
+	case UI_NEARBY_DISTANCE: return reception->distance_m;
+	default: return reception->heard_ms;
+	}
+}
+
+static bool sorts_before(int64_t value, int64_t other, enum ui_nearby_sort sort)
+{
+	if (sort == UI_NEARBY_DISTANCE) {
+		return value >= 0 && (other < 0 || value < other);
+	}
+	return value > other;
 }
 
 static unsigned int page_count(unsigned int total)
@@ -44,13 +57,15 @@ void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_receptio
 		[UI_NEARBY_RECENT] = sizeof("99s") - 1,
 		[UI_NEARBY_SNR] = sizeof("-128") - 1,
 		[UI_NEARBY_RSSI] = sizeof("-32768") - 1,
+		[UI_NEARBY_DISTANCE] = sizeof("20015.1") - 1,
 	};
-	/* A stable sort preserves reception order when signal values match. */
+	/* A stable sort preserves reception order when values match. */
 	if (view->sort != UI_NEARBY_RECENT) {
 		for (unsigned int i = 1; i < total; ++i) {
 			struct ui_nearby_reception entry = receptions[i];
+			int64_t value = reception_value(&entry, view->sort);
 			unsigned int j = i;
-			while (j > 0 && signal(&entry, view->sort) > signal(&receptions[j - 1], view->sort)) {
+			while (j > 0 && sorts_before(value, reception_value(&receptions[j - 1], view->sort), view->sort)) {
 				receptions[j] = receptions[j - 1];
 				--j;
 			}
@@ -85,7 +100,10 @@ void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_receptio
 		struct ui_nearby_row *row = &view->rows[i];
 		char name[32];
 
-		row->value = view->sort == UI_NEARBY_RECENT ? reception->heard_ms : signal(reception, view->sort);
+		row->value = reception_value(reception, view->sort);
+		if (view->sort == UI_NEARBY_DISTANCE && row->value >= 0) {
+			row->value = (row->value + 50) / 100;
+		}
 		utf8_to_latin1(name, reception->name, sizeof(name));
 		const char *text = name[0] ? name : "Unnamed";
 		format_label(row->name, name_width, text, reception->qualifier);
@@ -105,7 +123,7 @@ bool ui_eink_nearby_set_view(struct ui_nearby_view *current, const struct ui_nea
 
 void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 {
-	static const char *const sort_labels[] = {"NEW", "SNR", "RSSI"};
+	static const char *const sort_labels[] = {"NEW", "SNR", "RSSI", "KM"};
 	char heading[sizeof("Nearby 4294967295 RSSI 4294967295/4294967295")];
 	unsigned int pages = page_count(view->total);
 	if (pages > 1) {
@@ -128,7 +146,7 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 	unsigned int first = view->page * UI_NEARBY_ROWS;
 	for (unsigned int i = 0; i < UI_NEARBY_ROWS && first + i < view->total; ++i) {
 		const struct ui_nearby_row *row = &view->rows[i];
-		char value[sizeof("-32768")];
+		char value[sizeof("20015.1")];
 		int y = 24 + i * 18;
 		mc_display_text(LEFT_MARGIN, y, row->name, false);
 		int length;
@@ -136,6 +154,14 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 			int64_t age_ms = now_ms - row->value;
 			unsigned int seconds = age_ms <= 0 ? 0 : age_ms >= 99000 ? 99 : (unsigned int)age_ms / 1000;
 			length = snprintf(value, sizeof(value), "%us", seconds);
+		} else if (view->sort == UI_NEARBY_DISTANCE) {
+			if (row->value < 0) {
+				strcpy(value, "-");
+				length = 1;
+			} else {
+				unsigned int tenths_km = (unsigned int)row->value;
+				length = snprintf(value, sizeof(value), "%u.%u", tenths_km / 10, tenths_km % 10);
+			}
 		} else {
 			length = snprintf(value, sizeof(value), "%d", (int)row->value);
 		}
