@@ -1059,7 +1059,13 @@ RX log hook observes the final hop of floods before deduplication. A unique
 repeater match for a two- or three-byte prefix uses the full public key.
 One-byte and unresolved hops are keyed by prefix. Accepted zero-hop repeater
 adverts also feed the list. The main thread orders the records by reception
-order, SNR or RSSI and passes the visible rows to the button UI. The RX hooks
+order, SNR, RSSI or geographic distance and passes the visible rows to the
+button UI. Each identified reception retains the repeater's contact coordinates
+as of that reception. The distance view uses the Companion's node position
+(last accepted GPS fix or configured position) and shows great-circle distance
+in kilometres. A GPS position change refreshes the open distance view through
+the existing display debounce. Missing or invalid positions and unresolved or
+one-byte hops show a dash after the known distances. The RX hooks
 check the atomic page selection before collecting receptions. The main thread
 expires entries after 30 seconds of monotonic uptime since their last hit.
 A one-shot timer posts the next expiry to the main thread while Nearby is

@@ -758,7 +758,7 @@ void CompanionMesh::onDiscoveredContact(ContactInfo &contact, bool is_new, uint8
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 	if (ui_nearby_visible() &&
 	    isDirectRepeaterAdvert(*_advert_rx, contact.type, isImportedAdvert(_advert_rx))) {
-		_nearby_repeaters.heardAdvert(contact.id.pub_key, contact.name,
+		_nearby_repeaters.heardAdvert(contact,
 					     (int16_t)_radio->getLastRSSI(), (int8_t)_radio->getLastSNR(),
 					     k_uptime_get());
 		ui_notify_nearby_changed();
