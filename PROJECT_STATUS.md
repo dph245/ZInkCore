@@ -10,7 +10,8 @@ bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKN
 
 | Referenz am Stichtag | Stand | Bedeutung |
 | --- | --- | --- |
-| `zinkcore/dev`, lokal und auf GitHub | `23827db` | Firmwarestand 0.2.3 und Standardbranch auf GitHub |
+| `zinkcore/dev` | Standardbranch auf GitHub | Entwicklungslinie für ZInkCore |
+| Release-Tag `0.2.3-zinkcore` | `23827db` | Veröffentlichter Firmwarestand 0.2.3 |
 | `zinkcore/nearby-last-heard`, lokal und auf GitHub | `75c7524` | Historischer Nearby-Branch mit eigenem SX126x-CAD-Backport |
 | Integrierter ZephCore-Stand und lokale Referenz `upstream/dev` | `eb84ba2` | Gemeinsame Basis des aktuellen Entwicklungsstands |
 
@@ -129,10 +130,17 @@ zwölf SHA-256-Prüfsummen aus `SHA256SUMS-0.2.3-zinkcore-23827db.txt`
 stimmen. Geprüft wurden auch die UF2-Blockfolge, Adressen und die Nutzdaten
 von UF2 und DFU gegen `zephyr.bin`. Beim Heltec wurden MCUboot am Image-Anfang
 und das signierte App-Binary ab `0x10000` mit den Build-Ausgaben abgeglichen.
-Die OFL-Datei für den M1-Font liegt bei. `firmware/` und `test-results/`
-sind Git-ignoriert. Auf GitHub war zum Stichtag kein ZInkCore-Tag vorhanden.
-Ein veröffentlichtes GitHub-Release oder ein aktiver Eintrag beim
-Browser-Flasher ist weiterhin unbelegt.
+`firmware/` und `test-results/` sind Git-ignoriert.
+
+### GitHub-Release 0.2.3
+
+[ZInkCore 0.2.3](https://github.com/dph245/ZInkCore/releases/tag/0.2.3-zinkcore)
+wurde am 1. Dezember 2026 auf GitHub veröffentlicht. Der Tag
+`0.2.3-zinkcore` zeigt auf Commit `23827db`. Das Release enthält zwölf
+Firmwaredateien, die SHA-256-Prüfsummenliste und die OFL-Lizenz für den
+M1-Font. Dateinamen, Dateigrößen und die von GitHub gemeldeten SHA-256-Werte
+aller 14 Anhänge stimmen mit den lokalen Dateien überein. Ein aktiver
+Eintrag beim Browser-Flasher ist weiterhin unbelegt.
 
 ### Hardwaretest mit ZInkCore 0.2.2
 
