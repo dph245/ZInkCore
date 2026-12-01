@@ -220,6 +220,7 @@ struct NodePrefs {
 	uint8_t telemetry_mode_env;
 	uint32_t ble_pin;
 	uint8_t buzzer_quiet;
+	uint8_t message_alert_dm_only;  // 0 = direct and group, 1 = direct only
 	uint8_t autoadd_config;
 	uint8_t client_repeat;          // 1 = offgrid mode (forward packets)
 	/* MHz the device toggle left when it turned off-grid mode on, 0 = none.
@@ -371,6 +372,7 @@ static inline void sanitizeNodePrefs(NodePrefs* p) {
 	p->manual_add_contacts = saneBool<uint8_t>(p->manual_add_contacts, 0);
 	p->multi_acks          = saneBool<uint8_t>(p->multi_acks, 0);
 	p->buzzer_quiet        = saneBool<uint8_t>(p->buzzer_quiet, 0);
+	p->message_alert_dm_only = saneBool<uint8_t>(p->message_alert_dm_only, 0);
 	p->gps_enabled         = saneBool<uint8_t>(p->gps_enabled, 0);
 	p->gps_enabled_set     = saneBool<uint8_t>(p->gps_enabled_set, 0);
 	p->gps_guard           = saneBool<uint8_t>(p->gps_guard, 1);

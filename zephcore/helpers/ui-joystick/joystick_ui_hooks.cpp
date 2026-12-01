@@ -142,19 +142,22 @@ extern "C" void ui_notify(enum ui_event event)
 }
 
 extern "C" void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
-	const char *text, uint16_t msg_count)
+	const char *text, uint16_t msg_count, bool client_connected)
 {
+	(void)msg_count;
 	if (s_task) {
-		s_task->newMsg(path_len, from_name, text, (int)msg_count);
+		s_task->newMsg(path_len, from_name, text, client_connected);
+		ui_message_received(false, client_connected);
 	}
 }
 
 extern "C" void ui_notify_channel_msg(const char *channel_name, const char *text,
-	uint32_t ts, uint8_t path_len, uint16_t msg_count)
+	uint32_t ts, uint8_t path_len, uint16_t msg_count, bool client_connected)
 {
 	(void)msg_count;
 	if (s_task) {
-		s_task->newChannelMsg(channel_name, text, ts, path_len);
+		s_task->newChannelMsg(channel_name, text, ts, path_len, client_connected);
+		ui_message_received(true, client_connected);
 	}
 }
 
@@ -289,4 +292,9 @@ extern "C" void ui_set_wifi(uint8_t state, const char *ssid, const char *ip, uin
 extern "C" void ui_set_link_transports(uint8_t) {}
 extern "C" void ui_set_wifi(uint8_t, const char *, const char *, uint16_t) {}
 #endif
-extern "C" void ui_set_msg_count(uint16_t count) {}
+extern "C" void ui_set_msg_count(uint16_t count)
+{
+	if (count == 0) {
+		ui_message_queue_drained();
+	}
+}

@@ -19,6 +19,7 @@
 #include "ui_mesh_actions.h"
 #include "display.h"
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#include "dm_history.h"
 #include "eink_status.h"
 #include "eink_nearby.h"
 #endif
@@ -187,6 +188,9 @@ static const enum ui_page active_pages[] = {
 	UI_PAGE_GPS,
 #ifdef CONFIG_ZEPHCORE_UI_BUZZER
 	UI_PAGE_BUZZER,
+#endif
+#ifdef CONFIG_ZEPHCORE_ROLE_COMPANION
+	UI_PAGE_MESSAGE_ALERTS,
 #endif
 	UI_PAGE_LEDS,
 	UI_PAGE_SENSORS,
@@ -617,6 +621,7 @@ static const char *tiny_page_title(enum ui_page p)
 	case UI_PAGE_ADVERT:    return "ADVERT";
 	case UI_PAGE_GPS:       return "GPS";
 	case UI_PAGE_BUZZER:    return "BUZZER";
+	case UI_PAGE_MESSAGE_ALERTS: return "MSG ALERTS";
 	case UI_PAGE_LEDS:      return "LEDS";
 	case UI_PAGE_SENSORS:   return "SENSORS";
 	case UI_PAGE_OFFGRID:   return "OFFGRID";
@@ -648,8 +653,128 @@ static void render_tiny_title(void)
  * or, on an RGB565 panel, render_<page>_color(), which is compiled only when
  * a `tft` node exists (MC_DISPLAY_COLOR_PANEL).
  */
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+static struct ui_dm_history dm_history;
+static struct k_spinlock dm_history_lock;
+
+static size_t dm_columns(void)
+{
+	return MAX_CHARS;
+}
+
+static int dm_rows(void)
+{
+	return (DISP_H - CONTENT_Y) / LINE_H - 3;
+}
+
+void ui_pages_add_dm(const char *sender, const char *text, bool unread)
+{
+	struct ui_dm_message message = { .unread = unread };
+
+	utf8_to_latin1(message.sender, sender, sizeof(message.sender));
+	utf8_to_display_with_fallback(message.text, text, sizeof(message.text));
+	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
+	ui_dm_add(&dm_history, &message);
+	k_spin_unlock(&dm_history_lock, key);
+}
+
+void ui_pages_advance_dm(void)
+{
+	size_t columns = dm_columns();
+	int rows = dm_rows();
+	if (!columns || rows <= 0) {
+		return;
+	}
+	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
+	ui_dm_advance(&dm_history, columns, rows);
+	k_spin_unlock(&dm_history_lock, key);
+}
+
+bool ui_dm_reminder_pending(void)
+{
+	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
+	bool unread = ui_dm_unread(&dm_history);
+	k_spin_unlock(&dm_history_lock, key);
+	return unread;
+}
+
+void ui_pages_mark_dms_read(void)
+{
+	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
+	ui_dm_mark_all_read(&dm_history);
+	k_spin_unlock(&dm_history_lock, key);
+}
+
+static void render_eink_messages(void)
+{
+	struct ui_dm_message message;
+	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
+	unsigned count = dm_history.count;
+	unsigned selected = dm_history.selected;
+	uint16_t offset = dm_history.offset;
+	unsigned position = 0;
+	if (selected) {
+		message = dm_history.messages[selected - 1];
+		position = (dm_history.head + UI_DM_HISTORY_SIZE - selected) %
+			UI_DM_HISTORY_SIZE + 1;
+	}
+	k_spin_unlock(&dm_history_lock, key);
+
+	char line[sizeof(message.text)];
+	int y = CONTENT_Y;
+	if (!selected) {
+		snprintf(line, sizeof(line), "DM history: %u", count);
+		draw_centered(centered_row(0, 6), line);
+		if (state.app_connected) {
+			snprintf(line, sizeof(line), "Connected: %s", link_label());
+		} else {
+			snprintf(line, sizeof(line), "Waiting for app");
+		}
+		draw_centered(centered_row(1, 6), line);
+		snprintf(line, sizeof(line), "App queue: %u", state.msg_count);
+		draw_centered(centered_row(2, 6), line);
+		snprintf(line, sizeof(line), "Offgrid: %s", state.offgrid_enabled ? "ON" : "OFF");
+		draw_centered(centered_row(3, 6), line);
+		uint32_t up_s = (uint32_t)(k_uptime_get() / 1000);
+		snprintf(line, sizeof(line), "Up: %ud %uh %um",
+			 up_s / 86400, (up_s % 86400) / 3600, (up_s % 3600) / 60);
+		draw_centered(centered_row(4, 6), line);
+		if (count) {
+			draw_centered(centered_row(5, 6), "Action: Read DMs");
+		}
+		return;
+	}
+
+	snprintf(line, sizeof(line), "DM %u/%u", position, count);
+	mc_display_text(0, y, line, false);
+	y += LINE_H;
+	snprintf(line, sizeof(line), "%.*s", (int)dm_columns(), message.sender);
+	mc_display_text(0, y, line, false);
+	y += LINE_H;
+
+	const char *next = message.text + offset;
+	size_t columns = dm_columns();
+	int rows = dm_rows();
+	for (int row = 0; row < rows && *next; row++) {
+		size_t length;
+		const char *start = next;
+		next = ui_dm_next_line(start, columns, &length);
+		memcpy(line, start, length);
+		line[length] = '\0';
+		mc_display_text(0, y, line, false);
+		y += LINE_H;
+	}
+	const char *action = *next ? "Action: More" :
+		position < count ? "Action: Next DM" : "Action: Done";
+	mc_display_text(0, DISP_H - FONT_H - 1, action, false);
+}
+#endif
+
 static void render_messages_mono(void)
 {
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	render_eink_messages();
+#else
 	/* 3 centered rows: msg count, link status, offgrid status */
 	char buf[24];
 
@@ -690,6 +815,7 @@ static void render_messages_mono(void)
 	snprintf(buf, sizeof(buf), "Up: %ud %uh %um",
 		 up_s / 86400, (up_s % 86400) / 3600, (up_s % 3600) / 60);
 	draw_centered(centered_row(3, 4), buf);
+#endif
 }
 
 #if MC_DISPLAY_COLOR_PANEL
@@ -1399,6 +1525,17 @@ static void render_buzzer(void)
 	draw_centered(y + 8, buf);
 }
 
+#ifdef CONFIG_ZEPHCORE_ROLE_COMPANION
+static void render_message_alerts(void)
+{
+	bool dm_only = ui_message_alert_dm_only();
+	mc_display_text(0, CONTENT_Y, "Msg alerts", false);
+	mc_display_text(0, CONTENT_Y + LINE_H,
+			dm_only ? "DM only" : (ui_tiny() ? "DM+groups" : "DM + groups"), false);
+	mc_display_text(0, CONTENT_Y + 2 * LINE_H, ui_tiny() ? "Press" : "Press to change", false);
+}
+#endif
+
 static void render_leds_mono(void)
 {
 	char buf[24];
@@ -1784,6 +1921,9 @@ static const page_render_fn renderers[] = {
 	[UI_PAGE_ADVERT]    = render_advert,
 	[UI_PAGE_GPS]       = render_gps,
 	[UI_PAGE_BUZZER]    = render_buzzer,
+#ifdef CONFIG_ZEPHCORE_ROLE_COMPANION
+	[UI_PAGE_MESSAGE_ALERTS] = render_message_alerts,
+#endif
 	[UI_PAGE_LEDS]      = render_leds,
 	[UI_PAGE_SENSORS]   = render_sensors,
 	[UI_PAGE_OFFGRID]   = render_offgrid,
@@ -1889,6 +2029,12 @@ static void select_page(int index)
 	state.current_page = page;
 	int previous = atomic_set(&current_page_idx, index);
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (active_pages[previous] == UI_PAGE_MESSAGES && page != UI_PAGE_MESSAGES) {
+		k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
+		dm_history.selected = 0;
+		dm_history.offset = 0;
+		k_spin_unlock(&dm_history_lock, key);
+	}
 	if ((active_pages[previous] == UI_PAGE_NEARBY) != (page == UI_PAGE_NEARBY)) {
 		mesh_nearby_refresh();
 	}

@@ -329,6 +329,7 @@ const struct device *mc_display_get_device(void);
  * second pass.
  */
 void utf8_to_display(char *dst, const char *src, size_t dst_size);
+void utf8_to_display_with_fallback(char *dst, const char *src, size_t dst_size);
 
 /**
  * utf8_to_display() + leading-space trim (names are sometimes space-padded

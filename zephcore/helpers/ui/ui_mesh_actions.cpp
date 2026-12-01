@@ -60,6 +60,7 @@ LOG_MODULE_REGISTER(zephcore_ui_actions, CONFIG_ZEPHCORE_UI_ACTIONS_LOG_LEVEL);
 #define UI_ACTION_NEARBY_SORT       BIT(18)
 #define UI_ACTION_NEARBY_ADVANCE    BIT(16)
 #define UI_ACTION_NEARBY_REFRESH    BIT(17)
+#define UI_ACTION_MESSAGE_ALERT_SCOPE BIT(19)
 
 /* Module-local pointers, set by init */
 static CompanionMesh *s_mesh;
@@ -114,6 +115,12 @@ extern "C" void ui_mesh_actions_init(struct k_event *mesh_events,
 }
 
 /* ========== Button action wrappers (called from input thread) ========== */
+
+extern "C" void mesh_save_message_alert_scope(void)
+{
+	atomic_or(&pending_ui_actions, UI_ACTION_MESSAGE_ALERT_SCOPE);
+	k_event_post(s_mesh_events, s_mesh_event_ui_action);
+}
 
 extern "C" void mesh_send_flood_advert(void)
 {
@@ -371,6 +378,11 @@ extern "C" void mesh_handle_ui_actions(void)
 
 	/* Save prefs if any toggle action changed them */
 	bool need_save = false;
+
+	if (actions & UI_ACTION_MESSAGE_ALERT_SCOPE) {
+		s_mesh->prefs.message_alert_dm_only = ui_message_alert_dm_only();
+		need_save = true;
+	}
 
 	if (actions & UI_ACTION_GPS_TOGGLE) {
 		bool gps_en = atomic_get(&pending_gps_enabled) != 0;

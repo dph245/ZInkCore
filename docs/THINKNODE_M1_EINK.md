@@ -18,6 +18,25 @@ beschreibt den aktuellen Warteschlangenbestand.
   Aktionstaste oder über die Companion-CLI mit `set buzzer on` und
   `set buzzer off`. Die vorhandene Einstellung wird gespeichert.
 
+## Direktnachrichten und Benachrichtigungen
+
+Auf `Messages` öffnet die Aktionstaste die neueste Direktnachricht. Jeder
+weitere Druck blättert im Text oder öffnet die nächstältere Nachricht.
+`Action: Done` führt zurück zur Übersicht. Mit der Seitentaste kann man die
+Ansicht jederzeit verlassen. Der M1 hält die letzten acht empfangenen DMs
+bis zum Neustart im RAM. Nicht verfügbaren Zeichen, etwa vielen Emojis,
+entspricht ein `?`.
+
+Auf `Msg alerts` wechselt die Aktionstaste zwischen `DM only` und
+`DM + groups` (Standard). Der M1 speichert die Auswahl. Trifft eine passende
+Nachricht ohne Companion-Client ein, gibt der M1 einen Ton aus und blinkt.
+Die LED erinnert im bestehenden Vier-Sekunden-Takt. Bei einer DM endet
+die Erinnerung, wenn man auf ihrer letzten Textseite die Aktionstaste
+drückt. Eine vollständig synchronisierte App-Warteschlange beendet auch
+die Erinnerung an Gruppenmeldungen. Lokal gelesene DMs bleiben für den
+App-Abruf verfügbar. Die vorhandenen Buzzer- und LED-Einstellungen
+steuern weiterhin, welche Ausgänge aktiv sind.
+
 ## Ereignisse und Energie
 
 Devicetree liefert den SSD1681, die Auflösung und die zweite Taste. Die

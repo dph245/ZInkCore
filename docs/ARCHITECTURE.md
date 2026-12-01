@@ -1156,9 +1156,15 @@ the display work and framebuffer.
 See [ThinkNode M1 e-paper UI](THINKNODE_M1_EINK.md) for controls, reception
 evidence, refresh behavior, and the build comparison.
 
-**Companion** (up to 14 pages): Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), LEDs, Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
+**Companion**: Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), Msg alerts, LEDs, Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
 
-Connection state on these pages: "an app is connected" (`UI_EVENT_APP_CONNECTED` / `_DISCONNECTED`, any transport) gates the buzzer, the message LED flash and the "Connected" line; which transport it is comes from `ui_set_link_transports()` (`UI_LINK_BLE` / `_USB` / `_TCP`, pushed by `process_link_change()` on every link edge). The Messages badge names the transport; the Bluetooth page says "Connected" only for a BLE client. The WiFi page shows the station state, SSID, IPv4 address, TCP port and whether an app is on the socket, pushed every housekeeping tick by `companion_wifi_ui_refresh()` through `ui_set_wifi()` (redraws only on a change, e-paper included). The joystick UI shows the same WiFi details as System > Info > WiFi (`WifiScreen`) on WiFi companion builds (ThinkNode M9); elsewhere its two hooks are no-ops.
+The 200×200 e-paper Messages page keeps the last eight incoming DMs in RAM.
+It wraps the text to the active CFB font and pages from newest to oldest.
+The action after a DM's last screen acknowledges its local LED reminder.
+The local history sits outside the app queue and browsing leaves frames
+available for Companion sync.
+
+Connection state on these pages: `UI_EVENT_APP_CONNECTED` / `_DISCONNECTED` drive the "Connected" line; the transport comes from `ui_set_link_transports()` (`UI_LINK_BLE` / `_USB` / `_TCP`, pushed by `process_link_change()` on every link edge). The Messages badge names the transport; the Bluetooth page says "Connected" only for a BLE client. The WiFi page shows the station state, SSID, IPv4 address, TCP port and whether an app is on the socket, pushed every housekeeping tick by `companion_wifi_ui_refresh()` through `ui_set_wifi()` (redraws only on a change, e-paper included). The joystick UI shows the same WiFi details as System > Info > WiFi (`WifiScreen`) on WiFi companion builds (ThinkNode M9); elsewhere its two hooks are no-ops.
 
 **Repeater** (3 pages): Status, Radio, Shutdown
 
@@ -1210,6 +1216,15 @@ confirmation can never be given.
 ### 8.4 Buzzer and vibration
 
 Non-blocking RTTTL parser on dedicated work queue. Predefined melodies for startup, shutdown, messages, ACKs. 2-second safety watchdog auto-silences on work queue stall.
+
+The Companion samples the binary client connection at text reception. With
+no client connected, `Msg alerts` applies the same scope to the message
+melody and the LED flash and reminder. The setting is stored as
+`zc.msg_dm_only` in `prefs.json` (default 0, direct and group messages).
+The existing LED heartbeat work widens its four-second pulse while a matching
+reminder is pending. Syncing the app queue to empty clears pending reminders,
+and the e-paper reader can acknowledge each DM locally. Buzzer and LED
+master settings still govern their output.
 
 Boards with a DRV2605 haptic driver (`ti,drv2605` in DT) also vibrate on every notification — `buzzer_play()` pulses the motor. The two outputs share one setting, the notification mode, which lives in `helpers/buzzer_gate.c` (always linked, same pattern as `led_gate.c`, so the CLI resolves its symbols on boards that compile no buzzer). `set buzzer 0|1|2|3` and the 3-tap button action both drive it:
 

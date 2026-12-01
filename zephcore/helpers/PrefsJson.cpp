@@ -143,6 +143,7 @@ protected:
 		def("ble_name", _p->ble_short_name, sizeof(_p->ble_short_name));
 		def("bright", _p->display_brightness);
 		def("wake", _p->wake_on_msg);
+		def("msg_dm_only", _p->message_alert_dm_only);
 		def("scr_off", _p->screen_off_secs);
 		def("auto_off_mv", _p->auto_shutdown_mv);
 		def("aoff_set", _p->auto_shutdown_set);
