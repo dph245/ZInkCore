@@ -1,6 +1,8 @@
 # ZInkCore – Projektübergabe
 
-Stand 25. November 2026, geprüft am lokalen Checkout vor dieser Dokumentationsänderung.
+Stand 1. Dezember 2026. Firmware `0.2.3-zinkcore`, Commit `23827db`,
+mit ZephCore 1.18.3 als Basis. Die Änderungen der Version stehen in den
+[Release Notes](releasenotes/RELEASE_NOTES_0.2.3-zinkcore.md).
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
@@ -8,36 +10,36 @@ bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKN
 
 | Referenz am Stichtag | Stand | Bedeutung |
 | --- | --- | --- |
-| Gemeinsame Basis mit dem lokal bekannten `upstream/dev` | `de9471b` | ZephCore 1.18.3, ursprüngliche Basis des M1-Meilensteins |
-| `zinkcore/dev`, lokal und `origin/zinkcore/dev` | `1784139` | Statusseite, ursprüngliches Nearby und Branding 0.2.0 |
-| `zinkcore/nearby-last-heard`, lokal und `origin/zinkcore/nearby-last-heard` | `ded0238` | Aktueller Arbeitsbranch mit drei zusätzlichen Commits |
-| `upstream/dev`, lokale Remote-Tracking-Referenz | `eb84ba2` | 23 upstream-exklusive Commits seit der gemeinsamen Basis. Der Fork hat seitdem sechs eigene Commits. |
+| `zinkcore/dev`, lokal und auf GitHub | `23827db` | Firmwarestand 0.2.3 und Standardbranch auf GitHub |
+| `zinkcore/nearby-last-heard`, lokal und auf GitHub | `75c7524` | Historischer Nearby-Branch mit eigenem SX126x-CAD-Backport |
+| Integrierter ZephCore-Stand und lokale Referenz `upstream/dev` | `eb84ba2` | Gemeinsame Basis des aktuellen Entwicklungsstands |
 
-Der Arbeitsbaum war anfangs sauber. Die Remote-Tracking-Referenzen wurden lokal
-gelesen. Der Live-Stand des Servers wurde in dieser Übergabe nicht abgefragt.
-Ältere Meldungen über einen noch ausstehenden Font-Push bezogen sich auf einen
-früheren Stand. Lokal steht die Tracking-Referenz jetzt ebenfalls auf `ded0238`.
+`origin` zeigt auf `git@github.com:dph245/ZInkCore.git`, `upstream` auf
+`https://github.com/liquidraver/ZephCore.git`. Die Branchstände und der
+Standardbranch wurden auf GitHub abgefragt.
 
 Das Projekt begann mit einer Machbarkeitsanalyse einer von InkCore inspirierten
 Oberfläche. Danach wurde der erste native M1-Meilenstein aus einem getrennten
 Arbeitsstand mit gesichertem Arbeitsbaum und byteweise geprüften Änderungen auf
 die ursprüngliche ZephCore-Historie zurückgesetzt. Der Fork behält diese
-Abstammung. Der heutige gemeinsame Zephyr-Pin ist
-`f2c2b38702dd9318c9fc724a8704dbbe71f34388` in
-[zephcore/west.yml](zephcore/west.yml). Für Vergleiche der Fork-Arbeit eignet sich
-`git diff de9471b..HEAD`. Ein Vergleich mit der Spitze von `upstream/dev` enthält
-auch späteren Upstream-Fortschritt.
+Abstammung. Die ursprüngliche ZephCore-Basis war `de9471b`. Mit
+`e58ec4e` gelangte die Integration von `eb84ba2` nach `zinkcore/dev`.
+Der Zephyr-Pin für 0.2.3 ist
+`54b1e23b9ce303480ccbcab4b80d6f2f8442dac1` in
+[zephcore/west.yml](zephcore/west.yml). Der Netto-Diff des Firmwarestands
+gegen seine integrierte ZephCore-Basis ist `git diff eb84ba2..23827db`.
 
 ## Implementiert
 
 | Commit | Ergebnis |
 | --- | --- |
-| `17a2d99` | Native M1-Statusseite mit Akkustand, Funkbereitschaft inklusive RX-Duty-Cycle und Anzahl wartender App-Nachrichten. Einzeldruck und Doppeldruck der Seitentaste navigieren vorwärts und zurück. Die Aktionstaste aktualisiert Status. Die bestehende Buzzer-Seite und die CLI-Einstellung bleiben verfügbar. |
-| `9983603` | Erste Nearby-Seite aus bereits passiv gehörten und akzeptierten Zero-Hop-Repeater-Adverts. Dieser Datenpfad erklärt den historischen Sprint-2-Stand. |
-| `1784139` | Branding auf Anzeige, BLE-Scanname und Device Information, USB, CLI und Release-Artefakten. Das Versionsfeld meldet `0.2.0-zinkcore`. `ver` nennt auch ZephCore 1.18.3. |
-| `416131d` | Nearby nach Last-Heard-Vorbild aus PocketMonitor. Last Hop von empfangenen Floods, Zuordnung zum Repeater-Kontakt oder Anzeige des Präfixes, Paket-SNR/RSSI, 30-Sekunden-Ablauf, Sortierung und volle Seiten. |
-| `ee10198` | Ursache der falsch angezeigten Umlaute behoben. Die Zeichenkonvertierung unterstützte den erweiterten Zeichensatz bereits, der große Zephyr-CFB-Font endete bei ASCII 126. Patch `0020` erweitert den 10×16-Font bis 255. |
-| `ded0238` | Kräftiger Terminus-basierter 8×16-Bitmap-Schnitt für den großen CFB-Modus, inklusive Umlauten und ß. Bei jeweils 10 px Rand passen 22 statt 18 Zeichen pro Zeile. Nearby gewinnt je nach Wertespalte bis zu vier Zeichen im Namen. Die SIL Open Font License liegt bei der Fontquelle. |
+| `dc7cad8` | Native M1-Statusseite mit Akkustand, Funkbereitschaft inklusive RX-Duty-Cycle und Anzahl wartender App-Nachrichten. Einzeldruck und Doppeldruck der Seitentaste navigieren vorwärts und zurück. Die Aktionstaste aktualisiert den Status. |
+| `e943a0a`, `4d4d40e` | Nearby entstand aus passiv gehörten Repeater-Adverts und wurde um Last Heard aus empfangenen Floods, Paket-SNR/RSSI, 30-Sekunden-Ablauf, Sortierung und Seitenwechsel erweitert. |
+| `325dac4` | ZInkCore-Branding auf Anzeige, BLE-Scanname und Device Information, USB, CLI und Release-Artefakten. `ver` nennt auch die ZephCore-Basis. |
+| `d05add0`, `50d15c2` | Korrektur der Umlautdarstellung und kräftiger Terminus-basierter 8×16-Bitmap-Font inklusive Umlauten und ß. Bei jeweils 10 px Rand passen 22 Zeichen pro Zeile. Die SIL Open Font License liegt bei der Fontquelle. |
+| `e58ec4e` | Integration von 0.2.1 auf Basis von ZephCore `eb84ba2`. Der SX126x-CAD-Fix aus ZephCore kodiert die voreingestellten vier Symbole korrekt, der Fork behält den Regressionstest aus `88a9667`. Der E-Paper-Controller geht beim Ausschalten des Displays in Deep Sleep und wacht beim nächsten Zeichnen auf. |
+| `b7ea437`, `68da3c7` | 0.2.2 führte einen separaten BLE-Scan-Kurznamen ein. `set ble.name <shortname>` speichert ihn getrennt vom Mesh-Knotennamen, ein Neustart aktiviert ihn. `get ble.name` liest die Einstellung, `set ble.name default` stellt die Ableitung aus dem Mesh-Knotennamen wieder her. |
+| `2156793`, `088a587`, `23827db` | 0.2.3 ergänzt `KM` in Nearby, eine lokale Direktnachrichtenansicht und `Msg alerts`. Das Versionsfeld meldet `0.2.3-zinkcore`. |
 
 Der Fork übernimmt die ZephCore-Rollen Companion, Repeater, Room Server,
 Observer und KISS-Modem. Das M1-Boardmanifest baut Companion und Repeater.
@@ -45,7 +47,7 @@ Für Storage, BLE, GPS, Funk und die übrigen Boards gelten
 [Architektur](docs/ARCHITECTURE.md), [Design](docs/DESIGN.md) und die
 [Board-Matrix](docs/supported_boards.md).
 
-### Nearby am aktuellen Branch
+### Nearby auf dem ThinkNode M1 Companion
 
 - Geöffnete Seite verarbeitet Floods inklusive Transport-Floods vor der
   Mesh-Deduplizierung. Ein akzeptierter, signaturgeprüfter Repeater-Advert
@@ -59,9 +61,14 @@ Für Storage, BLE, GPS, Funk und die übrigen Boards gelten
   Präfixe und direkte Adverts werden per vollständigem öffentlichem Schlüssel
   zusammengeführt. Unaufgelöste und Ein-Byte-Hops bleiben präfixbezogen.
   Bei voller Tabelle verdrängt ein neuer Eintrag den ältesten.
-- Kurzer Aktionsdruck wechselt zwischen `NEW`, `SNR` und `RSSI`. Nur der
-  gewählte Wert erscheint pro Zeile. Eine Sekunde halten und loslassen
-  blättert seitenweise mit Umlauf. Die Liste hat keinen Auswahlmarker.
+- Kurzer Aktionsdruck wechselt zwischen `NEW`, `SNR`, `RSSI` und `KM`.
+  Nur der gewählte Wert erscheint pro Zeile. Eine Sekunde halten und loslassen
+  blättert seitenweise mit Umlauf.
+- `KM` zeigt die Luftlinie mit einer Nachkommastelle und sortiert nach
+  aufsteigender Entfernung. Grundlage sind die eingestellte oder zuletzt per
+  GPS aktualisierte Companion-Position und die Koordinaten aus Repeater-Advert
+  oder Kontakt. Einträge ohne berechenbare Entfernung zeigen `-` und folgen
+  danach. Das gilt auch für unbekannte, mehrdeutige und Ein-Byte-Hops.
 - Empfangsauswertung läuft nur bei geöffneter Seite, auch bei ausgeschaltetem
   Frontlight. Ein Einmal-Timer entfernt Einträge nach 30 Sekunden auch bei
   Funkstille. Beim Wiederöffnen werden abgelaufene Einträge verworfen.
@@ -76,6 +83,22 @@ Die Einstiegspunkte für Änderungen sind
 [display.c](zephcore/helpers/ui/display.c) und
 [eink_status_tests.cpp](tests/unit/eink_status_tests.cpp).
 
+### Direktnachrichten und Benachrichtigungen
+
+Auf dem M1 Companion zeigt `Messages` die letzten acht empfangenen
+Direktnachrichten mit Absender und Text. Die Aktionstaste öffnet die neueste DM,
+blättert durch längere Texte und ruft die nächstältere Nachricht auf. Der Verlauf
+liegt bis zum Neustart im RAM. Lokal gelesene DMs bleiben in der
+App-Warteschlange zum Abruf verfügbar.
+
+`Msg alerts` speichert einen gemeinsamen Filter für Buzzer und LED bei
+Nachrichteneingang ohne verbundenen Companion-Client. Zur Wahl stehen
+`DM only` und `DM + groups` (Standard). Die LED erinnert alle vier Sekunden.
+Ein Aktionsdruck auf der letzten Textseite quittiert die Erinnerung an diese DM.
+Die vollständige App-Synchronisierung der Warteschlange quittiert auch
+Gruppenmeldungen. Die Buzzer- und LED-Haupteinstellungen bestimmen weiterhin,
+welche Ausgänge aktiv sind.
+
 ## Validierung und Artefakte
 
 | Stand | Historische Nachweise |
@@ -84,22 +107,32 @@ Die Einstiegspunkte für Änderungen sind
 | Nearby und Branding auf `zinkcore/dev` | Je 138 Hosttests regulär und mit ASan/UBSan. Builds für M1 Companion, M1 Repeater, T-Echo Companion, Wio Tracker L1 Companion und RAK4631 Room Server. Der zusätzliche ESP32-C3-Observer-Build blieb an der lokalen Anforderung `esptool >= 5.0.2` hängen. |
 | Last Heard und Umlautkorrektur | Für Last Heard je 144 Hosttests regulär und mit ASan/UBSan. Last Heard belegte auf dem M1 Companion 422.092 B Flash und 223.648 B statischen RAM. Die spätere 10×16-Umlautkorrektur benötigte laut Commit weitere 2.580 B Flash bei gleichem RAM. |
 | 8×16-Font | Historischer Quick-Report `20261124T170400Z-33555b20` meldet 145 PASS ohne Fehler für den Arbeitsstand vor dem Commit. Der damalige Abschlussbericht nennt sieben Firmware-Builds: M1, T-Echo und T114 jeweils als Companion und Repeater sowie RAK4631 Companion. Gegenüber dem vorherigen M1-Companion-Build +3.648 B Flash bei gleichem statischem RAM. Das UF2 wurde gegen das Build-Binary geprüft. |
+| ZephCore-Integration `88a9667` | Laut Integrationsbericht je 170 von 170 Hosttests regulär und mit ASan/UBSan, 47 Manifestprüfungen und Builds für M1 Companion, M1 Repeater und T-Echo Companion. |
 
-Bei historischen instrumentierten Läufen in der Sandbox war die Leckprüfung
-deaktiviert. Flash/RAM sind Linkerbelegungen einschließlich statischer
-Reservierungen. Sie liefern keine Laufzeit-, Spitzenstack- oder Strommessung.
-Für diese Übergabe lief die Quick-Suite auf `ded0238` mit den
-Dokumentationsänderungen erneut erfolgreich. Alle 145 Fälle bestanden.
+### Validierung von 0.2.3
 
-Das lokal vorgefundene M1-Companion-Artefakt
-`firmware/zinkcore-thinknode_m1-companion-8x16.uf2` hat 857.088 B und SHA-256
-`18a15ade1b5167db8a5fef8917a1091b62e993cbff64ba81e907f11853249daa`.
-Die zugehörige `.OFL.txt` liegt daneben. Ältere lokale UF2s dokumentieren
-Zwischenstände. `firmware/` und Testberichte sind lokal und Git-ignoriert.
-Für den Umzug die Artefakte separat übertragen oder im neuen Workspace aus
-dem passenden Commit neu bauen. In den lokalen Tags wurde kein ZInkCore-Tag
-gefunden. Eine veröffentlichte GitHub-Version oder ein aktiver ZInkCore-Eintrag
-beim Browser-Flasher ist für diesen Fork nicht bestätigt.
+- `python3 tests/run.py run` und `python3 tests/run.py run --sanitize`
+  bestanden je 176 von 176 Fällen. Beim instrumentierten Lauf war die
+  Leckprüfung per `ASAN_OPTIONS=detect_leaks=0:halt_on_error=1` deaktiviert.
+- Vorhandene Build-Protokolle und ELF-Dateien belegen sechs Builds mit
+  `0.2.3-zinkcore` am dokumentierten Zephyr-Pin. ThinkNode M1, SenseCAP T1000-E
+  und Heltec WiFi LoRa 32 V3 wurden jeweils als Companion und Repeater gebaut.
+  Der Heltec-Build verwendet Sysbuild mit MCUboot.
+- Der M1 Companion belegt laut Linker 441.652 B Flash und 225.888 B statischen
+  RAM einschließlich statischer Reservierungen. Spitzenstack, Strom und
+  Laufzeit bleiben Hardware-Messgrößen.
+
+Die zwölf lokalen Firmwaredateien für `23827db` liegen in `firmware/`. Für
+M1 und T1000-E gibt es je Rolle ein UF2 und ein DFU-ZIP, für Heltec V3 je
+Rolle ein zusammengeführtes Flash-Image und ein signiertes Update-BIN. Alle
+zwölf SHA-256-Prüfsummen aus `SHA256SUMS-0.2.3-zinkcore-23827db.txt`
+stimmen. Geprüft wurden auch die UF2-Blockfolge, Adressen und die Nutzdaten
+von UF2 und DFU gegen `zephyr.bin`. Beim Heltec wurden MCUboot am Image-Anfang
+und das signierte App-Binary ab `0x10000` mit den Build-Ausgaben abgeglichen.
+Die OFL-Datei für den M1-Font liegt bei. `firmware/` und `test-results/`
+sind Git-ignoriert. Auf GitHub war zum Stichtag kein ZInkCore-Tag vorhanden.
+Ein veröffentlichtes GitHub-Release oder ein aktiver Eintrag beim
+Browser-Flasher ist weiterhin unbelegt.
 
 ### Hardwaretest mit ZInkCore 0.2.2
 
@@ -109,24 +142,21 @@ dem Heltec V3 und dem SenseCAP T1000-E erfolgreich umstellen.
 
 ## Offene Punkte und nächste Schritte
 
+Für den exakten Firmwarestand 0.2.3 liegt in den geprüften Unterlagen
+keine Hardware-Abnahme vor. Der BLE-Kurznamens-Test oben gilt für 0.2.2.
+
 1. **Nearby und 8×16 am ThinkNode M1 abnehmen.** Lesbarkeit von Umlauten und
    langen Namen, Kürzung an der Wertespalte, Gesten bei dunklem Frontlight,
    Seitenumlauf, Ein-Byte-/mehrdeutige Präfixe und Ablauf bei Funkstille
-   prüfen. Ein Messlauf soll Refreshzahl, Ghosting, Frontlight, BLE-/USB-Reaktion,
-   RAM-/Stackreserve sowie Strom und Laufzeit mit demselben Gerätesetup
-   vergleichen. Rund fünf Tage waren das ursprüngliche Laufzeitziel bei weitgehend
-   autarkem Betrieb. Eine Messung für den heutigen Stand liegt nicht vor.
-2. **Danach die Übernahme in `zinkcore/dev` entscheiden.** Die drei Commits
-   sind vollständig im Featurebranch enthalten. Es gibt keine belegte
-   angefangene, uncommittete Firmwarearbeit aus der Zeit vor dieser Übergabe.
-   Bei späterer Integration den gesamten Diff und die betroffenen Rollen
-   erneut prüfen. Upstream-Aktualisierung separat behandeln.
-3. **Weitere UI-Schritte erst nach neuer Priorisierung.** Die ursprüngliche
-   Ausbauskizze nannte eine Detailansicht und optional Entfernung. Nearby zeigt
-   schon Alter, SNR oder RSSI im jeweiligen Sortiermodus. Eine Detailansicht
-   wurde im Nearby-Sprint bewusst zurückgestellt. Entfernung braucht
-   belastbare Positionsdaten und Zuordnung. Frühere Ideen wie Nachrichtenansichten,
-   Karten und lokales Senden sind mögliche spätere Meilensteine ohne Zusage.
+   prüfen. Für `KM` die Sortierung mit bekannten und fehlenden Positionen prüfen.
+2. **Messages und Msg alerts am M1 abnehmen.** Textseiten und Reihenfolge,
+   beide Filter, Ton und LED ohne verbundenen Client sowie die lokale
+   Quittierung und den anschließenden App-Abruf prüfen.
+3. **Funk, Display und Energie am M1 prüfen.** RF-Empfang mit SX126x-CAD,
+   Display-Schlaf und Aufwachen, Refreshzahl, Ghosting, Frontlight,
+   BLE-/USB-Reaktion, Stackreserve sowie Strom und Laufzeit mit demselben
+   Gerätesetup erfassen. Rund fünf Tage waren das ursprüngliche Laufzeitziel
+   bei weitgehend autarkem Betrieb.
 4. **Den ESP32-C3-Observer nur bei Bedarf nachprüfen.** Zuerst die Toolchain
    einschließlich passendem `esptool` vervollständigen und den Build wiederholen.
    Aus dem historischen Abbruch ergibt sich kein nachgewiesener Firmwarefehler.

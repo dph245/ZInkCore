@@ -42,7 +42,7 @@ touch before writing code. Decisions are in `docs/adr/`.
 - Preserve existing work and Git ancestry. Verify backups before any history recovery, including
   hidden and ignored files in the backup scope. Keep credentials and private keys out of
   documentation, logs, fixtures, release assets and version control.
-- `upstream` is ZephCore and `origin` is the fork's private Git server.
+- `upstream` is ZephCore and `origin` is the ZInkCore repository on GitHub (`git@github.com:dph245/ZInkCore.git`).
   Inspect the current branch, merge base and remote
   tracking before integrating. Never force-push a development branch. Commit, push, publish,
   flash or erase when the current task authorizes that action.
@@ -163,8 +163,8 @@ touch before writing code. Decisions are in `docs/adr/`.
    Use a separate west workspace at the rebased manifest's pinned revisions. Build ThinkNode M1 Companion,
    ThinkNode M1 Repeater and LilyGO T-Echo Companion from pristine build directories. Record the commit,
    build and test results. Track M1 Nearby, RF reception and E-Paper wake as hardware checks.
-4. Keep the existing development branches intact. Publish the integration branch to the private
-   ZInkCore `origin` when requested, and agree on branch promotion separately.
+4. Keep the existing development branches intact. Publish the integration branch to the GitHub
+   `origin` when requested, and agree on branch promotion separately.
 
 ## Build and artifact delivery
 
