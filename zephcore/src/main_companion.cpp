@@ -421,6 +421,7 @@ static void mesh_event_loop(void)
 		if (events & MESH_EVENT_GPS_ACTION) {
 			gps_process_event();
 			ui_set_gps_available(gps_is_available());  /* the boot probe may clear it */
+			mesh_refresh_gps_ui_state();
 		}
 
 		/* Inbound frames and CLI lines, before loop() drains what they
@@ -932,11 +933,11 @@ static void gps_fix_callback(double lat, double lon, int64_t utc_time)
 		struct gps_position gpos;
 
 		gps_get_position(&gpos);
-		int32_t lat_mdeg = (int32_t)(lat * 1000.0);
-		int32_t lon_mdeg = (int32_t)(lon * 1000.0);
+		int32_t lat_udeg = (int32_t)(lat * 1000000.0);
+		int32_t lon_udeg = (int32_t)(lon * 1000000.0);
 
 		ui_set_gps_data(true, (uint8_t)gpos.satellites,
-				lat_mdeg, lon_mdeg, gpos.altitude_mm);
+				lat_udeg, lon_udeg, gpos.altitude_mm);
 	}
 #else
 	ARG_UNUSED(lat);

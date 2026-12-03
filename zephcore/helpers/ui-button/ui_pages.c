@@ -135,7 +135,9 @@ static inline int centered_row(int idx, int total)
 }
 
 /* ========== Global State ========== */
-static struct ui_state state;
+static struct ui_state state = {
+	.gps.last_fix_age_s = UINT32_MAX,
+};
 
 /* Tiny-mode page-title flash: after a page change we show the page name for
  * TINY_FLASH_MS, then re-render into content (there is no persistent bar on
@@ -1383,22 +1385,25 @@ static void render_gps(void)
 	char buf[32];
 	int y = CONTENT_Y;
 	bool color = mc_display_has_color();
+	struct ui_gps_page gps;
+
+	ui_gps_page_snapshot(&gps);
 
 	if (ui_tiny()) {
-		if (!state.gps_available) {
+		if (!gps.available) {
 			draw_centered(centered_row(0, 1), "No GPS");
-		} else if (!state.gps_enabled) {
+		} else if (!gps.enabled) {
 			draw_centered(centered_row(0, 1), "GPS off");
-		} else if (state.gps_state == 2) {
-			snprintf(buf, sizeof(buf), "Sats:%u", state.gps_satellites);
+		} else if (gps.activity == 2) {
+			snprintf(buf, sizeof(buf), "Sats:%u", gps.satellites);
 			draw_centered(centered_row(0, 2), "Searching");
 			draw_centered(centered_row(1, 2), buf);
-		} else if (state.gps_state == 1) {
+		} else if (gps.activity == 1) {
 			draw_centered(centered_row(0, 2), "Standby");
-			if (state.gps_last_fix_age_s != UINT32_MAX) {
+			if (gps.last_fix_age_s != UINT32_MAX) {
 				char tb[12];
 
-				fmt_duration(tb, sizeof(tb), state.gps_last_fix_age_s);
+				fmt_duration(tb, sizeof(tb), gps.last_fix_age_s);
 				snprintf(buf, sizeof(buf), "fix %s", tb);
 				draw_centered(centered_row(1, 2), buf);
 			}
@@ -1409,7 +1414,7 @@ static void render_gps(void)
 	}
 
 	/* No GPS hardware on this board */
-	if (!state.gps_available) {
+	if (!gps.available) {
 		if (color) {
 			draw_badge(0, y, "GPS", UI_COLOR_DISABLED);
 			mc_display_color_text(32, y, "not detected", UI_COLOR_DISABLED);
@@ -1421,32 +1426,40 @@ static void render_gps(void)
 
 	/* GPS enabled/disabled state */
 	snprintf(buf, sizeof(buf), "GPS: %s",
-		 state.gps_enabled ? "on" : "off");
+		 gps.enabled ? "on" : "off");
 	if (color) {
-		draw_badge(0, y, "GPS", state.gps_enabled ? UI_COLOR_OK
+		draw_badge(0, y, "GPS", gps.enabled ? UI_COLOR_OK
 							    : UI_COLOR_DISABLED);
-		mc_display_color_text(32, y, state.gps_enabled ? "on" : "off",
-				      state.gps_enabled ? UI_COLOR_OK
+		mc_display_color_text(32, y, gps.enabled ? "on" : "off",
+				      gps.enabled ? UI_COLOR_OK
 							: UI_COLOR_DISABLED);
 	} else {
 		mc_display_text(0, y, buf, false);
 	}
 	y += LINE_H;
 
-	if (!state.gps_enabled) {
+	int details_y = CONTENT_Y + 4 * LINE_H;
+	bool show_details = gps.last_fix_age_s != UINT32_MAX && mc_display_is_epd() &&
+			    MAX_CHARS >= 16 && details_y + 4 * LINE_H <= DISP_H;
+
+	if (!gps.enabled) {
 		if (color) {
 			draw_centered_color(y + 8, "Press to enable", UI_COLOR_VALUE);
 		} else {
 			draw_centered(y + 8, "Press to Enable");
 		}
-		return;
-	}
 
-	/* State-dependent display */
-	if (state.gps_state == 2) {
+		if (show_details) {
+			char tbuf[12];
+
+			fmt_duration(tbuf, sizeof(tbuf), gps.last_fix_age_s);
+			snprintf(buf, sizeof(buf), "Last fix: %s ago", tbuf);
+			mc_display_text(0, y + 2 * LINE_H, buf, false);
+		}
+	} else if (gps.activity == 2) {
 		/* ACQUIRING — actively searching for satellites */
 		snprintf(buf, sizeof(buf), "Searching... sat:%u",
-			 state.gps_satellites);
+			 gps.satellites);
 		if (color) {
 			draw_color_segments(y, "SAT ", buf, UI_COLOR_WARN);
 		} else {
@@ -1455,10 +1468,10 @@ static void render_gps(void)
 		y += LINE_H;
 
 		/* Show last fix age if we have one */
-		if (state.gps_last_fix_age_s != UINT32_MAX) {
+		if (gps.last_fix_age_s != UINT32_MAX) {
 			char tbuf[12];
 
-			fmt_duration(tbuf, sizeof(tbuf), state.gps_last_fix_age_s);
+			fmt_duration(tbuf, sizeof(tbuf), gps.last_fix_age_s);
 			snprintf(buf, sizeof(buf), "Last fix: %s ago", tbuf);
 			if (color) {
 				draw_color_segments(y, "FIX ", buf, UI_COLOR_VALUE);
@@ -1472,12 +1485,12 @@ static void render_gps(void)
 				mc_display_text(0, y, "No fix yet", false);
 			}
 		}
-	} else if (state.gps_state == 1) {
+	} else if (gps.activity == 1) {
 		/* STANDBY — sleeping between fix cycles */
-		if (state.gps_last_fix_age_s != UINT32_MAX) {
+		if (gps.last_fix_age_s != UINT32_MAX) {
 			char tbuf[12];
 
-			fmt_duration(tbuf, sizeof(tbuf), state.gps_last_fix_age_s);
+			fmt_duration(tbuf, sizeof(tbuf), gps.last_fix_age_s);
 			snprintf(buf, sizeof(buf), "Last fix: %s ago", tbuf);
 			if (color) {
 				draw_color_segments(y, "FIX ", buf, UI_COLOR_VALUE);
@@ -1494,10 +1507,10 @@ static void render_gps(void)
 			y += LINE_H;
 		}
 
-		if (state.gps_next_search_s > 0) {
+		if (gps.next_search_s > 0) {
 			char tbuf[12];
 
-			fmt_duration(tbuf, sizeof(tbuf), state.gps_next_search_s);
+			fmt_duration(tbuf, sizeof(tbuf), gps.next_search_s);
 			snprintf(buf, sizeof(buf), "Next search: %s", tbuf);
 			if (color) {
 				draw_color_segments(y, "NEXT ", buf, UI_COLOR_LABEL);
@@ -1512,6 +1525,9 @@ static void render_gps(void)
 		} else {
 			mc_display_text(0, y, "GPS off", false);
 		}
+	}
+	if (show_details) {
+		ui_gps_page_draw_fix(&gps, details_y, LINE_H);
 	}
 }
 

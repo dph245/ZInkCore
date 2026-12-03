@@ -57,6 +57,7 @@ void mesh_nearby_action(bool advance);
  * Updates battery, noise floor, GPS, recently heard, and sensors.
  */
 void mesh_housekeeping_ui_refresh(void);
+void mesh_refresh_gps_ui_state(void);
 
 /*
  * Button action wrappers — called from ui_task.c (C code).

@@ -1174,6 +1174,11 @@ evidence, refresh behavior, and the build comparison.
 
 **Companion**: Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), Msg alerts, LEDs, Light time (if backlight present), Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
 
+The GPS page takes a snapshot of the confirmed fix and receiver state. The GPS
+event publishes the current state after acquisition processing and schedules
+one debounced redraw if the GPS page is open. E-paper displays with enough
+space show the last fix's satellite count, coordinates and altitude.
+
 The 200×200 e-paper Messages page keeps the last eight incoming DMs in RAM.
 An incoming DM opens its first screen on the display workqueue as soon as
 it can render, including while a Companion client is connected. The E-Paper

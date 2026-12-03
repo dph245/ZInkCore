@@ -104,10 +104,11 @@ void ui_set_radio_stats(uint32_t packets_rx, uint32_t packets_tx,
 			uint32_t packets_err);
 
 /**
- * Update GPS data for display.
+ * Update GPS data for display. A confirmed fix includes coordinates in
+ * microdegrees and altitude in millimeters.
  */
 void ui_set_gps_data(bool has_fix, uint8_t sats,
-		     int32_t lat_mdeg, int32_t lon_mdeg, int32_t alt_mm);
+		     int32_t lat_udeg, int32_t lon_udeg, int32_t alt_mm);
 
 /**
  * Update battery data for display.

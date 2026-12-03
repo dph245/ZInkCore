@@ -61,10 +61,10 @@ WEAK void ui_set_radio_stats(uint32_t packets_rx, uint32_t packets_tx,
 }
 
 WEAK void ui_set_gps_data(bool has_fix, uint8_t sats,
-			   int32_t lat_mdeg, int32_t lon_mdeg, int32_t alt_mm)
+			   int32_t lat_udeg, int32_t lon_udeg, int32_t alt_mm)
 {
 	ARG_UNUSED(has_fix); ARG_UNUSED(sats);
-	ARG_UNUSED(lat_mdeg); ARG_UNUSED(lon_mdeg); ARG_UNUSED(alt_mm);
+	ARG_UNUSED(lat_udeg); ARG_UNUSED(lon_udeg); ARG_UNUSED(alt_mm);
 }
 
 WEAK void ui_set_battery(uint16_t mv, uint8_t pct)
