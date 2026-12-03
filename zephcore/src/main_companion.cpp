@@ -815,8 +815,9 @@ static void companion_cli_exec(const char *line, uint32_t sender_timestamp,
 		return;
 	}
 	constexpr char set_ble_name[] = "set ble.name ";
-	if (strcmp(line, "set ble.name") == 0 || strncmp(line, set_ble_name, sizeof(set_ble_name) - 1) == 0) {
-		const char *arg = line[sizeof(set_ble_name) - 2] ? line + sizeof(set_ble_name) - 1 : "default";
+	const bool reset_ble_name = strcmp(line, "set ble.name") == 0;
+	if (reset_ble_name || strncmp(line, set_ble_name, sizeof(set_ble_name) - 1) == 0) {
+		const char *arg = reset_ble_name ? "default" : line + sizeof(set_ble_name) - 1;
 		if (strcmp(arg, "default") == 0) {
 			arg = "";
 		} else if (!validBleShortName(arg)) {

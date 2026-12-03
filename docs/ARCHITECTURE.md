@@ -911,7 +911,8 @@ Full command reference with constraints and remote-admin restrictions: `CLI_comm
 - Nordic UART Service (NUS) with AUTHEN permissions on CCC + RX (forces pairing)
 - Passkey-based MITM pairing (SC + MITM + Bonding), runtime configurable PIN via `app_passkey` callback
 - The scan response uses `MeshCore-ZInkCore-<node name>` within the legacy BLE name budget.
-  The local `set ble.name` command stores an optional suffix in `prefs.json` as `zc.ble_name`.
+  The `set ble.name` command stores an optional suffix in `prefs.json` as `zc.ble_name`.
+  USB, the app CLI and contacts with remote CLI permission use the same setting.
   It takes effect at boot and remains active when the app later edits the mesh name.
   The suffix allows up to ten characters from ASCII letters, digits, hyphens and underscores.
   The GAP name keeps its previous format so its settings record and Bluetooth bonds are preserved.
