@@ -11,6 +11,7 @@ bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKN
 | Referenz am Stichtag | Stand | Bedeutung |
 | --- | --- | --- |
 | `zinkcore/dev` | Standardbranch auf GitHub | Entwicklungslinie für ZInkCore |
+| Release-Tag `0.2.4-zinkcore` | `54295b5` | Veröffentlichter Firmwarestand 0.2.4 |
 | Release-Tag `0.2.3-zinkcore` | `23827db` | Veröffentlichter Firmwarestand 0.2.3 |
 | `zinkcore/nearby-last-heard`, lokal und auf GitHub | `75c7524` | Historischer Nearby-Branch mit eigenem SX126x-CAD-Backport |
 | Integrierter ZephCore-Stand und lokale Referenz `upstream/dev` | `eb84ba2` | Gemeinsame Basis des aktuellen Entwicklungsstands |
@@ -124,6 +125,26 @@ welche Ausgänge aktiv sind.
 - Der Maintainer hat die Versions- und Buildanzeige auf dem ThinkNode M1 mit
   dem vorangegangenen Testbuild bestätigt. Für den Stand mit Versionsnummer
   `0.2.4-zinkcore` liegen Build- und Hosttestnachweise vor.
+
+### GitHub-Release 0.2.4
+
+[ZInkCore 0.2.4](https://github.com/dph245/ZInkCore/releases/tag/0.2.4-zinkcore)
+wurde am 3. Dezember 2026 auf GitHub veröffentlicht. Der Tag
+`0.2.4-zinkcore` zeigt auf Commit `54295b5`. Der veröffentlichte Text
+entspricht den [Release Notes](releasenotes/RELEASE_NOTES_0.2.4-zinkcore.md).
+
+Das Release enthält je vier Firmwaredateien für die drei Geräte, jeweils
+als Companion und Repeater.
+
+- ThinkNode M1 und SenseCAP T1000-E liefern je Rolle UF2 und DFU-ZIP.
+- Heltec WiFi LoRa 32 V3 liefert je Rolle ein vollständiges MCUboot-Image
+  (`-merged.bin`) und ein App-Update (`-update.bin`).
+- Dazu kommen die [SHA-256-Prüfsummenliste](https://github.com/dph245/ZInkCore/releases/download/0.2.4-zinkcore/SHA256SUMS-0.2.4-zinkcore-54295b5.txt)
+  und die [OFL-Lizenz des M1-Fonts](https://github.com/dph245/ZInkCore/releases/download/0.2.4-zinkcore/zinkcore-thinknode_m1-0.2.4-zinkcore-54295b5.OFL.txt).
+
+Die Dateinamen, Dateigrößen und SHA-256-Werte aller 14 Anhänge wurden über
+die GitHub-API mit den lokalen Dateien in `firmware/` abgeglichen. Alle
+Werte stimmen überein.
 
 ### Validierung von 0.2.3
 
