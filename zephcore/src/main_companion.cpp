@@ -1055,6 +1055,9 @@ int main(void)
 	companion_mesh.prefs.gps_interval = CONFIG_ZEPHCORE_GPS_POLL_INTERVAL_SEC; /* 0 = always on */
 
 	data_store.loadPrefs(companion_mesh.prefs);
+#if IS_ENABLED(CONFIG_ZEPHCORE_UI_DESIGN_BUTTON) && IS_ENABLED(CONFIG_ZEPHCORE_UI_DISPLAY)
+	ui_set_screen_off_secs(companion_mesh.prefs.screen_off_secs);
+#endif
 	/* A repeat flag stored on a non-off-grid frequency is dropped. */
 	if (mesh::offgridNormalize(companion_mesh.prefs)) {
 		LOG_WRN("offgrid mode dropped: not on an off-grid frequency");

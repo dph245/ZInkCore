@@ -48,6 +48,11 @@ enum ui_wifi_state {
  */
 int ui_init(void);
 
+#if defined(CONFIG_ZEPHCORE_UI_DESIGN_BUTTON) && defined(CONFIG_ZEPHCORE_UI_DISPLAY)
+/* Apply the saved display timeout after prefs.json is loaded. */
+void ui_set_screen_off_secs(uint16_t secs);
+#endif
+
 /**
  * Play the startup chime if buzzer is not muted.
  * Call from main() AFTER loadPrefs() so the persisted buzzer_quiet

@@ -36,10 +36,12 @@ void ui_eink_status_draw(const struct ui_state *state)
 	mc_display_text(10, 12, "ZInkCore Status", false);
 	mc_display_hline(10, 36, mc_display_width() - 20);
 
-	draw_row(54, "Battery", battery);
-	draw_row(88, "Radio", radio);
-	draw_row(122, "Queued msgs", queued);
+	draw_row(48, "Battery", battery);
+	draw_row(74, "Radio", radio);
+	draw_row(100, "Queued msgs", queued);
 
-	mc_display_hline(10, 156, mc_display_width() - 20);
-	mc_display_text(10, 170, "Page / Refresh", false);
+	mc_display_hline(10, 126, mc_display_width() - 20);
+	mc_display_text(10, 136, "v" FIRMWARE_VERSION, false);
+	mc_display_text(10, 156, "Built " FIRMWARE_BUILD_DATE, false);
+	mc_display_text(10, 178, "Page / Refresh", false);
 }
