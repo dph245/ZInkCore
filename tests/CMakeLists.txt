@@ -55,6 +55,7 @@ add_executable(zephcore_unit
   unit/telemetry_text_tests.cpp
   unit/gps_cli_text_tests.cpp
   unit/gps_guard_tests.cpp
+  unit/gnss_utc_tests.cpp
   unit/kiss_modem_tests.cpp
   unit/companion_serial_tests.cpp
   unit/route_hold_tests.cpp
