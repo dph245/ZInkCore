@@ -1,8 +1,8 @@
 # ZInkCore – Projektübergabe
 
-Stand 1. Dezember 2026. Firmware `0.2.3-zinkcore`, Commit `23827db`,
-mit ZephCore 1.18.3 als Basis. Die Änderungen der Version stehen in den
-[Release Notes](releasenotes/RELEASE_NOTES_0.2.3-zinkcore.md).
+Stand 3. Dezember 2026. Die Entwicklungslinie `zinkcore/dev` trägt die
+Firmwareversion `0.2.4-zinkcore` auf Basis von ZephCore 1.18.3.
+Die Änderungen stehen in den [Release Notes](releasenotes/RELEASE_NOTES_0.2.4-zinkcore.md).
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
@@ -25,10 +25,10 @@ Arbeitsstand mit gesichertem Arbeitsbaum und byteweise geprüften Änderungen au
 die ursprüngliche ZephCore-Historie zurückgesetzt. Der Fork behält diese
 Abstammung. Die ursprüngliche ZephCore-Basis war `de9471b`. Mit
 `e58ec4e` gelangte die Integration von `eb84ba2` nach `zinkcore/dev`.
-Der Zephyr-Pin für 0.2.3 ist
+Der Zephyr-Pin für 0.2.3 und 0.2.4 ist
 `54b1e23b9ce303480ccbcab4b80d6f2f8442dac1` in
-[zephcore/west.yml](zephcore/west.yml). Der Netto-Diff des Firmwarestands
-gegen seine integrierte ZephCore-Basis ist `git diff eb84ba2..23827db`.
+[zephcore/west.yml](zephcore/west.yml). Den Netto-Diff des veröffentlichten
+Stands 0.2.3 zeigt `git diff eb84ba2..23827db`.
 
 ## Implementiert
 
@@ -41,6 +41,7 @@ gegen seine integrierte ZephCore-Basis ist `git diff eb84ba2..23827db`.
 | `e58ec4e` | Integration von 0.2.1 auf Basis von ZephCore `eb84ba2`. Der SX126x-CAD-Fix aus ZephCore kodiert die voreingestellten vier Symbole korrekt, der Fork behält den Regressionstest aus `88a9667`. Der E-Paper-Controller geht beim Ausschalten des Displays in Deep Sleep und wacht beim nächsten Zeichnen auf. |
 | `b7ea437`, `68da3c7` | 0.2.2 führte einen separaten BLE-Scan-Kurznamen ein. `set ble.name <shortname>` speichert ihn getrennt vom Mesh-Knotennamen, ein Neustart aktiviert ihn. `get ble.name` liest die Einstellung, `set ble.name default` stellt die Ableitung aus dem Mesh-Knotennamen wieder her. |
 | `2156793`, `088a587`, `23827db` | 0.2.3 ergänzt `KM` in Nearby, eine lokale Direktnachrichtenansicht und `Msg alerts`. Das Versionsfeld meldet `0.2.3-zinkcore`. |
+| 0.2.4 auf `zinkcore/dev` | Der M1 öffnet eingehende DMs automatisch. Die Startseite zeigt Firmwareversion und Builddatum. Ein langer Druck auf Page schaltet das Frontlicht mit optionalem Quittungston um. Die Companion-Seite `Light time` speichert die Beleuchtungsdauer. |
 
 Der Fork übernimmt die ZephCore-Rollen Companion, Repeater, Room Server,
 Observer und KISS-Modem. Das M1-Boardmanifest baut Companion und Repeater.
@@ -86,11 +87,12 @@ Die Einstiegspunkte für Änderungen sind
 
 ### Direktnachrichten und Benachrichtigungen
 
-Auf dem M1 Companion zeigt `Messages` die letzten acht empfangenen
-Direktnachrichten mit Absender und Text. Die Aktionstaste öffnet die neueste DM,
-blättert durch längere Texte und ruft die nächstältere Nachricht auf. Der Verlauf
-liegt bis zum Neustart im RAM. Lokal gelesene DMs bleiben in der
-App-Warteschlange zum Abruf verfügbar.
+Auf dem M1 Companion öffnet eine eingehende Direktnachricht automatisch ihre
+erste Textseite. `Messages` hält die letzten acht empfangenen DMs mit Absender
+und Text bis zum Neustart im RAM. Bei dunklem Frontlicht schaltet die Aktionstaste
+zuerst das Licht ein. Bei eingeschaltetem Licht öffnet sie die neueste DM aus
+der Übersicht, blättert durch den Text oder wechselt zur nächstälteren DM.
+Lokal gelesene DMs bleiben in der App-Warteschlange zum Abruf verfügbar.
 
 `Msg alerts` speichert einen gemeinsamen Filter für Buzzer und LED bei
 Nachrichteneingang ohne verbundenen Companion-Client. Zur Wahl stehen
@@ -109,6 +111,19 @@ welche Ausgänge aktiv sind.
 | Last Heard und Umlautkorrektur | Für Last Heard je 144 Hosttests regulär und mit ASan/UBSan. Last Heard belegte auf dem M1 Companion 422.092 B Flash und 223.648 B statischen RAM. Die spätere 10×16-Umlautkorrektur benötigte laut Commit weitere 2.580 B Flash bei gleichem RAM. |
 | 8×16-Font | Historischer Quick-Report `20261124T170400Z-33555b20` meldet 145 PASS ohne Fehler für den Arbeitsstand vor dem Commit. Der damalige Abschlussbericht nennt sieben Firmware-Builds: M1, T-Echo und T114 jeweils als Companion und Repeater sowie RAK4631 Companion. Gegenüber dem vorherigen M1-Companion-Build +3.648 B Flash bei gleichem statischem RAM. Das UF2 wurde gegen das Build-Binary geprüft. |
 | ZephCore-Integration `88a9667` | Laut Integrationsbericht je 170 von 170 Hosttests regulär und mit ASan/UBSan, 47 Manifestprüfungen und Builds für M1 Companion, M1 Repeater und T-Echo Companion. |
+
+### Validierung von 0.2.4
+
+- 178 von 178 Hosttests bestanden regulär und mit ASan/UBSan. Beim
+  instrumentierten Lauf war die Leckprüfung deaktiviert. Die Prüfung aller
+  47 Boardmanifeste meldete keine Fehler.
+- ThinkNode M1 Companion, M1 Repeater und LilyGO T-Echo Companion wurden
+  mit Zephyr SDK 1.0.1 am dokumentierten Zephyr-Pin gebaut. Der M1 Companion belegt laut Linker
+  442.788 B Flash und 225.952 B statischen RAM. Blockfolge, Flashadressen
+  und Nutzdaten des Companion-UF2 wurden gegen das Build-Binary geprüft.
+- Der Maintainer hat die Versions- und Buildanzeige auf dem ThinkNode M1 mit
+  dem vorangegangenen Testbuild bestätigt. Für den Stand mit Versionsnummer
+  `0.2.4-zinkcore` liegen Build- und Hosttestnachweise vor.
 
 ### Validierung von 0.2.3
 

@@ -193,6 +193,9 @@ static const enum ui_page active_pages[] = {
 	UI_PAGE_MESSAGE_ALERTS,
 #endif
 	UI_PAGE_LEDS,
+#if defined(CONFIG_ZEPHCORE_ROLE_COMPANION) && DT_NODE_EXISTS(DT_NODELABEL(disp_pwr_enable))
+	UI_PAGE_LIGHT_TIME,
+#endif
 	UI_PAGE_SENSORS,
 	UI_PAGE_OFFGRID,
 #if defined(CONFIG_SOC_SERIES_NRF52) || defined(CONFIG_ZEPHCORE_BLE_OTA)
@@ -232,17 +235,14 @@ static const char *tz_label(void)
 
 /* ========== Helper: Top Bar (Node Name + Battery) ========== */
 
-/* One-char tag for where the displayed clock was last freshly synced from
- * (see time_sync_get_source() for the freshness window). Always returns a
- * letter — falls back to 'L' (local) when no recent external sync. */
-static char time_source_tag(enum time_sync_source src)
+static const char *time_source_tag(enum time_sync_source src, bool wide)
 {
 	switch (src) {
-	case TIME_SYNC_GPS:  return 'G';  /* GPS fix */
-	case TIME_SYNC_APP:  return 'A';  /* phone/companion app */
-	case TIME_SYNC_WIFI: return 'N';  /* network (SNTP) */
-	case TIME_SYNC_MESH: return 'M';  /* mesh time-sync consensus */
-	default:             return 'L';  /* local: manual/CLI or stale/none */
+	case TIME_SYNC_GPS:  return wide ? " GPS" : "G";
+	case TIME_SYNC_APP:  return wide ? " App" : "A";
+	case TIME_SYNC_WIFI: return "N";
+	case TIME_SYNC_MESH: return "M";
+	default:             return wide ? " Local" : "L";
 	}
 }
 
@@ -253,10 +253,10 @@ static void render_top_bar(void)
 	}
 
 	bool color = mc_display_has_color();
-	/* Right side: "HH:MM<S> XX%" — clock (with 1-char source tag) then
-	 * battery, right-aligned.  Built first so the node name can be clipped
-	 * to the space that remains on the left, preventing overlap. */
-	char right[16] = "";
+	int fw = color ? COLOR_FONT_W : FONT_W;
+	char right[sizeof("00:00 Local 100%")] = "";
+	/* Reserve eight name characters and a gap even with the longest label. */
+	bool wide = DISP_W >= fw * (8 + (int)sizeof(right));
 	int pos = 0;
 
 	/* 24h clock from RTC epoch (only if time has been synced).
@@ -267,10 +267,9 @@ static void render_top_bar(void)
 		uint8_t hh = day_sec / 3600;
 		uint8_t mm = (day_sec % 3600) / 60;
 
-		/* Source tag: G=GPS, A=app, N=network, L=local (always set). */
-		char src = time_source_tag(time_sync_get_source());
+		const char *src = time_source_tag(time_sync_get_source(), wide);
 
-		pos = snprintf(right, sizeof(right), "%02u:%02u%c ", hh, mm, src);
+		pos = snprintf(right, sizeof(right), "%02u:%02u%s ", hh, mm, src);
 	}
 
 	/* Battery percentage */
@@ -282,7 +281,6 @@ static void render_top_bar(void)
 
 	int right_x = DISP_W;
 	if (right[0]) {
-		int fw = color ? COLOR_FONT_W : FONT_W;
 		uint16_t batt_color = UI_COLOR_VALUE;
 
 		if (state.battery_mv > 0) {
@@ -304,7 +302,6 @@ static void render_top_bar(void)
 	 * (one char-width of padding so it never touches the clock). */
 	if (state.node_name[0]) {
 		char name[16];
-		int fw = color ? COLOR_FONT_W : FONT_W;
 		int max_chars = (right_x - fw) / fw;
 
 		if (max_chars > (int)sizeof(name) - 1) {
@@ -623,6 +620,7 @@ static const char *tiny_page_title(enum ui_page p)
 	case UI_PAGE_BUZZER:    return "BUZZER";
 	case UI_PAGE_MESSAGE_ALERTS: return "MSG ALERTS";
 	case UI_PAGE_LEDS:      return "LEDS";
+	case UI_PAGE_LIGHT_TIME: return "LIGHT TIME";
 	case UI_PAGE_SENSORS:   return "SENSORS";
 	case UI_PAGE_OFFGRID:   return "OFFGRID";
 	case UI_PAGE_DFU:       return "DFU";
@@ -687,6 +685,14 @@ void ui_pages_advance_dm(void)
 	}
 	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
 	ui_dm_advance(&dm_history, columns, rows);
+	k_spin_unlock(&dm_history_lock, key);
+}
+
+void ui_pages_open_latest_dm(void)
+{
+	ui_pages_set(UI_PAGE_MESSAGES);
+	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
+	ui_dm_open_latest(&dm_history);
 	k_spin_unlock(&dm_history_lock, key);
 }
 
@@ -1580,6 +1586,15 @@ static void render_leds(void)
 	render_leds_mono();
 }
 
+static void render_light_time(void)
+{
+	char buf[24];
+
+	snprintf(buf, sizeof(buf), "Light: %u s", state.screen_off_secs);
+	draw_centered(centered_row(0, 2), buf);
+	draw_centered(centered_row(1, 2), "Press to change");
+}
+
 static void render_sensors(void)
 {
 	char buf[24];
@@ -1925,6 +1940,7 @@ static const page_render_fn renderers[] = {
 	[UI_PAGE_MESSAGE_ALERTS] = render_message_alerts,
 #endif
 	[UI_PAGE_LEDS]      = render_leds,
+	[UI_PAGE_LIGHT_TIME] = render_light_time,
 	[UI_PAGE_SENSORS]   = render_sensors,
 	[UI_PAGE_OFFGRID]   = render_offgrid,
 	[UI_PAGE_DFU]       = render_dfu,

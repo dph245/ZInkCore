@@ -20,7 +20,10 @@ extern "C" {
 
 #define MELODY_STARTUP     "Startup:d=4,o=5,b=160:16c6,16e6,8g6"
 #define MELODY_SHUTDOWN    "Shutdown:d=4,o=5,b=100:8g5,16e5,16c5"
-#define MELODY_MSG_CONTACT "MsgRcv3:d=4,o=6,b=200:32e,32g,32b,16c7"
+#define MELODY_MSG_CONTACT "Pager:d=32,o=6,b=150:" \
+	"b,p,b,p,b,p,b,4p," \
+	"b,p,b,p,b,p,b,4p," \
+	"b,p,b,p,b,p,b"
 #define MELODY_MSG_CHANNEL "kerplop:d=16,o=6,b=120:32g#,32c#"
 #define MELODY_ACK         "ack:d=32,o=8,b=120:c"
 

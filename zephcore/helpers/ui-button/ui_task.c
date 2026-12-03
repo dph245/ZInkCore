@@ -33,6 +33,7 @@
 
 #include "ui_task.h"
 #include "ui_pages.h"
+#include "screen_off_duration.h"
 #include <helpers/buzzer_gate.h>
 #include <time_sync.h>
 
@@ -107,6 +108,9 @@ static struct ui_state local_ui_state;
 /* ========== State ========== */
 static bool ui_initialized;
 static bool splash_active;
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+static atomic_t dm_open_pending;
+#endif
 
 /* ========== Doom Easter Egg Activation ========== */
 #ifdef CONFIG_ZEPHCORE_EASTER_EGG_DOOM
@@ -157,6 +161,14 @@ static void render_work_handler(struct k_work *work)
 	if (!ui_initialized) {
 		return;
 	}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	if (atomic_cas(&dm_open_pending, 1, 0)) {
+		k_work_cancel_delayable(&splash_work);
+		splash_active = false;
+		ui_pages_open_latest_dm();
+	}
+#endif
 
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
 	/* EPD: render even when backlight is off — content is always visible.
@@ -392,6 +404,18 @@ static void action_page_enter(void)
 		/* Toggle LED on/off */
 		action_leds_toggle();
 		break;
+
+#if defined(CONFIG_ZEPHCORE_ROLE_COMPANION) && DT_NODE_EXISTS(DT_NODELABEL(disp_pwr_enable))
+	case UI_PAGE_LIGHT_TIME: {
+		struct ui_state *st = get_state();
+		st->screen_off_secs = ui_screen_off_next(st->screen_off_secs);
+		mc_display_set_auto_off_ms((uint32_t)st->screen_off_secs * 1000U);
+		mc_display_reset_auto_off();
+		mesh_save_screen_off_secs(st->screen_off_secs);
+		schedule_render();
+		break;
+	}
+#endif
 
 	case UI_PAGE_OFFGRID: {
 		/* Double-press confirmation (CONFIRM_WINDOW_MS window) */
@@ -750,10 +774,23 @@ static void ui_input_cb(struct input_event *evt, void *user_data)
 	}
 
 #ifdef CONFIG_ZEPHCORE_UI_DISPLAY
-	/* Keep the e-paper home, Nearby and reader controls active with the frontlight off. */
+#if DT_NODE_EXISTS(DT_NODELABEL(disp_pwr_enable))
+	if (code == INPUT_KEY_F12) {
+		display_woken_pending = false;
+		mc_display_toggle_frontlight_hold();
+#ifdef CONFIG_ZEPHCORE_UI_BUZZER
+		if (!buzzer_is_quiet()) {
+			buzzer_play(MELODY_ACK);
+		}
+#endif
+		return;
+	}
+#endif
+
 	if (!mc_display_is_on()) {
 		mc_display_on();
-		if (!eink_status_visible() && !ui_nearby_visible() && !eink_messages_visible()) {
+		if (!eink_status_visible() && !ui_nearby_visible() &&
+		    (!eink_messages_visible() || code == INPUT_KEY_ENTER)) {
 			display_woken_pending = !is_ui_action_code(code);
 			schedule_render();
 			return;
@@ -908,20 +945,31 @@ int ui_init(void)
 	return 0;
 }
 
+#ifdef CONFIG_ZEPHCORE_UI_DISPLAY
+void ui_set_screen_off_secs(uint16_t secs)
+{
+	struct ui_state *st = get_state();
+	st->screen_off_secs = secs ? secs : CONFIG_ZEPHCORE_UI_DISPLAY_AUTO_OFF_MS / 1000;
+	mc_display_set_auto_off_ms(secs ? (uint32_t)secs * 1000U : 0);
+	mc_display_reset_auto_off();
+}
+#endif
+
 void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
 			   const char *text, uint16_t msg_count, bool client_connected)
 {
 	(void)path_len;
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 	ui_pages_add_dm(from_name, text, !client_connected);
-	if (ui_initialized && !splash_active && eink_messages_visible()) {
-		k_work_schedule(&render_work, K_MSEC(RENDER_DEBOUNCE_EPD_MS));
-	}
 #else
 	(void)from_name; (void)text;
 #endif
 	ui_set_msg_count(msg_count);
 	if (ui_initialized) {
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+		atomic_set(&dm_open_pending, 1);
+		k_work_reschedule(&render_work, K_NO_WAIT);
+#endif
 		ui_message_received(false, client_connected);
 	}
 }

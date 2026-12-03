@@ -33,7 +33,7 @@ list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 # Service advertises (CONFIG_BT_DIS_FW_REV_STR, generated from it below), what the
 # GitHub release is tagged/named, and what the Mesh America catalog uses as its
 # version key. The release workflow reads this line directly — keep its form.
-set(ZEPHCORE_FIRMWARE_VERSION "0.2.3-zinkcore")
+set(ZEPHCORE_FIRMWARE_VERSION "0.2.4-zinkcore")
 set(ZEPHCORE_BASE_VERSION "1.18.3")
 string(REGEX REPLACE "-zinkcore$" "" _zinkcore_version "${ZEPHCORE_FIRMWARE_VERSION}")
 

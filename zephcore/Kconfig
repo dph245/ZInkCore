@@ -1326,10 +1326,10 @@ config ZEPHCORE_UI_TIME_SOURCE_FRESH_HOURS
 	int "Clock source tag freshness window (hours)"
 	default 12
 	help
-	  The top-bar clock shows a one-character source tag: G (GPS),
-	  A (app), N (network/SNTP). If the most recent sync from one of
-	  those sources is older than this many hours, the tag falls back
-	  to L (local) — the RTC is free-running on its own oscillator.
+	  The top-bar clock shows its source: GPS, App, N (network/SNTP)
+	  or M (mesh). If the most recent external sync is older than
+	  this many hours, the tag falls back to Local — the RTC is
+	  free-running on its own oscillator. Narrow bars use G, A and L.
 	  Set to 0 to keep the last external source tag indefinitely
 	  (no freshness expiry). Drift on a 50 ppm crystal is ~4 s/day,
 	  so this is a trust/freshness signal, not an accuracy limit.

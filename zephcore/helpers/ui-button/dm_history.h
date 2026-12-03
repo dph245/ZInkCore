@@ -28,6 +28,7 @@ struct ui_dm_history {
 };
 
 void ui_dm_add(struct ui_dm_history *history, const struct ui_dm_message *message);
+void ui_dm_open_latest(struct ui_dm_history *history);
 void ui_dm_advance(struct ui_dm_history *history, size_t columns, size_t rows);
 bool ui_dm_unread(const struct ui_dm_history *history);
 void ui_dm_mark_all_read(struct ui_dm_history *history);

@@ -36,13 +36,17 @@ void ui_dm_add(struct ui_dm_history *history, const struct ui_dm_message *messag
 	}
 }
 
+void ui_dm_open_latest(struct ui_dm_history *history)
+{
+	history->selected = history->count ?
+		(history->head + UI_DM_HISTORY_SIZE - 1) % UI_DM_HISTORY_SIZE + 1 : 0;
+	history->offset = 0;
+}
+
 void ui_dm_advance(struct ui_dm_history *history, size_t columns, size_t rows)
 {
 	if (!history->selected) {
-		if (history->count) {
-			history->selected = (history->head + UI_DM_HISTORY_SIZE - 1) %
-				UI_DM_HISTORY_SIZE + 1;
-		}
+		ui_dm_open_latest(history);
 		return;
 	}
 	struct ui_dm_message *message = &history->messages[history->selected - 1];

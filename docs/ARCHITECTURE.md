@@ -1127,11 +1127,23 @@ and additional Latin letter slots. The 8×16 bitmap is derived from Terminus
 Font under the SIL Open Font License (`helpers/ui/cfb_font_0816.LICENSE`).
 
 E-paper (SSD16xx): the auto-off keeps the image and puts the controller in deep sleep (`ssd16xx_deep_sleep()`, patch 0009); a frame drawn while off wakes it and it sleeps again after. Upstream's `GxEPDDisplay::turnOff()` hibernate (#3793).
+On button UI companions with a controllable backlight, the `Light time` page cycles
+the display auto-off duration through 5, 10, 20, 30, 60, 120 and 300 seconds.
+The choice takes effect immediately and persists in `prefs.json` as `zc.scr_off`.
+On the ThinkNode M1, holding the Page button for one second toggles the
+frontlight continuously on or off. Each toggle plays a short confirmation
+tone when sound is enabled. The hold resets at reboot.
 
 ### 8.2 Pages (Button UI)
 
+The top bar spells out App, GPS and Local when the display and font leave
+room for eight node name characters, a gap and the longest clock and battery
+text. Narrower bars use A, G and L. N (network) and M (mesh) stay abbreviated.
+
 On the ThinkNode M1 companion, the 200×200 e-paper Status and Nearby pages
-come first. Nearby keeps up to 16 recent receptions in RAM. The parsed radio
+come first. Status shows the firmware version and UTC build date from the
+same build metadata used by the firmware version command. Nearby keeps up
+to 16 recent receptions in RAM. The parsed radio
 RX log hook observes the final hop of floods before deduplication. A unique
 repeater match for a two- or three-byte prefix uses the full public key.
 One-byte and unresolved hops are keyed by prefix. Accepted zero-hop repeater
@@ -1156,10 +1168,15 @@ the display work and framebuffer.
 See [ThinkNode M1 e-paper UI](THINKNODE_M1_EINK.md) for controls, reception
 evidence, refresh behavior, and the build comparison.
 
-**Companion**: Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), Msg alerts, LEDs, Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
+**Companion**: Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), Msg alerts, LEDs, Light time (if backlight present), Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
 
 The 200×200 e-paper Messages page keeps the last eight incoming DMs in RAM.
-It wraps the text to the active CFB font and pages from newest to oldest.
+An incoming DM opens its first screen on the display workqueue as soon as
+it can render, including while a Companion client is connected. The E-Paper
+can update with the frontlight off.
+The reader wraps the text to the active CFB font and pages from newest to oldest.
+With the frontlight off, the Action button turns it on and leaves the current
+message and text position in place.
 The action after a DM's last screen acknowledges its local LED reminder.
 The local history sits outside the app queue and browsing leaves frames
 available for Companion sync.
@@ -1216,6 +1233,9 @@ confirmation can never be given.
 ### 8.4 Buzzer and vibration
 
 Non-blocking RTTTL parser on dedicated work queue. Predefined melodies for startup, shutdown, messages, ACKs. 2-second safety watchdog auto-silences on work queue stall.
+
+The DM melody plays one pager sequence of three groups of four 50 ms beeps
+at the same pitch, with 50 ms gaps within groups and 400 ms gaps between groups.
 
 The Companion samples the binary client connection at text reception. With
 no client connected, `Msg alerts` applies the same scope to the message

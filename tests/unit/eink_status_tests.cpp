@@ -68,8 +68,9 @@ extern "C" void mc_display_hline(int x, int y, int w)
 	CHECK(y >= 0 && y < panel_size);
 }
 
-TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits and shows queue, battery and radio state")
+TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits status values and build information")
 {
+	font_width = 8;
 	ui_state state{};
 	state.battery_pct = 100;
 	state.msg_count = UINT16_MAX;
@@ -81,6 +82,9 @@ TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits and s
 	CHECK(contains("--"));
 	CHECK(contains("Unavailable"));
 	CHECK(contains("65535"));
+	CHECK(contains("v9.8.7-zinkcore+lbtlog"));
+	CHECK(contains("Built 2026 Jan 02"));
+	CHECK(contains("Page / Refresh"));
 
 	state.battery_mv = 4100;
 	state.lora_radio_ready = true;
@@ -99,10 +103,12 @@ TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits and s
 	CHECK(contains("0%"));
 	CHECK(contains("Ready"));
 	CHECK(contains("0"));
+	font_width = 10;
 }
 
 TEST(eink_status_stable, "UNIT-EINK-STATUS-002", "Clock and transient radio activity leave the e-paper status frame unchanged")
 {
+	font_width = 8;
 	ui_state state{};
 	state.lora_radio_ready = true;
 	drawn.clear();
@@ -120,6 +126,7 @@ TEST(eink_status_stable, "UNIT-EINK-STATUS-002", "Clock and transient radio acti
 	CHECK(std::equal(drawn.begin(), drawn.end(), previous.begin(), [](const Text &a, const Text &b) {
 		return a.x == b.x && a.y == b.y && a.value == b.value;
 	}));
+	font_width = 10;
 }
 
 extern "C" void utf8_to_latin1(char *dst, const char *src, size_t size)

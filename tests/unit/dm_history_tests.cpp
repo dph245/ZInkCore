@@ -86,3 +86,25 @@ TEST(dm_alert_scope, "UNIT-DM-004", "Tone and LED use the same offline alert sco
 		CHECK((ui_offline_message_alert(true, false) & allowed) == (dm_only ? 0u : (unsigned)GROUP_ALERT));
 	}
 }
+
+TEST(dm_open_latest, "UNIT-DM-005", "Opening a new DM starts at the first line and preserves older unread DMs")
+{
+	struct ui_dm_history history = {};
+	ui_dm_message older = { "Alice", "first\nsecond", true };
+	ui_dm_message newer = { "Bob", "new", false };
+	for (unsigned i = 0; i < UI_DM_HISTORY_SIZE; i++) {
+		ui_dm_add(&history, &older);
+	}
+	ui_dm_advance(&history, 25, 1);
+	ui_dm_advance(&history, 25, 1);
+	CHECK(history.selected == UI_DM_HISTORY_SIZE && history.offset == 6);
+
+	ui_dm_add(&history, &newer);
+	ui_dm_open_latest(&history);
+	CHECK(history.selected == 1 && history.offset == 0);
+	CHECK(std::strcmp(history.messages[history.selected - 1].text, "new") == 0);
+	CHECK(history.messages[UI_DM_HISTORY_SIZE - 1].unread);
+
+	ui_dm_advance(&history, 25, 1);
+	CHECK(history.selected == UI_DM_HISTORY_SIZE && history.offset == 0);
+}

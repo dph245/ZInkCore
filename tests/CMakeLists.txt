@@ -52,6 +52,7 @@ add_executable(zephcore_unit
   unit/env_sensor_tests.cpp
   unit/eink_status_tests.cpp
   unit/dm_history_tests.cpp
+  unit/screen_off_duration_tests.cpp
   support/hash_capture.cpp
   support/identity_utils_boundary.cpp
   ${PRODUCTION}/src/Dispatcher.cpp
@@ -79,6 +80,8 @@ add_executable(zephcore_unit
   ${PRODUCTION}/app/KissModem.cpp
   ${PRODUCTION}/adapters/sensors/ZephyrEnvSensors.cpp
 )
+set_property(SOURCE ${PRODUCTION}/helpers/ui-button/eink_status.c APPEND PROPERTY
+  COMPILE_DEFINITIONS FIRMWARE_VERSION="9.8.7-zinkcore+lbtlog" FIRMWARE_BUILD_DATE="2026 Jan 02")
 target_compile_features(zephcore_unit PRIVATE cxx_std_17)
 target_compile_definitions(zephcore_unit PRIVATE CONFIG_ZEPHCORE_PACKET_LOGGING=0
   CONFIG_ZEPHCORE_UI_DESIGN_JOYSTICK=1 CONFIG_ZEPHCORE_UI_DESIGN_BUTTON=0)
