@@ -19,11 +19,12 @@
 
 ---
 
-ZInkCore 0.2.0 is based on [ZephCore 1.18.3](https://github.com/liquidraver/ZephCore),
+ZInkCore is based on [ZephCore 1.18.3](https://github.com/liquidraver/ZephCore),
 a [Zephyr RTOS](https://zephyrproject.org/) implementation of the
 [MeshCore](https://github.com/meshcore-dev/MeshCore/) LoRa mesh protocol.
-ZInkCore adds an e-paper Status home and a passive Nearby repeater list on
-the ThinkNode M1 Companion. It works with MeshCore apps and nodes.
+On the ThinkNode M1 Companion, ZInkCore adds an e-paper Status home, a passive
+Nearby repeater list, and a reader that opens incoming direct messages.
+It works with MeshCore apps and nodes.
 
 ## Get it on your device
 

@@ -3,25 +3,38 @@
 ZInkCore ergänzt den Companion um eine native Startseite für das
 200×200-Display. Sie zeigt den Akkustand, die Funkbereitschaft einschließlich
 aktivierter RX-Duty-Cycle-Konfiguration und die Anzahl der Nachrichten in der
-Offline-Warteschlange für die App. Der Nachrichtenzähler kommt aus ZephCore und
-beschreibt den aktuellen Warteschlangenbestand.
+Offline-Warteschlange für die App. Unter den Statuswerten stehen die
+Firmwareversion und das Builddatum (UTC). Der Nachrichtenzähler kommt aus
+ZephCore und beschreibt den aktuellen Warteschlangenbestand.
 
 ## Bedienung
 
 - Die Seitentaste an P1.10 wechselt mit einfachem Druck zur nächsten und mit
   Doppeldruck zur vorherigen Seite. Der bestehende Multi-Tap-Filter nutzt ein
   Fenster von 400 ms.
+- Ein Druck auf die Seitentaste für mindestens eine Sekunde schaltet die
+  Frontbeleuchtung dauerhaft ein. Der nächste lange Druck schaltet sie aus.
+  Bei eingeschaltetem Buzzer ertönt beim Ein- und Ausschalten ein kurzer
+  Quittungston. Nach einem Neustart gilt wieder die normale Beleuchtungsdauer.
 - Die Aktionstaste an P1.07 aktualisiert die Statusseite. Beide Tasten sind auf
   der Statusseite auch bei ausgeschalteter Beleuchtung direkt bedienbar. Auf
   den übrigen Seiten gelten die vorhandenen Aktionen.
 - Den Buzzer schaltet man auf der vorhandenen Seite `Buzzer` mit der
   Aktionstaste oder über die Companion-CLI mit `set buzzer on` und
   `set buzzer off`. Die vorhandene Einstellung wird gespeichert.
+- Auf `Light time` schaltet die Aktionstaste die Beleuchtungsdauer nach dem
+  letzten Tastendruck durch 5, 10, 20, 30, 60, 120 und 300 Sekunden. Die
+  Auswahl wird gespeichert. Das E-Paper-Bild bleibt nach dem Abschalten sichtbar.
 
 ## Direktnachrichten und Benachrichtigungen
 
-Auf `Messages` öffnet die Aktionstaste die neueste Direktnachricht. Jeder
-weitere Druck blättert im Text oder öffnet die nächstältere Nachricht.
+Eine neue Direktnachricht öffnet sofort ihre erste Textseite mit dem
+Absender, auch bei verbundener App und ausgeschalteter Frontbeleuchtung.
+Ist das Frontlicht aus, schaltet ein Druck auf die Aktionstaste zunächst
+nur das Licht ein. Die aktuelle Textseite bleibt stehen.
+In der Übersicht `Messages` öffnet die Aktionstaste die neueste
+Direktnachricht. Jeder weitere Druck blättert im Text oder öffnet die
+nächstältere Nachricht.
 `Action: Done` führt zurück zur Übersicht. Mit der Seitentaste kann man die
 Ansicht jederzeit verlassen. Der M1 hält die letzten acht empfangenen DMs
 bis zum Neustart im RAM. Nicht verfügbaren Zeichen, etwa vielen Emojis,
@@ -30,6 +43,7 @@ entspricht ein `?`.
 Auf `Msg alerts` wechselt die Aktionstaste zwischen `DM only` und
 `DM + groups` (Standard). Der M1 speichert die Auswahl. Trifft eine passende
 Nachricht ohne Companion-Client ein, gibt der M1 einen Ton aus und blinkt.
+Der DM-Ton besteht aus drei Gruppen mit je vier kurzen Signalen.
 Die LED erinnert im bestehenden Vier-Sekunden-Takt. Bei einer DM endet
 die Erinnerung, wenn man auf ihrer letzten Textseite die Aktionstaste
 drückt. Eine vollständig synchronisierte App-Warteschlange beendet auch
@@ -55,7 +69,8 @@ Der Akku wird bei Bedarf auf dem Renderpfad über den vorhandenen 30-Sekunden-Ca
 abgefragt. Stehen keine Messdaten zur Verfügung, steht `--` auf dem Display.
 Der Displaypfad vergleicht die Zeichenoperationen mit dem vorherigen Frame
 und überspringt den Hardware-Refresh bei gleicher Signatur. Der Frontlight-
-Timeout von 10 Sekunden und die vorhandene Entghosting-Logik bleiben aktiv.
+Timeout beträgt zunächst 10 Sekunden und folgt danach der gespeicherten
+Auswahl. Die vorhandene Entghosting-Logik bleibt aktiv.
 Die UI fügt keine periodischen Wakeups oder Speicherallokationen beim
 Paketempfang hinzu.
 

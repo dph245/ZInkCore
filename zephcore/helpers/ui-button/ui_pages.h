@@ -37,6 +37,7 @@ enum ui_page {
 	UI_PAGE_STATUS,         /* Repeater status (uptime, time, packets) */
 	UI_PAGE_NEARBY,
 	UI_PAGE_MESSAGE_ALERTS,
+	UI_PAGE_LIGHT_TIME,
 	UI_PAGE_COUNT
 };
 
@@ -108,6 +109,7 @@ struct ui_state {
 
 	/* LEDs page */
 	bool     leds_disabled;    /* true = LEDs off */
+	uint16_t screen_off_secs;  /* effective display auto-off duration */
 
 	/* Sensors page */
 
@@ -177,6 +179,7 @@ enum ui_page ui_pages_current(void);
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 void ui_pages_add_dm(const char *sender, const char *text, bool unread);
+void ui_pages_open_latest_dm(void);
 void ui_pages_advance_dm(void);
 void ui_pages_mark_dms_read(void);
 #endif

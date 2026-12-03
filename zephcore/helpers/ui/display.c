@@ -132,6 +132,7 @@ static const struct device *backlight_reg;
 #endif
 
 static bool backlight_on;
+static bool frontlight_held;
 
 /* Optional TFT panel VDD regulator (e.g. T114 P0.03).
  * Enabled once before CFB init and never disabled => panel VDD must stay on.
@@ -392,6 +393,9 @@ static void epd_sleep(void)
 static void auto_off_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
+	if (frontlight_held) {
+		return;
+	}
 	/* Don't blank display while Doom easter egg is playing */
 	if (doom_game_is_running()) {
 		return;
@@ -667,6 +671,28 @@ bool mc_display_is_epd(void)
 	return is_epd;
 }
 
+void mc_display_toggle_frontlight_hold(void)
+{
+	if (!disp_initialized || !backlight_reg) {
+		return;
+	}
+
+	frontlight_held = !frontlight_held;
+	if (frontlight_held) {
+		mc_display_on();
+		k_work_cancel_delayable(&auto_off_work);
+	} else {
+		k_work_cancel_delayable(&auto_off_work);
+		if (is_epd) {
+			backlight_set(false);
+			disp_set_on(false);
+			epd_sleep();
+		} else {
+			mc_display_off();
+		}
+	}
+}
+
 int mc_display_set_rotated(bool rotated)
 {
 #if !MC_DISPLAY_ROTATE_SUPPORTED
@@ -915,7 +941,7 @@ void mc_display_set_auto_off_ms(uint32_t ms)
 
 void mc_display_reset_auto_off(void)
 {
-	if (!disp_initialized) {
+	if (!disp_initialized || frontlight_held) {
 		return;
 	}
 
