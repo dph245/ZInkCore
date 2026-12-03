@@ -967,6 +967,9 @@ Loading also range-checks `freq`/`sf`/`bw` and falls back to the compile-time de
   board's full power-off is used, as it is for `gps off`. `gps_power.cpp` maps the two onto the pins a board
   declares; a board with one off state uses it for both
 - GPS time blocks phone time sync for 2 hours after last fix
+- The common GNSS UTC conversion checks the calendar date and time fields before producing a Unix
+  timestamp. It accepts years 2020–2099 and checks each month's day limit, including leap years.
+  An invalid timestamp supplies no GPS clock update. Position validation follows the existing fix policy.
 - Three files: `ZephyrGPSManager.cpp` (states, fix validation, public API), `gps_power.cpp` (power line / PMU rail / UART sleep commands, UARTE PM), `gps_module_cfg.cpp` (GNSS-API or PMTK/PCAS/UBX configuration, `get gps diag`); `gps_internal.h` carries the feature detection
 - **Main thread only.** The GNSS callbacks (system work queue) only validate and post: a validated fix is snapshotted and handed to the fix callback by `gps_process_event()` on the main thread, so the callback sets the clock and the node position directly. The UI's GPS toggles post an action too.
 - The SoC light-sleep lock is held only while ACQUIRING (`gps_hold_sleep_lock()`, tracked 1:1), never through standby

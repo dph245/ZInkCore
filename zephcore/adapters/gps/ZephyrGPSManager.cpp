@@ -22,6 +22,7 @@
  */
 
 #include "gps_internal.h"
+#include "gnss_utc.h"
 #include "ZephyrGPSManager.h"
 #include <helpers/NodePrefs.h>  /* clampGpsInterval */
 #include "../../helpers/pm_sleep_guard.h"
@@ -251,10 +252,6 @@ void gps_set_event_callback(gps_event_callback_t cb)
 /* GNSS UTC to Unix time; 0 if the date is out of range. */
 static int64_t gnss_time_to_unix(const struct gnss_time *t)
 {
-	/* The GNSS driver is trusted for ranges no further than this. */
-	if (t->month < 1 || t->month > 12 || t->month_day < 1 || t->month_day > 31) {
-		return 0;
-	}
 	struct tm tm = {
 		.tm_sec = t->millisecond / 1000,
 		.tm_min = t->minute,
@@ -263,7 +260,7 @@ static int64_t gnss_time_to_unix(const struct gnss_time *t)
 		.tm_mon = t->month - 1,
 		.tm_year = 100 + t->century_year,
 	};
-	return (int64_t)timeutil_timegm(&tm);
+	return gnss_utc_is_valid(tm) ? timeutil_timegm64(&tm) : 0;
 }
 
 /* Snapshot a validated fix for gps_process_event(). gps_mutex held; the
