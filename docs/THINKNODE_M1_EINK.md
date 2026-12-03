@@ -26,6 +26,14 @@ ZephCore und beschreibt den aktuellen Warteschlangenbestand.
   letzten Tastendruck durch 5, 10, 20, 30, 60, 120 und 300 Sekunden. Die
   Auswahl wird gespeichert. Das E-Paper-Bild bleibt nach dem Abschalten sichtbar.
 
+## GPS-Seite
+
+Ein bestätigter Fix aktualisiert die geöffnete GPS-Seite automatisch, auch
+bei ausgeschaltetem Frontlicht. Unter Suchstatus, Fix-Alter und gegebenenfalls
+der nächsten Suche stehen Satellitenzahl, Breiten- und Längengrad sowie die
+Höhe des letzten bestätigten Fixes. Die Werte werden beim Zeichnen aus dem
+GPS-Anzeigestand übernommen.
+
 ## Direktnachrichten und Benachrichtigungen
 
 Eine neue Direktnachricht öffnet sofort ihre erste Textseite mit dem

@@ -491,6 +491,15 @@ extern "C" void mesh_handle_ui_actions(void)
 	}
 }
 
+extern "C" void mesh_refresh_gps_ui_state(void)
+{
+	struct gps_state_info gsi;
+
+	gps_get_state_info(&gsi);
+	ui_set_gps_enabled(gps_is_enabled());
+	ui_set_gps_state(gsi.state, gsi.last_fix_age_s, gsi.next_search_s);
+}
+
 /* ========== Periodic housekeeping UI refresh ========== */
 
 extern "C" void mesh_housekeeping_ui_refresh(void)
@@ -528,13 +537,7 @@ extern "C" void mesh_housekeeping_ui_refresh(void)
 		ui_set_gps_data(false, 0, 0, 0, 0);
 	}
 
-	/* Update GPS state machine info (state, last fix age, next search) */
-	{
-		struct gps_state_info gsi;
-
-		gps_get_state_info(&gsi);
-		ui_set_gps_state(gsi.state, gsi.last_fix_age_s, gsi.next_search_s);
-	}
+	mesh_refresh_gps_ui_state();
 
 	/* Update recently heard contacts from mesh advert path table.
 	 * getRecentlyHeard() returns the N most recent entries sorted

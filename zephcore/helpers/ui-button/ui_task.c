@@ -1167,16 +1167,31 @@ void ui_set_radio_stats(uint32_t packets_rx, uint32_t packets_tx,
 #endif
 }
 
-void ui_set_gps_data(bool has_fix, uint8_t sats,
-			 int32_t lat_mdeg, int32_t lon_mdeg, int32_t alt_mm)
-{
-	struct ui_state *s = get_state();
+static struct k_spinlock gps_page_lock;
 
-	s->gps_has_fix = has_fix;
-	s->gps_satellites = sats;
-	s->gps_lat_mdeg = lat_mdeg;
-	s->gps_lon_mdeg = lon_mdeg;
-	s->gps_alt_mm = alt_mm;
+void ui_gps_page_snapshot(struct ui_gps_page *gps)
+{
+	k_spinlock_key_t key = k_spin_lock(&gps_page_lock);
+
+	*gps = get_state()->gps;
+	k_spin_unlock(&gps_page_lock, key);
+}
+
+void ui_set_gps_data(bool has_fix, uint8_t sats,
+			 int32_t lat_udeg, int32_t lon_udeg, int32_t alt_mm)
+{
+	struct ui_gps_page *gps = &get_state()->gps;
+	k_spinlock_key_t key = k_spin_lock(&gps_page_lock);
+
+	gps->satellites = sats;
+	if (has_fix) {
+		gps->fix_satellites = sats;
+		gps->latitude_udeg = lat_udeg;
+		gps->longitude_udeg = lon_udeg;
+		gps->altitude_mm = alt_mm;
+		gps->fix_pending = true;
+	}
+	k_spin_unlock(&gps_page_lock, key);
 }
 
 void ui_set_battery(uint16_t mv, uint8_t pct)
@@ -1279,25 +1294,35 @@ void ui_set_node_name(const char *name)
 
 void ui_set_gps_available(bool available)
 {
-	struct ui_state *s = get_state();
+	k_spinlock_key_t key = k_spin_lock(&gps_page_lock);
 
-	s->gps_available = available;
+	get_state()->gps.available = available;
+	k_spin_unlock(&gps_page_lock, key);
 }
 
 void ui_set_gps_enabled(bool enabled)
 {
-	struct ui_state *s = get_state();
+	k_spinlock_key_t key = k_spin_lock(&gps_page_lock);
 
-	s->gps_enabled = enabled;
+	get_state()->gps.enabled = enabled;
+	k_spin_unlock(&gps_page_lock, key);
 }
 
 void ui_set_gps_state(uint8_t state, uint32_t last_fix_age_s, uint32_t next_search_s)
 {
-	struct ui_state *s = get_state();
+	k_spinlock_key_t key = k_spin_lock(&gps_page_lock);
+	bool refresh = ui_gps_page_update_activity(&get_state()->gps, state, last_fix_age_s,
+						    next_search_s);
 
-	s->gps_state = state;
-	s->gps_last_fix_age_s = last_fix_age_s;
-	s->gps_next_search_s = next_search_s;
+	k_spin_unlock(&gps_page_lock, key);
+#ifdef CONFIG_ZEPHCORE_UI_DISPLAY
+	if (refresh && ui_initialized && ui_pages_current() == UI_PAGE_GPS) {
+		uint32_t debounce = mc_display_is_epd() ? RENDER_DEBOUNCE_EPD_MS : RENDER_DEBOUNCE_MS;
+		k_work_schedule(&render_work, K_MSEC(debounce));
+	}
+#else
+	ARG_UNUSED(refresh);
+#endif
 }
 
 void ui_set_ble_enabled(bool enabled)
