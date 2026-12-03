@@ -423,7 +423,7 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, const char* command, ch
 		strcpy(reply, "OK - rebooting");
 		scheduleReboot(REBOOT_NORMAL);
 	} else if (memcmp(command, "clkreboot", 9) == 0) {
-		getRTCClock()->setCurrentTime(1715770351);  // 15 May 2024, 8:50pm
+		getRTCClock()->resetCurrentTime(1715770351);  // 15 May 2024, 8:50pm
 		/* Deferred like every other reboot path: called inline this reset the
 		 * board before the reply — and before any delivery-ack — could leave
 		 * the TX queue. */
@@ -437,18 +437,24 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, const char* command, ch
 		strcpy(reply, "OK - Advert sent");
 	} else if (memcmp(command, "clock sync", 10) == 0) {
 		uint32_t curr = getRTCClock()->getCurrentTime();
-		if (sender_timestamp > curr) {
-			getRTCClock()->setCurrentTime(sender_timestamp + 1);
+		uint32_t target = sender_timestamp + 1;
+		if (sender_timestamp > curr || target >= FIRMWARE_BUILD_EPOCH) {
+			getRTCClock()->setCurrentTime(target);
 			time_sync_report(TIME_SYNC_CLI);
 			MeshTimeSync* ts = _callbacks->getMeshTimeSync();
 			if (ts) ts->noteManualSync((uint32_t)(k_uptime_get() / 1000));
-			uint32_t now = getRTCClock()->getCurrentTime();
-			time_t t = (time_t)now;
-			struct tm *tm = gmtime(&t);
-			snprintf(reply, CLI_REPLY_SIZE, "OK - clock set: %02d:%02d - %d/%d/%d UTC",
-				 tm->tm_hour, tm->tm_min, tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900);
+			if (target < curr) {
+				snprintf(reply, CLI_REPLY_SIZE, "OK - clock slewing back %u s",
+					 (unsigned)(curr - target));
+			} else {
+				uint32_t now = getRTCClock()->getCurrentTime();
+				time_t t = (time_t)now;
+				struct tm *tm = gmtime(&t);
+				snprintf(reply, CLI_REPLY_SIZE, "OK - clock set: %02d:%02d - %d/%d/%d UTC",
+					 tm->tm_hour, tm->tm_min, tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900);
+			}
 		} else {
-			strcpy(reply, "ERR: clock cannot go backwards");
+			strcpy(reply, "ERR: clock cannot go before the build day");
 		}
 	} else if (memcmp(command, "clock", 5) == 0) {
 		uint32_t now = getRTCClock()->getCurrentTime();
@@ -459,17 +465,22 @@ void CommonCLI::handleCommand(uint32_t sender_timestamp, const char* command, ch
 	} else if (memcmp(command, "time ", 5) == 0) {
 		uint32_t secs = _atoi(&command[5]);
 		uint32_t curr = getRTCClock()->getCurrentTime();
-		if (secs > curr) {
+		if (secs > curr || secs >= FIRMWARE_BUILD_EPOCH) {
 			getRTCClock()->setCurrentTime(secs);
 			time_sync_report(TIME_SYNC_CLI);
 			MeshTimeSync* ts = _callbacks->getMeshTimeSync();
 			if (ts) ts->noteManualSync((uint32_t)(k_uptime_get() / 1000));
-			time_t t = (time_t)secs;
-			struct tm *tm = gmtime(&t);
-			snprintf(reply, CLI_REPLY_SIZE, "OK - clock set: %02d:%02d - %d/%d/%d UTC",
-				 tm->tm_hour, tm->tm_min, tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900);
+			if (secs < curr) {
+				snprintf(reply, CLI_REPLY_SIZE, "OK - clock slewing back %u s",
+					 (unsigned)(curr - secs));
+			} else {
+				time_t t = (time_t)secs;
+				struct tm *tm = gmtime(&t);
+				snprintf(reply, CLI_REPLY_SIZE, "OK - clock set: %02d:%02d - %d/%d/%d UTC",
+					 tm->tm_hour, tm->tm_min, tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900);
+			}
 		} else {
-			strcpy(reply, "(ERR: clock cannot go backwards)");
+			strcpy(reply, "(ERR: clock cannot go before the build day)");
 		}
 #ifndef ZEPHCORE_COMPANION  /* no region map on a companion */
 	} else if (_region_map && memcmp(command, "region", 6) == 0) {
@@ -781,6 +792,24 @@ bool CommonCLI::handleGpsCmd(uint32_t sender_timestamp, const char* command, cha
 			gps_set_poll_interval_sec(_prefs->gps_interval);
 			_sensors->setSettingValue("gps", "1");
 			_prefs->gps_enabled = 1;
+			savePrefs();
+			strcpy(reply, "OK");
+		}
+	} else if (strcmp(command, "gps firstfix") == 0) {
+		if (!found) {
+			strcpy(reply, "Error, gps provider not found");
+		} else {
+			gps_cli_first_fix(reply, cap, gps_get_first_fix_timeout_sec());
+		}
+	} else if (memcmp(command, "gps firstfix ", 13) == 0) {
+		uint32_t s;
+		if (!found) {
+			strcpy(reply, "Error, gps provider not found");
+		} else if (!gps_cli_parse_period(command + 13, &s) || s > GPS_FIRST_FIX_TIMEOUT_MAX_SEC) {
+			strcpy(reply, "Error, invalid first fix timeout");
+		} else {
+			gps_set_first_fix_timeout_sec(s);
+			_prefs->gps_first_fix = (int32_t)s;
 			savePrefs();
 			strcpy(reply, "OK");
 		}
@@ -1171,6 +1200,12 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, const char* command, cha
 	} else if (memcmp(config, "allow.read.only", 15) == 0) {
 		snprintf(reply, CLI_REPLY_SIZE, "> %s", _prefs->allow_read_only ? "on" : "off");
 #endif
+#if defined(CONFIG_ZEPHCORE_ROLE_REPEATER) || defined(CONFIG_ZEPHCORE_ROLE_FORWARDER)
+	/* Repeater and forwarder: nothing else forwards floods. */
+	} else if (memcmp(config, "twin.guard", 10) == 0) {
+		snprintf(reply, CLI_REPLY_SIZE, "> %s, %u refused", _prefs->twin_guard ? "on" : "off",
+			 (unsigned)_callbacks->getTwinsRefused());
+#endif
 	} else if (memcmp(config, "flood.advert.interval", 21) == 0) {
 		snprintf(reply, CLI_REPLY_SIZE, "> %u", (uint32_t)_prefs->flood_advert_interval);
 	} else if (memcmp(config, "advert.interval", 15) == 0) {
@@ -1378,6 +1413,8 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, const char* command, cha
 			 _prefs->cad_auto ? "on" : "off");
 	} else if (memcmp(config, "cad.offset", 10) == 0) {
 		snprintf(reply, CLI_REPLY_SIZE, "> %d", (int)_prefs->cad_offset);
+	} else if (memcmp(config, "cad.ceiling", 11) == 0) {
+		snprintf(reply, CLI_REPLY_SIZE, "> %u", (unsigned)_prefs->cad_ceiling);
 	} else if (memcmp(config, "cad.busycap", 11) == 0) {
 		if (_prefs->cad_busycap == 0) {
 			strcpy(reply, "> 0 (off)");
@@ -1559,6 +1596,16 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, const char* command, cha
 			savePrefs();
 			strcpy(reply, "OK");
 		}
+	} else if (memcmp(config, "cad.ceiling ", 12) == 0) {
+		long val;
+		if (!cliNum(&config[12], cliDefaults()->cad_ceiling, &val) ||
+		    val < CAD_CEILING_MIN_S || val > CAD_CEILING_MAX_S) {
+			strcpy(reply, "Error: ceiling is 5-59 seconds, or default");
+		} else {
+			_prefs->cad_ceiling = (uint8_t)val;  /* read per transmit, applies at once */
+			savePrefs();
+			strcpy(reply, "OK");
+		}
 	} else if (memcmp(config, "cad.reset", 9) == 0) {
 		/* Reset the offset and the base anchor as well, not only the statistics.
 		 * preset_pending = false: the radio runs the preset this reset is for. */
@@ -1598,6 +1645,18 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, const char* command, cha
 		int on = cliOnOff(&config[16], cliDefaults()->allow_read_only);
 		if (on >= 0) {
 			_prefs->allow_read_only = (uint8_t)on;
+			savePrefs();
+			strcpy(reply, "OK");
+		} else {
+			strcpy(reply, "Error: must be on, off or default");
+		}
+#endif
+#if defined(CONFIG_ZEPHCORE_ROLE_REPEATER) || defined(CONFIG_ZEPHCORE_ROLE_FORWARDER)
+	/* See the matching guard on the `get` side. */
+	} else if (memcmp(config, "twin.guard ", 11) == 0) {
+		int on = cliOnOff(&config[11], cliDefaults()->twin_guard);
+		if (on >= 0) {
+			_prefs->twin_guard = (uint8_t)on;  /* read per packet, applies at once */
 			savePrefs();
 			strcpy(reply, "OK");
 		} else {

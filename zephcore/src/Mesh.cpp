@@ -191,7 +191,8 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
 
         if (self_id.isHashMatch(&dest_hash)) {
           // scan contacts DB, for all matching hashes of 'src_hash' (max 4 matches supported ATM)
-          int num = searchPeersByHash(&src_hash);
+          // ZEPHCORE: a source hash over its failure budget is not decrypted (LLD 02 §31).
+          int num = macFails().blocked(src_hash, (uint32_t)_ms->getMillis()) ? 0 : searchPeersByHash(&src_hash);
           // for each matching contact, try to decrypt data
           bool found = false;
           for (int j = 0; j < num; j++) {
@@ -217,6 +218,12 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
                 }
                 uint8_t* path = &data[k]; k += hash_size*hash_count;
                 uint8_t extra_type = data[k++] & 0x0F;   // upper 4 bits reserved for future use
+                // ZEPHCORE: the extra is a RESPONSE, an ACK or the 0xFF filler; a text or
+                // request relabelled as a path return has another byte here (LLD 02).
+                if (data[k - 1] != PAYLOAD_TYPE_RESPONSE && data[k - 1] != PAYLOAD_TYPE_ACK && data[k - 1] != 0xFF) {
+                  MESH_DEBUG_PRINTLN("%s PAYLOAD_TYPE_PATH, bad extra type: %u", getLogDateTime(), (uint32_t)data[k - 1]);
+                  break;
+                }
                 uint8_t* extra = &data[k];
                 uint8_t extra_len = len - k;   // remainder of packet (may be padded with zeroes!)
                 if (onPeerPathRecv(pkt, j, secret, path, path_len, extra_type, extra, extra_len)) {
@@ -237,6 +244,7 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
             pkt->markDoNotRetransmit();  // packet was for this node, so don't retransmit
           } else {
             MESH_DEBUG_PRINTLN("%s recv matches no peers, src_hash=%02X", getLogDateTime(), (uint32_t)src_hash);
+            if (num > 0) macFails().fail(src_hash, (uint32_t)_ms->getMillis());  // ZEPHCORE: LLD 02 §31
           }
         }
         action = routeRecvPacket(pkt);
@@ -253,7 +261,8 @@ DispatcherAction Mesh::onRecvPacket(Packet* pkt) {
         MESH_DEBUG_PRINTLN("%s Mesh::onRecvPacket(): incomplete data packet", getLogDateTime());
       } else if (!_tables->wasSeen(pkt)) {
         _tables->markSeen(pkt);
-        if (self_id.isHashMatch(&dest_hash)) {
+        // ZEPHCORE: a small-order sender key gives an all-zero secret; dropped like a bad MAC.
+        if (self_id.isHashMatch(&dest_hash) && !Identity::isSmallOrder(sender_pub_key)) {
           Identity sender(sender_pub_key);
 
           uint8_t secret[PUB_KEY_SIZE];

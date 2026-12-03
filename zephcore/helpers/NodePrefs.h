@@ -93,6 +93,11 @@ static inline bool zcRadioBwValid(float khz)
 #define CAD_OFFSET_MIN  (-8)
 #define CAD_OFFSET_MAX  12
 
+/* cad.ceiling, seconds (LLD 02 §27). */
+#define CAD_CEILING_MIN_S      5
+#define CAD_CEILING_MAX_S      59
+#define CAD_CEILING_DEFAULT_S  15
+
 /* leds_disabled in the server prefs layout sits in the byte that held
  * agc_reset_interval (offset 120), so it is magic-encoded: any other value is
  * a legacy AGC interval and decodes to LEDs on. */
@@ -151,6 +156,8 @@ struct NodePrefs {
 	 * state between fixes, longer ones power it off fully. 0 = always off. */
 	uint32_t gps_standby_max;
 	uint8_t advert_loc_policy;
+	/* `gps firstfix` (upstream's gps.ffix): seconds, 0 = no limit, -1 = Kconfig default */
+	int32_t gps_first_fix;
 	/* GPS guard (CONFIG_ZEPHCORE_GPS_GUARD), upstream's gps.fence / gps.guard */
 	int32_t gps_fence;              // metres, 0 = off, -1 = Kconfig default
 	uint8_t gps_guard;              // 1 = on
@@ -197,6 +204,14 @@ struct NodePrefs {
 	 * stored). Lets the firmware re-anchor the offset at boot when the driver's
 	 * base table changes (LoRaRadio::setCadParams). */
 	uint8_t cad_base;
+
+	/* `cad.ceiling`: seconds a packet may be held back by LBT (from its first
+	 * refusal) before it is sent without CAD, 5-59, default 15. */
+	uint8_t cad_ceiling;
+
+	/* `twin.guard` (repeater): 1 = do not forward a damaged copy of a flood
+	 * already forwarded (helpers/TwinGuard.h). Default 1. */
+	uint8_t twin_guard;
 
 	/* ---- Companion-only fields ---- */
 	uint8_t manual_add_contacts;
@@ -362,6 +377,7 @@ static inline void sanitizeNodePrefs(NodePrefs* p) {
 	p->gps_enabled_set     = saneBool<uint8_t>(p->gps_enabled_set, 0);
 	p->gps_guard           = saneBool<uint8_t>(p->gps_guard, 1);
 	if (p->gps_fence < -1 || p->gps_fence > 20000000) p->gps_fence = -1;
+	if (p->gps_first_fix < -1 || p->gps_first_fix > 86400) p->gps_first_fix = -1;
 	p->auto_shutdown_set   = saneBool<uint8_t>(p->auto_shutdown_set, 0);
 	p->rx_duty_cycle       = saneBool<uint8_t>(p->rx_duty_cycle, 0);
 	p->leds_disabled       = saneBool<uint8_t>(p->leds_disabled, 0);
@@ -386,6 +402,7 @@ static inline void sanitizeNodePrefs(NodePrefs* p) {
 	/* Never let a corrupt byte take the radio off the air or hide BLE — both
 	 * remove the only ways left to fix the node. */
 	p->ble_disabled        = saneBool<uint8_t>(p->ble_disabled, 0);
+	p->twin_guard          = saneBool<uint8_t>(p->twin_guard, 1);
 
 	/* Permission and privacy enums: out of range means deny/withhold. */
 	if (p->telemetry_mode_base > TELEM_MODE_ALLOW_ALL) p->telemetry_mode_base = TELEM_MODE_DENY;
@@ -404,6 +421,10 @@ static inline void sanitizeNodePrefs(NodePrefs* p) {
 	p->flood_max_unscoped  = clampPref<uint8_t>(p->flood_max_unscoped, 0, 64);
 	p->flood_max_advert    = clampPref<uint8_t>(p->flood_max_advert, 0, 64);
 	p->cad_busycap         = clampPref<uint8_t>(p->cad_busycap, 0, 90);
+	/* The default, not the boundary: there is no "off" to mistake it for. */
+	if (p->cad_ceiling < CAD_CEILING_MIN_S || p->cad_ceiling > CAD_CEILING_MAX_S) {
+		p->cad_ceiling = CAD_CEILING_DEFAULT_S;
+	}
 	/* Neutral, not the boundary — a garbage offset is not a request to run
 	 * the CAD staircase at one end of its range. */
 	if (p->cad_offset < CAD_OFFSET_MIN || p->cad_offset > CAD_OFFSET_MAX) p->cad_offset = 0;
@@ -482,6 +503,7 @@ static inline void initNodePrefs(NodePrefs* prefs) {
 	prefs->gps_standby_max = GPS_STANDBY_MAX_DEFAULT_SEC;
 	prefs->advert_loc_policy = ADVERT_LOC_NONE;
 	prefs->gps_fence = -1;
+	prefs->gps_first_fix = -1;
 	prefs->gps_guard = 1;
 	prefs->adc_multiplier = 0.0f;
 	prefs->rx_boost = 1;              // Default to boosted RX for better sensitivity
@@ -496,6 +518,8 @@ static inline void initNodePrefs(NodePrefs* prefs) {
 	prefs->cad_offset = 0;            // Start at family base detPeak (SF+13 on SX126x)
 	prefs->probe_interval = 15;       // floor sample + CAD probe; staircase responds in ~1-2 h
 	prefs->cad_busycap = 15;          // back off detPeak once >15% of quiet-moment probes trip on faint signals
+	prefs->cad_ceiling = CAD_CEILING_DEFAULT_S;  // send without CAD after 15 s of LBT refusals
+	prefs->twin_guard = 1;            // Default ON — damaged copies of forwarded floods are not re-flooded
 	prefs->wake_on_msg = 1;           // Default ON — wake display when message arrives
 	prefs->display_rotate = 0;        // Default OFF — panel in the stock case orientation
 	prefs->input_rotate = 0;          // Default OFF — joystick axes as the board wires them

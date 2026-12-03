@@ -111,6 +111,8 @@ elseif("kiss_modem" IN_LIST _user_conf_names OR CONFIG_ZEPHCORE_ROLE_KISS_MODEM)
     set(ZEPHCORE_BUILD_ROLE kiss_modem)
 elseif("room_server" IN_LIST _user_conf_names OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER)
     set(ZEPHCORE_BUILD_ROLE room_server)
+elseif("forwarder" IN_LIST _user_conf_names OR CONFIG_ZEPHCORE_ROLE_FORWARDER)
+    set(ZEPHCORE_BUILD_ROLE forwarder)
 elseif("repeater" IN_LIST _user_conf_names OR CONFIG_ZEPHCORE_ROLE_REPEATER)
     set(ZEPHCORE_BUILD_ROLE repeater)
 else()
@@ -317,7 +319,7 @@ project(zephcore)
 # wrong role (e.g. the ESP32 USB companion transport in a server build, which
 # strands the serial CLI). Pass the role via boards/common/<role>.conf.
 set(_kconfig_role companion)
-foreach(_r repeater room_server observer kiss_modem)
+foreach(_r repeater room_server forwarder observer kiss_modem)
     string(TOUPPER "${_r}" _R)
     if(CONFIG_ZEPHCORE_ROLE_${_R})
         set(_kconfig_role ${_r})
@@ -552,12 +554,22 @@ endif()
 
 # ========== Role-Specific Sources ==========
 # Source order is link order and so affects the image; keep it stable.
-if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER)
+if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER OR CONFIG_ZEPHCORE_ROLE_FORWARDER)
   if(CONFIG_ZEPHCORE_ROLE_REPEATER)
     message(STATUS "ZInkCore Role: REPEATER")
     target_sources(app PRIVATE
       src/main_repeater.cpp
       app/RepeaterMesh.cpp
+    )
+  elseif(CONFIG_ZEPHCORE_ROLE_FORWARDER)
+    # Two RepeaterMesh sides on lora0/lora1 (app/ForwarderMesh.h).
+    message(STATUS "ZephCore Role: FORWARDER")
+    target_sources(app PRIVATE
+      src/main_forwarder.cpp
+      app/RepeaterMesh.cpp
+      app/ForwarderMesh.cpp
+      helpers/ForwarderPolicy.cpp
+      helpers/ForwarderRules.cpp
     )
   else()
     message(STATUS "ZInkCore Role: ROOM SERVER")
@@ -575,6 +587,7 @@ if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER)
     helpers/ClientACL.cpp
     helpers/RegionMap.cpp
     helpers/FwdFilter.cpp
+    helpers/TwinGuard.cpp
     helpers/TransportKeyStore.cpp
     helpers/compat/SHA256.cpp
     helpers/compat/ZephyrFS.cpp
@@ -617,6 +630,9 @@ if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER)
     elseif(CONFIG_ZEPHCORE_REPEATER_UPLINK)
       message(WARNING "ZInkCore repeater uplink requested, but MQTT is disabled in this configuration. Build will exclude uplink runtime.")
     endif()
+    target_compile_definitions(app PRIVATE ZEPHCORE_REPEATER=1)
+  elseif(CONFIG_ZEPHCORE_ROLE_FORWARDER)
+    # Repeater-shaped everywhere outside the role's own files (CLI, UI, USB).
     target_compile_definitions(app PRIVATE ZEPHCORE_REPEATER=1)
   else()
     target_compile_definitions(app PRIVATE ZEPHCORE_ROOM_SERVER=1)

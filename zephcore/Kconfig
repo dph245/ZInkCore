@@ -5,11 +5,11 @@
 # Kconfig.zephyr, because a choice takes its first matching default and the
 # driver's own ESP_WIFI_HEAP default is unconditional.
 choice ESP_WIFI_HEAP
-	default ESP_WIFI_HEAP_SPIRAM if ZEPHCORE_COMPANION_WIFI && ESP_SPIRAM
+	default ESP_WIFI_HEAP_SPIRAM if ZEPHCORE_COMPANION_WIFI && SOC_FAMILY_ESPRESSIF_SPIRAM
 endchoice
 
 config ESP32_WIFI_NET_ALLOC_SPIRAM
-	default y if ZEPHCORE_COMPANION_WIFI && ESP_SPIRAM
+	default y if ZEPHCORE_COMPANION_WIFI && SOC_FAMILY_ESPRESSIF_SPIRAM
 
 # WiFi companion on an ESP32-S3 without PSRAM: the WiFi heap is the system heap,
 # and Espressif's ADD_SIZE reservation (51 KB for WiFi alone) is sized for its
@@ -21,16 +21,16 @@ config ESP32_WIFI_NET_ALLOC_SPIRAM
 # ~12 KB of DRAM, spent on contacts. S3 only: C3/C6 and the classic ESP32 run
 # different BLE controllers with different heap needs, not measured here.
 config HEAP_MEM_POOL_IGNORE_MIN
-	default y if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !ESP_SPIRAM
+	default y if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !SOC_FAMILY_ESPRESSIF_SPIRAM
 
 config ESP32_WIFI_STATIC_RX_BUFFER_NUM
-	default 6 if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !ESP_SPIRAM
+	default 6 if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !SOC_FAMILY_ESPRESSIF_SPIRAM
 
 config ESP32_WIFI_DYNAMIC_RX_BUFFER_NUM
-	default 16 if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !ESP_SPIRAM
+	default 16 if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !SOC_FAMILY_ESPRESSIF_SPIRAM
 
 config ESP32_WIFI_DYNAMIC_TX_BUFFER_NUM
-	default 16 if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !ESP_SPIRAM
+	default 16 if ZEPHCORE_COMPANION_WIFI && SOC_SERIES_ESP32S3 && !SOC_FAMILY_ESPRESSIF_SPIRAM
 
 # Main thread stack. Measured 2026-09-24 (CONFIG_ZEPHCORE_MEM_STATS,
 # devdocs/tools/mem_load.py: fresh BLE pairing + bonded reconnects, protocol
@@ -173,6 +173,20 @@ config ZEPHCORE_ROLE_OBSERVER
 	  IATA location code) are configured at runtime via serial CLI
 	  and stored in LittleFS. No BLE, no advertising, no routing.
 
+config ZEPHCORE_ROLE_FORWARDER
+	bool "Forwarder (two radios, forwards between them, never repeats)"
+	depends on $(dt_alias_enabled,lora1)
+	help
+	  Connects two MeshCore networks that run different radio settings,
+	  one radio each (devicetree aliases lora0 = side a, lora1 = side b).
+	  A packet heard on one radio may go out on the other, by the `fwd`
+	  rules; nothing is retransmitted on the radio it arrived on, so a
+	  forwarder is not a repeater for either network. Both sides are one
+	  node identity with one ACL, region map and neighbour table, and
+	  answer as a repeater; each has its own name and radio settings.
+	  Configured over the USB serial CLI and remote admin, like a
+	  repeater (docs/adr/0015-forwarder-role.md).
+
 config ZEPHCORE_ROLE_ROOM_SERVER
 	bool "Room Server (shared BBS, USB serial CLI)"
 	help
@@ -240,7 +254,7 @@ config ZEPHCORE_COMPANION_SERIAL
 	  On by default for a board without Bluetooth that names the chosen node
 	  (the LoRa-E5 mini): the UART is then its only companion link.
 
-if ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER
+if ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_FORWARDER
 
 config ZEPHCORE_REPEATER_UPLINK
 	bool "Enable repeater WiFi+MQTT uplink"
@@ -308,7 +322,17 @@ config ZEPHCORE_MAX_UNSYNCED_POSTS
 	  Size of the room server's circular post buffer.  When full, the
 	  oldest unsynced post is overwritten.  Matches upstream MeshCore (32).
 
-endif # ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER
+config ZEPHCORE_PACKET_POOL_SIZE
+	int "Packets in the shared pool"
+	default 48 if ZEPHCORE_ROLE_FORWARDER
+	default 32
+	range 16 64
+	help
+	  Packets every Dispatcher allocates from, and the size of each send
+	  queue. A forwarder's two radios share the one pool and hold forwards
+	  for the other side's slot draw, so it gets more.
+
+endif # ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_FORWARDER
 
 config ZEPHCORE_TIMESYNC_QUORUM
 	int "Mesh time sync: consensus quorum"
@@ -531,7 +555,7 @@ config ZEPHCORE_HOUSEKEEPING_INTERVAL_MS
 
 config ZEPHCORE_MAINTENANCE_BACKSTOP_MS
 	int "Repeater / room server maintenance backstop (ms)"
-	depends on ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER
+	depends on ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_FORWARDER
 	default 60000
 	range 15000 600000
 	help
@@ -1022,10 +1046,11 @@ config ZEPHCORE_GPS_FIRST_FIX_TIMEOUT_SEC
 	  when the duty interval is above the `gps standby` limit, on every
 	  board. Longer than the normal fix timeout because a cold start may
 	  need to download almanac data. If no fix is acquired in this
-	  window the node drops into the normal duty cycle anyway, so the
-	  GPS can never stay powered indefinitely with no sky view.
-	  Default 300s (5 minutes). Companion mode only; repeaters use a
-	  fixed 5-minute time-sync window.
+	  window the node drops into the normal duty cycle anyway.
+	  Default 300s (5 minutes). The build default of `gps firstfix`
+	  (prefs gps.ffix), which overrides it at runtime (0 = until a fix,
+	  up to 1 day). Repeaters use it for their first window after
+	  enable, then a fixed 5-minute time-sync window.
 
 config ZEPHCORE_REPEATER_GPS_INTERVAL_SEC
 	int "Repeater GPS duty interval in seconds (boot default)"
@@ -1055,7 +1080,7 @@ config ZEPHCORE_GPS_NMEA_DUMP
 config ZEPHCORE_GPS_NAV_MODE
 	int "GNSS navigation dynamic model (CASIC $PCAS11)"
 	range -1 7
-	default 1 if ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER
+	default 1 if ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_FORWARDER
 	default 3
 	help
 	  Dynamic model sent to CASIC-family GNSS modules (Quectel L76K/L76KB,
@@ -1081,7 +1106,7 @@ config ZEPHCORE_GPS_SAT_DIAG
 	# this on for every GNSS-less repeater target.
 	depends on GNSS
 	select GNSS_SATELLITES
-	default y if ZEPHCORE_ROLE_REPEATER
+	default y if ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_FORWARDER
 	help
 	  Tally tracked satellites per constellation from GSV sentences and
 	  report them in "get gps" as sys=G<n>/R<n>/E<n>/B<n>/?<n>

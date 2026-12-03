@@ -577,7 +577,7 @@ static StaticPoolPacketManager packet_mgr;
  * offline queue are ~110 KB) in PSRAM, so WiFi and BLE fit in internal DRAM.
  * Safe: only the main thread touches it, never an ISR or a flash operation,
  * and the SoC boot zeroes .ext_ram.bss before any constructor runs. */
-#if IS_ENABLED(CONFIG_ZEPHCORE_COMPANION_WIFI) && IS_ENABLED(CONFIG_ESP_SPIRAM)
+#if IS_ENABLED(CONFIG_ZEPHCORE_COMPANION_WIFI) && IS_ENABLED(CONFIG_SOC_FAMILY_ESPRESSIF_SPIRAM)
 #define COMPANION_MESH_SECTION __attribute__((section(".ext_ram.bss.companion_mesh")))
 #else
 #define COMPANION_MESH_SECTION
@@ -815,8 +815,9 @@ static void companion_cli_exec(const char *line, uint32_t sender_timestamp,
 		return;
 	}
 	constexpr char set_ble_name[] = "set ble.name ";
-	if (strncmp(line, set_ble_name, sizeof(set_ble_name) - 1) == 0) {
-		const char *arg = line + sizeof(set_ble_name) - 1;
+	const bool reset_ble_name = strcmp(line, "set ble.name") == 0;
+	if (reset_ble_name || strncmp(line, set_ble_name, sizeof(set_ble_name) - 1) == 0) {
+		const char *arg = reset_ble_name ? "default" : line + sizeof(set_ble_name) - 1;
 		if (strcmp(arg, "default") == 0) {
 			arg = "";
 		} else if (!validBleShortName(arg)) {
@@ -1189,6 +1190,9 @@ int main(void)
 			gps_guard_set_fence((uint32_t)companion_mesh.prefs.gps_fence);
 		}
 #endif
+		if (companion_mesh.prefs.gps_first_fix >= 0) {
+			gps_set_first_fix_timeout_sec((uint32_t)companion_mesh.prefs.gps_first_fix);
+		}
 		gps_set_poll_interval_sec(companion_mesh.prefs.gps_interval);
 		gps_set_standby_max_sec(companion_mesh.prefs.gps_standby_max);
 		gps_ensure_power_state(companion_mesh.prefs.gps_enabled);

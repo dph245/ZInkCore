@@ -10,8 +10,9 @@ identical when scanning for Companions.
 
 ## Decision
 
-The local Companion CLI configures an optional suffix in `prefs.json` under
-`zc.ble_name`. The BLE adapter loads it at boot and uses it in the scan
+The Companion CLI configures an optional suffix in `prefs.json` under
+`zc.ble_name`. USB, the app CLI and contacts with remote CLI permission
+use the same setting. The BLE adapter loads it at boot and uses it in the scan
 response. The GAP name and the MeshCore protocols continue to use the node
 name. Existing Bluetooth identity addressing follows ADR 0004.
 

@@ -1016,7 +1016,8 @@ static bool isUpstreamCompanionCommand(const char *cmd)
 		"reboot", "poweroff", "shutdown", "get name", "get wifi.pwd", "set wifi.clear",
 		"get wifi.ssid", "get wifi.enabled", "get wifi.status", "get wifi.ip",
 		"board", "ver", "get tz.offset", "get adc.multiplier",
-		"gps", "gps fix", "gps period", "gps fix_stats", "gps diag",
+		"get ble.name", "set ble.name", "get buzzer",
+		"gps", "gps fix", "gps period", "gps fix_stats", "gps diag", "gps firstfix",
 		"gps guard", "gps fence", "gps ref",  /* CONFIG_ZEPHCORE_GPS_GUARD */
 	};
 	static const char *const prefix[] = {
@@ -1024,9 +1025,10 @@ static bool isUpstreamCompanionCommand(const char *cmd)
 		"set radio.rxgain ", "get tx ", "set tx ", "set rxdelay ", "set agc.reset.interval ",
 		"set path.hash.mode ", "set multi.acks ", "set txdelay ", "set direct.txdelay ",
 		"set name ", "set pin ", "set wifi.ssid ", "set wifi.pwd ", "set wifi.enabled ",
-		"set tz.offset ", "set adc.multiplier ",
+		"set tz.offset ", "set adc.multiplier ", "set ble.name ",
+		"set buzzer ",
 		/* upstream's CommonGpsPrefs, matched by prefix as there */
-		"gps once", "gps on", "gps off", "gps period ", "gps sync",
+		"gps once", "gps on", "gps off", "gps period ", "gps sync", "gps firstfix ",
 		"gps guard ", "gps fence ",
 	};
 	for (const char *e : exact) {
@@ -2223,8 +2225,9 @@ bool CompanionMesh::handleCmdSetDeviceTime(const uint8_t *data, size_t len)
 
 		uint32_t secs = get_le32(&data[1]);
 		uint32_t curr = getRTCClock()->getCurrentTime();
-		// Arduino: only allow setting time forward (prevents time attacks)
-		if (secs >= curr) {
+		/* Forward steps; backward slews (ADR 0013), but not to before
+		 * the firmware's build day. */
+		if (secs >= curr || secs >= FIRMWARE_BUILD_EPOCH) {
 			getRTCClock()->setCurrentTime(secs);
 			time_sync_report(TIME_SYNC_APP);
 			_timesync.noteManualSync((uint32_t)(k_uptime_get() / 1000));
@@ -2272,7 +2275,9 @@ bool CompanionMesh::handleCmdResetPath(const uint8_t *data, size_t len)
 
 bool CompanionMesh::handleCmdAddUpdateContact(const uint8_t *data, size_t len)
 {
-	if (len >= 1 + PUB_KEY_SIZE + 1 + 1 + 1 + MAX_PATH_SIZE + 32 + 4) {
+	/* A small-order key (all-zero among them) gives an all-zero ECDH secret. */
+	if (len >= 1 + PUB_KEY_SIZE + 1 + 1 + 1 + MAX_PATH_SIZE + 32 + 4 &&
+	    !mesh::Identity::isSmallOrder(&data[1])) {
 		const uint8_t *pub_key = &data[1];
 		ContactInfo *existing = lookupContactByPubKey(pub_key, PUB_KEY_SIZE);
 
@@ -2773,7 +2778,8 @@ bool CompanionMesh::handleCmdSendLogin(const uint8_t *data, size_t len)
 
 bool CompanionMesh::handleCmdSendAnonReq(const uint8_t *data, size_t len)
 {
-	if (len >= 1 + PUB_KEY_SIZE + 1) {
+	/* Small-order key: all-zero ECDH secret, and an all-zero key would leak an anon slot. */
+	if (len >= 1 + PUB_KEY_SIZE + 1 && !mesh::Identity::isSmallOrder(&data[1])) {
 		ContactInfo *contact = lookupContactByPubKey(&data[1], PUB_KEY_SIZE);
 		if (contact == nullptr) {
 			/* FIRMWARE_VER_CODE 13+: allow requests to a non-contact pubkey by

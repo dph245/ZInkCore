@@ -37,6 +37,8 @@ TEST(pjson_companion_roundtrip, "UNIT-PJSON-001", "Companion prefs survive prefs
     // prefs.json only: not in the binary layout.
     CHECK(q.led_brightness == 42);
     CHECK(q.offgrid_home_freq == 869.618f);
+    CHECK(q.gps_first_fix == 1800);
+    CHECK(q.cad_ceiling == 42);
     CHECK(q.message_alert_dm_only == 1);
     CHECK(std::strcmp(q.node_name, "CocaColaJunkieM1") == 0);
     CHECK(std::strcmp(q.ble_short_name, "Cola_M1-42") == 0);
@@ -71,6 +73,13 @@ TEST(pjson_server_roundtrip, "UNIT-PJSON-002", "Server prefs survive prefs.json 
     CHECK(serverPrefsFromJson(q, s));
     checkServer(q, p);
     CHECK(q.led_brightness == 42);
+    CHECK(q.gps_first_fix == 1800);
+    CHECK(q.cad_ceiling == 42);
+    CHECK(q.twin_guard == 0);
+    // Out of range in the file: the default, not a boundary.
+    MemStream bad("{zc:{cad_ceil:200}}");
+    NodePrefs r = defaults();
+    CHECK(serverPrefsFromJson(r, bad) && r.cad_ceiling == CAD_CEILING_DEFAULT_S);
 }
 
 TEST(pjson_upstream_file, "UNIT-PJSON-003", "A companion prefs.json as upstream v1.17 writes it loads") {
@@ -89,9 +98,13 @@ TEST(pjson_upstream_file, "UNIT-PJSON-003", "A companion prefs.json as upstream 
     CHECK(q.autoadd_max_hops == 3 && q.buzzer_quiet == 1 && q.tz_offset == 2);
     CHECK(q.default_scope_key[15] == 0x0F);
     CHECK(std::strcmp(q.wifi_ssid, "x") == 0 && std::strcmp(q.wifi_pwd, "y") == 0);
+    // Keys upstream added after v1.17 (gps.ffix) keep their defaults when absent.
+    CHECK(q.gps_first_fix == -1);
     // No "zc" object: ZephCore's own fields keep their defaults.
     NodePrefs d = defaults();
     CHECK(q.cad_auto == d.cad_auto && q.probe_interval == d.probe_interval && q.wake_on_msg == d.wake_on_msg);
+    CHECK(q.cad_ceiling == 15);
+    CHECK(q.twin_guard == 1);
     CHECK(q.ble_short_name[0] == '\0');
     CHECK(q.message_alert_dm_only == 0);
 
