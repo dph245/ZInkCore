@@ -14,7 +14,8 @@ bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKN
 | Release-Tag `0.2.4-zinkcore` | `54295b5` | Veröffentlichter Firmwarestand 0.2.4 |
 | Release-Tag `0.2.3-zinkcore` | `23827db` | Veröffentlichter Firmwarestand 0.2.3 |
 | `zinkcore/nearby-last-heard`, lokal und auf GitHub | `75c7524` | Historischer Nearby-Branch mit eigenem SX126x-CAD-Backport |
-| Integrierter ZephCore-Stand und lokale Referenz `upstream/dev` | `eb84ba2` | Gemeinsame Basis des aktuellen Entwicklungsstands |
+| ZephCore-Basis des veröffentlichten ZInkCore 0.2.4 | `eb84ba2` | Gemeinsame Basis mit `zinkcore/dev` vor dieser Integration |
+| Release-Tag `1.18.3-zephcore` und `upstream/dev` | `c6e4958` | ZephCore-Stand des lokalen Integrationsbranches |
 
 `origin` zeigt auf `git@github.com:dph245/ZInkCore.git`, `upstream` auf
 `https://github.com/liquidraver/ZephCore.git`. Die Branchstände und der
@@ -30,6 +31,41 @@ Der Zephyr-Pin für 0.2.3 und 0.2.4 ist
 `54b1e23b9ce303480ccbcab4b80d6f2f8442dac1` in
 [zephcore/west.yml](zephcore/west.yml). Den Netto-Diff des veröffentlichten
 Stands 0.2.3 zeigt `git diff eb84ba2..23827db`.
+
+## Integration des veröffentlichten ZephCore 1.18.3
+
+Das ZephCore-Release vom 3. Dezember 2026 zeigt auf
+`c6e4958c49d5961e6d135f6e846e88f93587c18d`. Für
+`codex/zephcore-1.18.3` wurden die Fork-Commits von `5d2a1da` auf
+diesen Stand rebasiert. Der gepinnte Zephyr-Commit ist
+`add26c03d61f469481fefca6256da82a3aff831a`.
+
+Für den M1 relevant sind der SX126x-RX-Busy-Pfad bei aktivem `rxduty`, die
+Sendewarteschlange sowie das Korrigieren einer vorgehenden Uhr ohne
+Rücksprung. Repeater unterdrücken beschädigte Kopien bereits weitergeleiteter
+Floods. Der SX126x-CAD-Fix war bereits in 0.2.4 und behält seinen
+Regressionstest. Die neue Forwarder-Rolle benötigt zwei Funkmodule.
+Details stehen in den [ZephCore-Release-Notes](releasenotes/RELEASE_NOTES_1.18.3-zephcore.md).
+
+Der Fork behält `zc.ble_name` und das Scanformat aus ADR 0012. Der von
+Upstream freigegebene Remote-CLI-Zugang nutzt dieselbe Einstellung. Der
+CFB-Patch trägt die Nummer 0022, da Upstream 0020 für INA219 belegt.
+
+### Validierung der Integration
+
+- Der Quellstand `f6576a2` bestand 255 von 255 Hosttests regulär und mit
+  ASan/UBSan bei deaktivierter Leckprüfung. 47 Boardmanifeste waren fehlerfrei.
+- Pristine Builds mit SDK 1.0.1 bestanden für ThinkNode M1 Companion und
+  Repeater, LilyGO T-Echo, T1000-E und Heltec T114 als Companion, RAK4631 als
+  Forwarder mit RAK13300, Room Server und KISS-Modem, Heltec WiFi LoRa 32 V3
+  als Observer und Heltec WiFi LoRa 32 V4 als Companion mit Sysbuild.
+  Beim M1 Companion, M1 Repeater und T-Echo Companion wurden UF2-Blockfolge,
+  Adressen und Nutzdaten gegen `zephyr.bin` geprüft.
+- M1-Linkerwerte gegenüber dem 0.2.4-Release-Build `54295b5` (alt → neu):
+  Companion 442.788 → 446.960 B Flash und 225.952 → 226.208 B statischer RAM.
+  Repeater 295.508 → 300.368 B Flash und 88.348 → 92.060 B statischer RAM.
+- Hardwaretests für SX126x-Empfang mit und ohne RX-Duty-Cycle, Nearby,
+  E-Paper-Wake und BLE einschließlich der gespeicherten Scan-Namen stehen aus.
 
 ## Implementiert
 
