@@ -811,6 +811,7 @@ endif()
 if(CONFIG_ZEPHCORE_UI_DISPLAY AND CONFIG_ZEPHCORE_UI_DESIGN_BUTTON)
   target_sources(app PRIVATE
     helpers/ui-button/ui_pages.c
+    helpers/ui-button/gps_page.c
   )
 endif()
 

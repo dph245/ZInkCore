@@ -68,6 +68,40 @@ extern "C" void mc_display_hline(int x, int y, int w)
 	CHECK(y >= 0 && y < panel_size);
 }
 
+TEST(eink_gps_fix_refresh, "UNIT-EINK-GPS-001", "A confirmed GPS fix requests one refresh with the current GPS state")
+{
+	ui_gps_page gps{};
+
+	CHECK(!ui_gps_page_update_activity(&gps, 2, UINT32_MAX, 0));
+	gps.fix_pending = true;
+	CHECK(ui_gps_page_update_activity(&gps, 1, 0, 300));
+	CHECK(gps.activity == 1);
+	CHECK(gps.last_fix_age_s == 0);
+	CHECK(gps.next_search_s == 300);
+	CHECK(!ui_gps_page_update_activity(&gps, 1, 1, 299));
+	gps.fix_pending = true;
+	CHECK(ui_gps_page_update_activity(&gps, 2, 0, 0));
+}
+
+TEST(eink_gps_fix_details, "UNIT-EINK-GPS-002", "GPS fix details fit the M1 and preserve coordinate signs")
+{
+	font_width = 8;
+	ui_gps_page gps{};
+	gps.fix_satellites = 9;
+	gps.latitude_udeg = -12500;
+	gps.longitude_udeg = -179987654;
+	gps.altitude_mm = -12500;
+
+	drawn.clear();
+	ui_gps_page_draw_fix(&gps, 98, 18);
+
+	CHECK(drawn.size() == 4);
+	CHECK(contains("Fix sats: 9"));
+	CHECK(contains("Lat: -0.012500"));
+	CHECK(contains("Lon: -179.987654"));
+	CHECK(contains("Alt: -12 m"));
+}
+
 TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits status values and build information")
 {
 	font_width = 8;
