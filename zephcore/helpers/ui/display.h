@@ -85,6 +85,9 @@ bool mc_display_is_on(void);
  */
 bool mc_display_is_epd(void);
 
+/** Toggle a continuously lit frontlight until the next toggle. */
+void mc_display_toggle_frontlight_hold(void);
+
 /* Color overlay support is compiled only when the devicetree names a raw
  * RGB565 TFT, by the `zephcore,color-tft` chosen node (for a panel in an
  * upstream DTS) or the `tft` nodelabel. Other boards get mono inlines. */

@@ -80,7 +80,7 @@
 			label = "User Button";
 		};
 
-		/* Page turn button (P1.10) — raw KEY_0, consumed by multi-tap below. */
+		/* Page turn button (P1.10) — raw KEY_0, consumed by longpress below. */
 		page_button: button_1 {
 			gpios = <&gpio1 10 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
 			zephyr,code = <INPUT_KEY_0>;
@@ -88,12 +88,22 @@
 		};
 	};
 
+	page_btn_longpress: page_btn_longpress {
+		compatible = "zephyr,input-longpress";
+		input = <&buttons>;
+		input-codes = <INPUT_KEY_0>;
+		short-codes = <INPUT_KEY_A>;
+		long-codes = <INPUT_KEY_F12>;
+		long-delay-ms = <1000>;
+	};
+
 	/* Input filter: page button multi-tap
 	 * 1 tap  → KEY_1     = next page
 	 * 2 taps → KEY_LEFT  = previous page */
 	page_btn_multitap {
 		compatible = "zephcore,input-multi-tap";
-		input-codes = <INPUT_KEY_0>;
+		input = <&page_btn_longpress>;
+		input-codes = <INPUT_KEY_A>;
 		tap-codes = <INPUT_KEY_1 INPUT_KEY_LEFT>;
 		tap-delay-ms = <400>;
 	};
