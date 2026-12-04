@@ -42,9 +42,13 @@ GPS-Anzeigestand übernommen.
 
 Eine neue Direktnachricht öffnet sofort ihre erste Textseite mit dem
 Absender und der Empfangszeit, auch bei verbundener App und ausgeschalteter
-Frontbeleuchtung. Datum und Uhrzeit stehen auf jeder Textseite und verwenden
-den eingestellten UTC-Offset. War die Geräteuhr beim Empfang noch nicht
-gestellt, steht dort `Time unavailable`.
+Frontbeleuchtung. Auf jeder Textseite stehen Datum und Uhrzeit des Empfangs
+laut Geräteuhr. Die Anzeige formatiert den gespeicherten
+Zeitpunkt als `TT.MM.JJJJ HH:MM`. Der feste UTC-Offset lässt sich mit
+`get tz.offset` abfragen und mit `set tz.offset 1` zum Beispiel auf UTC+1 setzen.
+Eine Änderung wirkt sich auch auf bereits empfangene DMs aus. Ohne gültige
+Geräteuhr beim Empfang steht für diese Nachricht `Time unavailable`.
+
 Ist das Frontlicht aus, schaltet ein Druck auf die Aktionstaste zunächst
 nur das Licht ein. Die aktuelle Textseite bleibt stehen.
 In der Übersicht `Messages` öffnet die Aktionstaste die neueste
@@ -55,7 +59,7 @@ Ansicht jederzeit verlassen. Der M1 hält die letzten acht empfangenen DMs
 bis zum Neustart im RAM. Emojis wie 🙂, 😂, ❤️, 👍, 🙏, 🔥, 🎉 und 🫎
 erscheinen als monochrome Symbole. Unterstützte Handzeichen verwenden für
 alle Hauttöne dasselbe Symbol. Für nicht verfügbare Zeichen erscheint ein
-`?`. Zusammengesetzte Emojis werden nicht als ein einzelnes Symbol gerendert.
+`?`. Bei zusammengesetzten Emojis zeigt der M1 die verfügbaren Einzelsymbole.
 
 Auf `Msg alerts` wechselt die Aktionstaste zwischen `DM only` und
 `DM + groups` (Standard). Der M1 speichert die Auswahl. Trifft eine passende
@@ -99,7 +103,13 @@ ZephCores vorhandener Vollrefresh-Abstand ist separat über
 
 ## Build und Messung
 
-Basis ist ZephCore `dev` bei `de9471bea554b2d3278f7497d32285fa22e1e9df` mit
+Der [Projektstatus](../PROJECT_STATUS.md#validierung-von-025) führt die
+Builds und Prüfnachweise für 0.2.5 auf. Der Maintainer hat Empfangszeit und
+Elch-Emoji auf dem M1 mit dem vorangegangenen Testbuild geprüft.
+
+### Erster Status-Meilenstein
+
+Basis des ersten Vergleichs war ZephCore `dev` bei `de9471bea554b2d3278f7497d32285fa22e1e9df` mit
 Zephyr `f2c2b38702dd9318c9fc724a8704dbbe71f34388`. Beide M1-Companion-Varianten
 wurden mit Zephyr SDK 1.0.1 (Arm GCC 14.3.0) und den gleichen west-Modulen
 gebaut. Die Vergleichswerte stammen aus den Linker-Regionen des finalen ELF.
