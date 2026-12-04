@@ -17,6 +17,7 @@ struct ui_dm_message {
 	char sender[32];
 	char text[UI_DM_TEXT_SIZE];
 	bool unread;
+	uint32_t received_at; /* UTC epoch from this receiver */
 };
 
 struct ui_dm_history {
@@ -33,6 +34,7 @@ void ui_dm_advance(struct ui_dm_history *history, size_t columns, size_t rows);
 bool ui_dm_unread(const struct ui_dm_history *history);
 void ui_dm_mark_all_read(struct ui_dm_history *history);
 const char *ui_dm_next_line(const char *text, size_t columns, size_t *length);
+void ui_dm_format_received(char *text, size_t size, uint32_t received_at, int16_t tz_minutes);
 
 #ifdef __cplusplus
 }

@@ -170,7 +170,7 @@ void ui_pages_set(enum ui_page page);
 enum ui_page ui_pages_current(void);
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-void ui_pages_add_dm(const char *sender, const char *text, bool unread);
+void ui_pages_add_dm(const char *sender, const char *text, uint32_t received_at, bool unread);
 void ui_pages_open_latest_dm(void);
 void ui_pages_advance_dm(void);
 void ui_pages_mark_dms_read(void);

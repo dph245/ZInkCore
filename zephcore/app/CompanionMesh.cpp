@@ -39,7 +39,8 @@ static void notify_contact_msg_ui(
 	bool client_connected
 ){
 	uint8_t path_len = (pkt && pkt->isRouteFlood()) ? pkt->path_len : OUT_PATH_UNKNOWN;
-	ui_notify_contact_msg(path_len, contact.name, text, (uint16_t)queue_count, client_connected);
+	ui_notify_contact_msg(path_len, contact.name, text, contact.lastmod,
+			      (uint16_t)queue_count, client_connected);
 }
 #endif
 
