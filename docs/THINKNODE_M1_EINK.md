@@ -9,6 +9,10 @@ ZephCore und beschreibt den aktuellen Warteschlangenbestand.
 
 ## Bedienung
 
+Die obere Taste **O** heißt bei Elecrow *Function Button* (Aktionstaste).
+Die untere Taste **V** heißt *Page Turn Button* (Seitentaste).
+Die Hinweise auf dem Display verwenden die Gehäusemarkierungen.
+
 - Die Seitentaste an P1.10 wechselt mit einfachem Druck zur nächsten und mit
   Doppeldruck zur vorherigen Seite. Der bestehende Multi-Tap-Filter nutzt ein
   Fenster von 400 ms.
@@ -43,7 +47,7 @@ nur das Licht ein. Die aktuelle Textseite bleibt stehen.
 In der Übersicht `Messages` öffnet die Aktionstaste die neueste
 Direktnachricht. Jeder weitere Druck blättert im Text oder öffnet die
 nächstältere Nachricht.
-`Action: Done` führt zurück zur Übersicht. Mit der Seitentaste kann man die
+`O: Done` führt zurück zur Übersicht. Mit der Seitentaste kann man die
 Ansicht jederzeit verlassen. Der M1 hält die letzten acht empfangenen DMs
 bis zum Neustart im RAM. Nicht verfügbaren Zeichen, etwa vielen Emojis,
 entspricht ein `?`.

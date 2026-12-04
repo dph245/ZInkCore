@@ -41,7 +41,8 @@ void ui_eink_status_draw(const struct ui_state *state)
 	draw_row(100, "Queued msgs", queued);
 
 	mc_display_hline(10, 126, mc_display_width() - 20);
-	mc_display_text(10, 136, "v" FIRMWARE_VERSION, false);
-	mc_display_text(10, 156, "Built " FIRMWARE_BUILD_DATE, false);
-	mc_display_text(10, 178, "Page / Refresh", false);
+	mc_display_text(10, 130, "v" FIRMWARE_VERSION, false);
+	mc_display_text(10, 146, "Built " FIRMWARE_BUILD_DATE, false);
+	mc_display_text(10, 165, "Press O to refresh", false);
+	mc_display_text(10, 182, "Press V for next page", false);
 }
