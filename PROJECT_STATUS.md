@@ -1,7 +1,7 @@
 # ZInkCore – Projektübergabe
 
-Stand 4. Dezember 2026. Der lokale Firmwarestand `0.2.5-zinkcore` baut
-auf `24843fc` und ZephCore 1.18.3 auf. Die sechs Geräte- und Rollenbuilds
+Stand 4. Dezember 2026. `0.2.5-zinkcore` ist auf GitHub veröffentlicht
+und basiert auf ZephCore 1.18.3. Die sechs lokalen Geräte- und Rollenbuilds
 liegen in `firmware/`. Die Änderungen stehen in den
 [Release Notes](releasenotes/RELEASE_NOTES_0.2.5-zinkcore.md).
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
@@ -11,8 +11,8 @@ bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKN
 
 | Referenz am Stichtag | Stand | Bedeutung |
 | --- | --- | --- |
-| `origin/zinkcore/dev` | `24843fc` beim letzten Abgleich | Entwicklungslinie für ZInkCore mit DM-Empfangszeit und Emoji-Anzeige |
-| Lokaler Stand `0.2.5-zinkcore` | `24843fc` mit Versionsbump | Basis der sechs lokalen Firmware-Builds |
+| `origin/zinkcore/dev` | Entwicklungsbranch | Firmwareentwicklung und Projektdokumentation |
+| Release-Tag `0.2.5-zinkcore` | `cb7bba7` | Veröffentlichter Firmwarestand 0.2.5 |
 | Release-Tag `0.2.4-zinkcore` | `54295b5` | Veröffentlichter Firmwarestand 0.2.4 |
 | Release-Tag `0.2.3-zinkcore` | `23827db` | Veröffentlichter Firmwarestand 0.2.3 |
 | `zinkcore/nearby-last-heard`, lokal und auf GitHub | `75c7524` | Historischer Nearby-Branch mit eigenem SX126x-CAD-Backport |
@@ -176,6 +176,23 @@ welche Ausgänge aktiv sind.
 - Der Maintainer hat Empfangszeit und Elch-Emoji auf dem M1 mit dem
   lokalen Testbuild `0.2.4-zinkcore-e467b79-dm-empfang-elch-test` bestätigt.
   Die Geräteprüfung der sechs auf 0.2.5 versionierten Images steht aus.
+
+### GitHub-Release 0.2.5
+
+[ZInkCore 0.2.5-zinkcore](https://github.com/dph245/ZInkCore/releases/tag/0.2.5-zinkcore)
+wurde am 4. Dezember 2026 veröffentlicht. Der Tag zeigt auf Commit
+`cb7bba72046691e2ae08fd0e48891aee6a442595` mit Versionsbump und
+[Release Notes](releasenotes/RELEASE_NOTES_0.2.5-zinkcore.md).
+
+Das Release enthält zwölf Firmwaredateien für ThinkNode M1, SenseCAP T1000-E
+und Heltec WiFi LoRa 32 V3, jeweils als Companion und Repeater. Dazu kommen
+die [SHA-256-Prüfsummenliste](https://github.com/dph245/ZInkCore/releases/download/0.2.5-zinkcore/SHA256SUMS-0.2.5-zinkcore-cb7bba7.txt)
+und die [OFL-Lizenz des M1-Fonts](https://github.com/dph245/ZInkCore/releases/download/0.2.5-zinkcore/zinkcore-thinknode_m1-0.2.5-zinkcore-cb7bba7.OFL.txt).
+Die Firmwaredateien entsprechen bytegenau den lokalen Builds. Ihre
+Release-Dateinamen tragen das Commit-Kürzel `cb7bba7`.
+
+Die Dateinamen, Dateigrößen und SHA-256-Werte aller 14 Anhänge wurden über
+die GitHub-API mit den Upload-Dateien abgeglichen. Alle Werte stimmen überein.
 
 ### Validierung von 0.2.4
 
