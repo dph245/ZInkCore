@@ -42,6 +42,12 @@ LOG_MODULE_REGISTER(ui_pages, CONFIG_ZEPHCORE_BOARD_LOG_LEVEL);
 /* ZInkCore logo bitmap is defined in helpers/ui/ui_common.c and shared with
  * the joystick UI's splash. See display.h for declaration. */
 
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#define UI_PRESS "Press O"
+#else
+#define UI_PRESS "Press"
+#endif
+
 /* ========== Layout ========== */
 /* Layout is derived from the display and font dimensions at run time. The
  * UPPER_CASE macros call cached display getters.
@@ -748,7 +754,7 @@ static void render_eink_messages(void)
 			 up_s / 86400, (up_s % 86400) / 3600, (up_s % 3600) / 60);
 		draw_centered(centered_row(4, 6), line);
 		if (count) {
-			draw_centered(centered_row(5, 6), "Action: Read DMs");
+			draw_centered(centered_row(5, 6), UI_PRESS " to read DMs");
 		}
 		return;
 	}
@@ -772,8 +778,8 @@ static void render_eink_messages(void)
 		mc_display_text(0, y, line, false);
 		y += LINE_H;
 	}
-	const char *action = *next ? "Action: More" :
-		position < count ? "Action: Next DM" : "Action: Done";
+	const char *action = *next ? "O: More" :
+		position < count ? "O: Next DM" : "O: Done";
 	mc_display_text(0, DISP_H - FONT_H - 1, action, false);
 }
 #endif
@@ -1192,16 +1198,16 @@ static void render_bluetooth_mono(void)
 {
 	if (!state.ble_enabled) {
 		draw_centered(centered_row(0, 2), "BLE: OFF");
-		draw_centered(centered_row(1, 2), "Press to Enable");
+		draw_centered(centered_row(1, 2), UI_PRESS " to Enable");
 		return;
 	}
 
 	if (ble_link_up()) {
 		draw_centered(centered_row(0, 2), "BLE: Connected");
-		draw_centered(centered_row(1, 2), "Press to Disable");
+		draw_centered(centered_row(1, 2), UI_PRESS " to Disable");
 	} else {
 		draw_centered(centered_row(0, 2), "BLE: Advertising");
-		draw_centered(centered_row(1, 2), "Press to Disable");
+		draw_centered(centered_row(1, 2), UI_PRESS " to Disable");
 	}
 }
 
@@ -1327,10 +1333,11 @@ static void render_advert_mono(void)
 			draw_centered(centered_row(1, 3), ">>> Sent! <<<");
 		}
 	} else {
-		draw_centered(centered_row(1, 3), "Press to Send");
+		draw_centered(centered_row(1, 3), UI_PRESS " to Send");
 	}
 
-	draw_centered(centered_row(2, 3), "(2x Press: Flood)");
+	draw_centered(centered_row(2, 3), IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS) ?
+		      "Press O twice: flood" : "(2x Press: Flood)");
 }
 
 #if MC_DISPLAY_COLOR_PANEL
@@ -1446,7 +1453,7 @@ static void render_gps(void)
 		if (color) {
 			draw_centered_color(y + 8, "Press to enable", UI_COLOR_VALUE);
 		} else {
-			draw_centered(y + 8, "Press to Enable");
+			draw_centered(y + 8, UI_PRESS " to Enable");
 		}
 
 		if (show_details) {
@@ -1543,7 +1550,7 @@ static void render_buzzer(void)
 	mc_display_text(0, y, buf, false);
 	y += LINE_H;
 
-	snprintf(buf, sizeof(buf), "Press for %s", zephcore_buzzer_mode_name(next));
+	snprintf(buf, sizeof(buf), UI_PRESS " for %s", zephcore_buzzer_mode_name(next));
 	draw_centered(y + 8, buf);
 }
 
@@ -1554,7 +1561,7 @@ static void render_message_alerts(void)
 	mc_display_text(0, CONTENT_Y, "Msg alerts", false);
 	mc_display_text(0, CONTENT_Y + LINE_H,
 			dm_only ? "DM only" : (ui_tiny() ? "DM+groups" : "DM + groups"), false);
-	mc_display_text(0, CONTENT_Y + 2 * LINE_H, ui_tiny() ? "Press" : "Press to change", false);
+	mc_display_text(0, CONTENT_Y + 2 * LINE_H, ui_tiny() ? "Press" : UI_PRESS " to change", false);
 }
 #endif
 
@@ -1569,7 +1576,7 @@ static void render_leds_mono(void)
 	y += LINE_H;
 
 	draw_centered(y + 8,
-			  state.leds_disabled ? "Press to Enable" : "Press to Disable");
+			  state.leds_disabled ? UI_PRESS " to Enable" : UI_PRESS " to Disable");
 }
 
 #if MC_DISPLAY_COLOR_PANEL
@@ -1608,7 +1615,7 @@ static void render_light_time(void)
 
 	snprintf(buf, sizeof(buf), "Light: %u s", state.screen_off_secs);
 	draw_centered(centered_row(0, 2), buf);
-	draw_centered(centered_row(1, 2), "Press to change");
+	draw_centered(centered_row(1, 2), UI_PRESS " to change");
 }
 
 static void render_sensors(void)
@@ -1686,11 +1693,11 @@ static void render_offgrid_mono(void)
 	draw_centered(centered_row(1, 3), buf);
 
 	if (state.offgrid_confirm_time != 0) {
-		draw_centered(centered_row(2, 3), "Press to confirm");
+		draw_centered(centered_row(2, 3), UI_PRESS " to confirm");
 	} else {
 		draw_centered(centered_row(2, 3),
-				  state.offgrid_enabled ? "Press to Disable" :
-				  mesh_offgrid_available() ? "Press to Enable"
+				  state.offgrid_enabled ? UI_PRESS " to Disable" :
+				  mesh_offgrid_available() ? UI_PRESS " to Enable"
 							   : "Not on this band");
 	}
 }
@@ -1750,9 +1757,9 @@ static void render_dfu_mono(void)
 	if (mesh_ble_ota_remaining_s() > 0) {
 		draw_centered(centered_row(1, 2), "Window open");
 	} else if (state.dfu_confirm_time != 0) {
-		draw_centered(centered_row(1, 2), "Press to confirm");
+		draw_centered(centered_row(1, 2), UI_PRESS " to confirm");
 	} else {
-		draw_centered(centered_row(1, 2), "Press to Run");
+		draw_centered(centered_row(1, 2), UI_PRESS " to Run");
 	}
 }
 
@@ -1798,9 +1805,9 @@ static void render_shutdown_mono(void)
 {
 	draw_centered(centered_row(0, 2), "Power Off");
 	if (state.shutdown_confirm_time != 0) {
-		draw_centered(centered_row(1, 2), "Press to confirm");
+		draw_centered(centered_row(1, 2), UI_PRESS " to confirm");
 	} else {
-		draw_centered(centered_row(1, 2), "Press to Run");
+		draw_centered(centered_row(1, 2), UI_PRESS " to Run");
 	}
 }
 

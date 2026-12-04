@@ -1146,7 +1146,9 @@ text. Narrower bars use A, G and L. N (network) and M (mesh) stay abbreviated.
 
 On the ThinkNode M1 companion, the 200×200 e-paper Status and Nearby pages
 come first. Status shows the firmware version and UTC build date from the
-same build metadata used by the firmware version command. Nearby keeps up
+same build metadata used by the firmware version command. The screen hints
+use the case markings: O (Function Button) refreshes Status and V (Page Turn
+Button) advances to the next screen. Nearby keeps up
 to 16 recent receptions in RAM. The parsed radio
 RX log hook observes the final hop of floods before deduplication. A unique
 repeater match for a two- or three-byte prefix uses the full public key.

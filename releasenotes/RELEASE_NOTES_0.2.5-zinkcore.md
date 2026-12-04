@@ -1,5 +1,10 @@
 # ZInkCore 0.2.5
 
+## ThinkNode M1 display
+
+The on-screen hints use the button markings on the case. On Status, press
+**O** (Function Button) to refresh or **V** (Page Turn Button) for the next page.
+
 ## GPS
 
 GPS time sync rejects invalid receiver dates and times, including impossible

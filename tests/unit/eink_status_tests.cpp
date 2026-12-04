@@ -118,7 +118,8 @@ TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits statu
 	CHECK(contains("65535"));
 	CHECK(contains("v9.8.7-zinkcore+lbtlog"));
 	CHECK(contains("Built 2026 Jan 02"));
-	CHECK(contains("Page / Refresh"));
+	CHECK(contains("Press O to refresh"));
+	CHECK(contains("Press V for next page"));
 
 	state.battery_mv = 4100;
 	state.lora_radio_ready = true;
@@ -193,8 +194,8 @@ TEST(eink_nearby_single, "UNIT-EINK-NEARBY-002", "Single repeater shows its name
 	CHECK(contains("Nearby (1) NEW"));
 	CHECK(contains("Hilltop"));
 	CHECK(!contains(">"));
-	CHECK(contains("Tap sort"));
-	CHECK(!contains("Tap sort Hold next"));
+	CHECK(contains("Press O to sort"));
+	CHECK(!contains("O: sort, hold: next"));
 	CHECK(view.page == 0);
 	CHECK(contains("4s"));
 	CHECK(!contains("-130"));
@@ -222,7 +223,7 @@ TEST(eink_nearby_scroll, "UNIT-EINK-NEARBY-003", "Nearby advances by one page pe
 	CHECK(contains("I"));
 	CHECK(!contains("J"));
 	CHECK(!contains(">"));
-	CHECK(contains("Tap sort Hold next"));
+	CHECK(contains("O: sort, hold: next"));
 
 	ui_eink_nearby_build(&view, receptions, 11, true);
 	drawn.clear();
