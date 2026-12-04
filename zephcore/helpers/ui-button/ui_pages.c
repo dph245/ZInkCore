@@ -670,15 +670,16 @@ static size_t dm_columns(void)
 
 static int dm_rows(void)
 {
-	return (DISP_H - CONTENT_Y) / LINE_H - 3;
+	/* DM number, sender, reception time and action hint. */
+	return (DISP_H - CONTENT_Y) / LINE_H - 4;
 }
 
-void ui_pages_add_dm(const char *sender, const char *text, bool unread)
+void ui_pages_add_dm(const char *sender, const char *text, uint32_t received_at, bool unread)
 {
-	struct ui_dm_message message = { .unread = unread };
+	struct ui_dm_message message = { .unread = unread, .received_at = received_at };
 
 	utf8_to_latin1(message.sender, sender, sizeof(message.sender));
-	utf8_to_display_with_fallback(message.text, text, sizeof(message.text));
+	utf8_to_dm_display(message.text, text, sizeof(message.text));
 	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
 	ui_dm_add(&dm_history, &message);
 	k_spin_unlock(&dm_history_lock, key);
@@ -717,6 +718,33 @@ void ui_pages_mark_dms_read(void)
 	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
 	ui_dm_mark_all_read(&dm_history);
 	k_spin_unlock(&dm_history_lock, key);
+}
+
+static void draw_dm_line(int y, char *line)
+{
+	int width = FONT_W;
+	int height = FONT_H;
+	char *start = line;
+
+	for (char *p = line; *p; ++p) {
+		const uint8_t *bitmap = dm_emoji_bitmap((uint8_t)*p);
+		if (!bitmap) {
+			continue;
+		}
+		if (p != start) {
+			char slot = *p;
+			*p = '\0';
+			mc_display_text((start - line) * width, y, start, false);
+			*p = slot;
+		}
+		mc_display_xbm((p - line) * width + (width - DM_EMOJI_WIDTH) / 2,
+			       y + (height - DM_EMOJI_HEIGHT) / 2, bitmap,
+			       DM_EMOJI_WIDTH, DM_EMOJI_HEIGHT);
+		start = p + 1;
+	}
+	if (*start) {
+		mc_display_text((start - line) * width, y, start, false);
+	}
 }
 
 static void render_eink_messages(void)
@@ -765,6 +793,9 @@ static void render_eink_messages(void)
 	snprintf(line, sizeof(line), "%.*s", (int)dm_columns(), message.sender);
 	mc_display_text(0, y, line, false);
 	y += LINE_H;
+	ui_dm_format_received(line, sizeof(line), message.received_at, state.tz_offset_min);
+	mc_display_text(0, y, line, false);
+	y += LINE_H;
 
 	const char *next = message.text + offset;
 	size_t columns = dm_columns();
@@ -775,7 +806,7 @@ static void render_eink_messages(void)
 		next = ui_dm_next_line(start, columns, &length);
 		memcpy(line, start, length);
 		line[length] = '\0';
-		mc_display_text(0, y, line, false);
+		draw_dm_line(y, line);
 		y += LINE_H;
 	}
 	const char *action = *next ? "O: More" :

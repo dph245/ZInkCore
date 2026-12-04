@@ -160,9 +160,10 @@ WEAK void ui_refresh_battery(void) { }
 WEAK void ui_invalidate_battery_cache(void) { }
 
 WEAK void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
-				 const char *text, uint16_t msg_count, bool client_connected)
+				 const char *text, uint32_t received_at, uint16_t msg_count,
+				 bool client_connected)
 {
-	ARG_UNUSED(path_len); ARG_UNUSED(from_name);
+	ARG_UNUSED(path_len); ARG_UNUSED(from_name); ARG_UNUSED(received_at);
 	ARG_UNUSED(text); ARG_UNUSED(msg_count);
 	ARG_UNUSED(client_connected);
 }

@@ -769,6 +769,7 @@ endif()
 if(CONFIG_ZEPHCORE_UI_DISPLAY)
   target_sources(app PRIVATE
     helpers/ui/display.c
+    helpers/ui/display_charset.c
     helpers/ui/cfb_font_0608.c
   )
 endif()

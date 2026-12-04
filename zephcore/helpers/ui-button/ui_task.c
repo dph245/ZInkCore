@@ -956,13 +956,14 @@ void ui_set_screen_off_secs(uint16_t secs)
 #endif
 
 void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
-			   const char *text, uint16_t msg_count, bool client_connected)
+			   const char *text, uint32_t received_at, uint16_t msg_count,
+			   bool client_connected)
 {
 	(void)path_len;
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-	ui_pages_add_dm(from_name, text, !client_connected);
+	ui_pages_add_dm(from_name, text, received_at, !client_connected);
 #else
-	(void)from_name; (void)text;
+	(void)from_name; (void)text; (void)received_at;
 #endif
 	ui_set_msg_count(msg_count);
 	if (ui_initialized) {
