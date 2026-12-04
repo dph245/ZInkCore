@@ -34,8 +34,8 @@ or use the UF2 for your board and role. Copy it to the M1 bootloader drive.
 The [M1 e-paper guide](docs/THINKNODE_M1_EINK.md) covers the controls.
 The [build and flashing guide](docs/BUILDING.md) explains the formats for other boards.
 
-See the [0.2.5 release notes](releasenotes/RELEASE_NOTES_0.2.5-zinkcore.md) for changes
-and the [project status](PROJECT_STATUS.md#validierung-von-025) for the local builds.
+See the [0.2.6 release notes](releasenotes/RELEASE_NOTES_0.2.6-zinkcore.md) for changes
+and the [project status](PROJECT_STATUS.md) for the local builds and validation.
 
 The [ZephCore web flasher](https://zephcore.meshcore.dev) distributes the
 upstream firmware.

@@ -6,7 +6,9 @@
 #include <app/NearbyRepeaters.h>
 #include <helpers/ui-button/eink_nearby.h>
 #include <helpers/ui-button/eink_status.h>
+#include <helpers/ui-button/page_layout.h>
 #include <helpers/ui-button/ui_pages.h>
+#include <helpers/ui/eink_font.h>
 #include <display.h>
 
 #include <algorithm>
@@ -17,6 +19,7 @@ namespace {
 
 constexpr int panel_size = 200;
 int font_width = 10;
+bool proportional_font = false;
 constexpr int font_height = 16;
 
 struct Text {
@@ -46,20 +49,49 @@ extern "C" uint8_t mc_display_font_width(void)
 	return font_width;
 }
 
+extern "C" int mc_display_text_width(const char *text)
+{
+	if (proportional_font || std::strncmp(text, "Nearby ", 7) == 0) {
+		int width = 0;
+		for (const char *p = text; *p;) {
+			width += ui_dm_read_glyph(&p).advance;
+		}
+		return width;
+	}
+	return std::strlen(text) * font_width;
+}
+
+extern "C" size_t mc_display_text_fit(const char *text, int width)
+{
+	return proportional_font ? ui_eink_text_fit(text, width) :
+		std::min(std::strlen(text), static_cast<size_t>(std::max(0, width) / font_width));
+}
+
+extern "C" size_t mc_display_emoji_text_fit(const char *text, int width, size_t capacity)
+{
+	return proportional_font ? ui_eink_emoji_text_fit(text, width, capacity) :
+		std::min(mc_display_text_fit(text, width), capacity);
+}
+
 extern "C" void mc_display_text(int x, int y, const char *text, bool)
 {
-	int right = x + static_cast<int>(std::strlen(text)) * font_width;
+	int right = x + mc_display_text_width(text);
 
 	CHECK(x >= 0 && right <= panel_size);
 	CHECK(y >= 0 && y + font_height <= panel_size);
 	for (const Text &previous : drawn) {
-		int previous_right = previous.x + static_cast<int>(previous.value.size()) * font_width;
+		int previous_right = previous.x + mc_display_text_width(previous.value.c_str());
 
 		if (y < previous.y + font_height && previous.y < y + font_height) {
 			CHECK(right <= previous.x || previous_right <= x);
 		}
 	}
 	drawn.push_back({x, y, text});
+}
+
+extern "C" void mc_display_emoji_text(int x, int y, const char *text)
+{
+	mc_display_text(x, y, text, false);
 }
 
 extern "C" void mc_display_hline(int x, int y, int w)
@@ -100,6 +132,9 @@ TEST(eink_gps_fix_details, "UNIT-EINK-GPS-002", "GPS fix details fit the M1 and 
 	CHECK(contains("Lat: -0.012500"));
 	CHECK(contains("Lon: -179.987654"));
 	CHECK(contains("Alt: -12 m"));
+	for (const Text &text : drawn) {
+		CHECK(text.x == (panel_size - mc_display_text_width(text.value.c_str())) / 2);
+	}
 }
 
 TEST(eink_status_values, "UNIT-EINK-STATUS-001", "200x200 status home fits status values and build information")
@@ -171,11 +206,13 @@ TEST(eink_nearby_empty, "UNIT-EINK-NEARBY-001", "Empty Nearby viewport shows a c
 	ui_eink_nearby_build(&view, nullptr, 0, true);
 	drawn.clear();
 	ui_eink_nearby_draw(&view, 0);
-	CHECK(contains("Nearby (0) NEW"));
+	CHECK(contains("Nearby (0) TIME"));
 	CHECK(contains("No direct"));
 	CHECK(contains("repeaters heard"));
 	CHECK(!contains(">"));
 	CHECK(view.page == 0);
+	CHECK(drawn[0].x == 10 && drawn[1].x == 10 && drawn[2].x == 10);
+	CHECK(drawn[2].y == 57 && drawn[3].y == 77);
 }
 
 TEST(eink_nearby_single, "UNIT-EINK-NEARBY-002", "Single repeater shows its name and active sort value without paging")
@@ -185,8 +222,9 @@ TEST(eink_nearby_single, "UNIT-EINK-NEARBY-002", "Single repeater shows its name
 	ui_eink_nearby_build(&view, receptions, 1, true);
 	drawn.clear();
 	ui_eink_nearby_draw(&view, 6700);
-	CHECK(contains("Nearby (1) NEW"));
+	CHECK(contains("Nearby (1) TIME"));
 	CHECK(contains("Hilltop"));
+	CHECK(drawn[2].x == 10 && drawn[2].y == 24 && drawn[3].y == 24);
 	CHECK(!contains(">"));
 	CHECK(contains("Press O to sort"));
 	CHECK(!contains("O: sort, hold: next"));
@@ -194,6 +232,14 @@ TEST(eink_nearby_single, "UNIT-EINK-NEARBY-002", "Single repeater shows its name
 	CHECK(contains("4s"));
 	CHECK(!contains("-130"));
 	CHECK(!contains("-4"));
+}
+
+TEST(eink_page_centering, "UNIT-EINK-LAYOUT-001", "Sparse e-paper rows center between the header and footer")
+{
+	CHECK(ui_centered_rows_y(28, 200, 1, 18, 17) == 105);
+	CHECK(ui_centered_rows_y(28, 200, 2, 18, 17) == 96);
+	CHECK(ui_centered_rows_y(28, 200, 4, 18, 17) == 78);
+	CHECK(ui_centered_rows_y(24, 184, 9, 18, 17) == 24);
 }
 
 TEST(eink_nearby_scroll, "UNIT-EINK-NEARBY-003", "Nearby advances by one page per hold, wraps and handles removals")
@@ -212,7 +258,7 @@ TEST(eink_nearby_scroll, "UNIT-EINK-NEARBY-003", "Nearby advances by one page pe
 
 	drawn.clear();
 	ui_eink_nearby_draw(&view, 0);
-	CHECK(contains("Nearby 11 NEW 1/2"));
+	CHECK(contains("Nearby 11 TIME 1/2"));
 	CHECK(contains("A"));
 	CHECK(contains("I"));
 	CHECK(!contains("J"));
@@ -222,7 +268,7 @@ TEST(eink_nearby_scroll, "UNIT-EINK-NEARBY-003", "Nearby advances by one page pe
 	ui_eink_nearby_build(&view, receptions, 11, true);
 	drawn.clear();
 	ui_eink_nearby_draw(&view, 0);
-	CHECK(contains("Nearby 11 NEW 2/2"));
+	CHECK(contains("Nearby 11 TIME 2/2"));
 	CHECK(!contains("I"));
 	CHECK(contains("J"));
 	CHECK(contains("K"));
@@ -302,7 +348,7 @@ TEST(eink_nearby_sort, "UNIT-EINK-NEARBY-006", "Nearby sorts latest samples by r
 	}
 	drawn.clear();
 	ui_eink_nearby_draw(&view, 0);
-	CHECK(contains("Nearby (3) RSSI"));
+	CHECK(contains("Nearby (3) RSSI (dB)"));
 }
 
 TEST(eink_nearby_value_column, "UNIT-EINK-NEARBY-011", "Nearby uses one value column and maximizes name width for each sort")
@@ -601,4 +647,55 @@ TEST(eink_nearby_evidence, "UNIT-EINK-NEARBY-005", "Only eligible zero-hop repea
 	CHECK(!isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
 	packet.transport_codes[0] = 0x1234;
 	CHECK(isDirectRepeaterAdvert(packet, ADV_TYPE_REPEATER, false));
+}
+
+TEST(eink_nearby_proportional_font, "UNIT-EINK-NEARBY-019", "Nearby clips proportional names and keeps the hop qualifier")
+{
+	proportional_font = true;
+	ui_nearby_reception receptions[] = {
+		{"WWWWWWWWWWWWWWWWWWWW", INT16_MIN, 0, " (9B?)", 0, -1},
+		{"iiiiiiiiiiiiiiiiiiii", -5, 0, " (9B?)", 0, -1},
+	};
+	ui_nearby_view view{};
+	view.sort = UI_NEARBY_RSSI;
+	ui_eink_nearby_build(&view, receptions, 2, false);
+	CHECK(std::strcmp(view.rows[0].name, "iiiiiiiiiiiiiiiiiiii (9B?)") != 0);
+	CHECK(std::strstr(view.rows[0].name, " (9B?)") != nullptr);
+	CHECK(std::strstr(view.rows[1].name, "~ (9B?)") != nullptr);
+	CHECK(std::strlen(view.rows[0].name) > std::strlen(view.rows[1].name));
+	drawn.clear();
+	ui_eink_nearby_draw(&view, 0);
+	CHECK(drawn.back().x + mc_display_text_width("-32768") == panel_size);
+	proportional_font = false;
+}
+
+TEST(eink_nearby_name_emoji, "UNIT-EINK-NEARBY-020", "Nearby renders whole emoji glyphs and retains the hop qualifier")
+{
+	proportional_font = true;
+	ui_nearby_reception receptions[] = {
+		{"  Berg☕🇩🇪ü", -96, 7, " (9B?)", 0, -1},
+		{"iiiiiiiiiiiiiiii☕X", -98, 3, " (9B?)", 0, -1},
+	};
+	ui_nearby_view view{};
+	view.sort = UI_NEARBY_SNR;
+	ui_eink_nearby_build(&view, receptions, 2, false);
+
+	const char *emoji = view.rows[0].name + 4;
+	CHECK(std::strncmp(view.rows[0].name, "Berg", 4) == 0);
+	CHECK((uint8_t)*emoji == DM_EMOJI_ESCAPE);
+	const char *end = emoji;
+	CHECK(ui_dm_read_glyph(&end).height == DM_EMOJI_HEIGHT);
+	CHECK(std::strcmp(end, "\xfc (9B?)") == 0);
+	CHECK(ui_eink_emoji_text_fit(emoji, 18, 2) == 0);
+	CHECK(ui_eink_emoji_text_fit(emoji, 17, 3) == 0);
+	CHECK(ui_eink_emoji_text_fit(emoji, 18, 3) == 3);
+	CHECK(std::strchr(view.rows[1].name, DM_EMOJI_ESCAPE) == nullptr);
+	CHECK(std::strstr(view.rows[1].name, "~ (9B?)") != nullptr);
+
+	drawn.clear();
+	ui_eink_nearby_draw(&view, 0);
+	CHECK(contains("Nearby (2) SNR (dB)"));
+	CHECK(drawn[2].x == 10 && drawn[2].y == 24 && drawn[2].value == view.rows[0].name);
+	CHECK(drawn[4].y == 42 && drawn[4].value == view.rows[1].name);
+	proportional_font = false;
 }

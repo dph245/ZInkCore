@@ -1167,6 +1167,8 @@ A one-shot timer posts the next expiry to the main thread while Nearby is
 open. Leaving stops the timer, and opening prunes expired rows before
 publishing the view. Nearby reserves one value column for the active sort and
 fits the name and any qualifier into the remaining width using the active font.
+Supported Unifont emoji in repeater names are drawn inline and clipped only at
+glyph boundaries. The heading labels are TIME, SNR (dB), RSSI (dB) and KM.
 Holding the action button for at least one second and releasing advances
 the list by one nine-row page, wrapping to the first page after the last.
 The reception age is calculated when the screen renders. Both pages reuse
@@ -1175,6 +1177,12 @@ See [ThinkNode M1 e-paper UI](THINKNODE_M1_EINK.md) for controls, reception
 evidence, refresh behavior, and the build comparison.
 
 **Companion**: Messages, Recent, Radio, Traffic, Bluetooth, WiFi (WiFi companion builds only), Advert, GPS, Buzzer (if buzzer present), Msg alerts, LEDs, Light time (if backlight present), Sensors, Offgrid, DFU (nRF52: reboot to the BLE DFU bootloader; ESP32 BLE OTA builds: open the BLE OTA window; absent elsewhere), Shutdown
+
+On the 200×200 e-paper Companion, compact page content is centered by its
+visible row count and pixel widths. The DM reader anchors the message metadata
+and text to the left below the header on every page, with the action hint at
+the bottom. Nearby anchors its list under a left-aligned heading and keeps
+the selected metric in a right-aligned column.
 
 The GPS page takes a snapshot of the confirmed fix and receiver state. The GPS
 event publishes the current state after acquisition processing and schedules
@@ -1189,10 +1197,21 @@ The Companion passes the receiver's UTC timestamp through the message
 notification. The history stores it with the sender and text. Every message
 page applies the current `tz.offset` when formatting that timestamp and
 shows `Time unavailable` if the clock was unset at reception. The reader
-wraps to the active CFB font and pages from newest to oldest. The message
-charset maps each supported emoji to one text cell. The renderer draws its
-monochrome bitmap into the shared CFB framebuffer. Unsupported characters
-appear as `?`.
+uses the same proportional 13 px Noto Sans SemiCondensed Bold bitmap font
+as the other pages of the 200×200 e-paper Companion UI. Page text alignment
+and Nearby name fitting use pixel widths. Rendering and pagination share
+the same glyph advances and available pixel width.
+
+The DM reader supports 1,391 standalone emoji with assigned glyphs in GNU
+Unifont 17.0.04, selected using Unicode 17.0 emoji properties. Emoji bitmaps
+draw in 16×16 cells with an 18-pixel advance. Each emoji uses one three-byte
+token in the DM display buffer. The wrapper and renderer consume each token
+as one glyph. Unsupported emoji and composed forms such as flags, keycaps,
+and ZWJ sequences disappear. Skin tones use the base glyph. Unsupported
+ordinary DM characters still appear as `?`. The bitmaps live in flash and
+draw into the shared CFB framebuffer. Source and license notices are in
+`helpers/ui/eink_font.LICENSE`, `helpers/ui/dm_emoji.LICENSE` and
+`helpers/ui/dm_emoji_unicode.LICENSE`.
 With the frontlight off, the Action button turns it on and leaves the current
 message and text position in place.
 The action after a DM's last screen acknowledges its local LED reminder.

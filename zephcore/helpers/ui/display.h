@@ -205,6 +205,12 @@ void mc_display_clear(void);
  * @param invert If true, draw black text on white background
  */
 void mc_display_text(int x, int y, const char *text, bool invert);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+void mc_display_emoji_text(int x, int y, const char *text);
+size_t mc_display_emoji_text_fit(const char *text, int width, size_t capacity);
+#endif
+int mc_display_text_width(const char *text);
+size_t mc_display_text_fit(const char *text, int width);
 
 /* Common RGB565 colors for optional color-capable pages. */
 #define MC_COLOR_BLACK    0x0000

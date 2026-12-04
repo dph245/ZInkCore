@@ -67,117 +67,133 @@ static uint8_t display_charset_map(uint32_t cp)
 }
 
 
-enum dm_emoji_slot {
-	MOOSE = 0x0F,
-	SMILE,
-	GRIN,
-	LAUGH,
-	WINK,
-	LOVE,
-	COOL,
-	SAD,
-	CRY,
-	ANGRY,
-	HEART,
-	THUMBS_UP,
-	THUMBS_DOWN,
-	PRAY,
-	FIRE,
-	CHECK,
-	PARTY,
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+struct emoji_range {
+	uint32_t first;
+	uint32_t last;
 };
+
+#include "dm_emoji_data.inc"
+#include "dm_emoji_unicode.inc"
+
+const uint8_t *dm_emoji_bitmap(uint16_t index)
+{
+	return index < sizeof(emoji_bitmaps) / sizeof(emoji_bitmaps[0]) ?
+		emoji_bitmaps[index] : NULL;
+}
+
+static int emoji_index(uint32_t cp)
+{
+	size_t first = 0;
+	size_t end = sizeof(emoji_codes) / sizeof(emoji_codes[0]);
+	while (first < end) {
+		size_t mid = first + (end - first) / 2;
+		if (cp == emoji_codes[mid]) {
+			return (int)mid;
+		}
+		if (cp < emoji_codes[mid]) {
+			end = mid;
+		} else {
+			first = mid + 1;
+		}
+	}
+	return -1;
+}
+
+static bool is_emoji(uint32_t cp)
+{
+	size_t first = 0;
+	size_t end = sizeof(emoji_ranges) / sizeof(emoji_ranges[0]);
+	while (first < end) {
+		size_t mid = first + (end - first) / 2;
+		if (cp < emoji_ranges[mid].first) {
+			end = mid;
+		} else if (cp > emoji_ranges[mid].last) {
+			first = mid + 1;
+		} else {
+			return true;
+		}
+	}
+	return false;
+}
+#endif
+
+/* A negative result distinguishes a stray leading byte from a broken sequence. */
+static int decode_utf8(const char *src, uint32_t *cp)
+{
+	uint8_t lead = (uint8_t)src[0];
+	int len;
+	if (lead < 0x80) {
+		*cp = lead;
+		return lead ? 1 : 0;
+	} else if ((lead & 0xE0) == 0xC0) {
+		*cp = lead & 0x1F;
+		len = 2;
+	} else if ((lead & 0xF0) == 0xE0) {
+		*cp = lead & 0x0F;
+		len = 3;
+	} else if ((lead & 0xF8) == 0xF0) {
+		*cp = lead & 0x07;
+		len = 4;
+	} else {
+		return -1;
+	}
+	for (int k = 1; k < len; k++) {
+		uint8_t byte = (uint8_t)src[k];
+		if ((byte & 0xC0) != 0x80) {
+			return 0;
+		}
+		*cp = (*cp << 6) | (byte & 0x3F);
+	}
+	return len;
+}
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
-/* Original monochrome glyphs, one MSB-first row per byte. */
-static const uint8_t emoji_bitmaps[][DM_EMOJI_HEIGHT] = {
-	[MOOSE - MOOSE] = { 0xb4, 0xfc, 0x48, 0x78, 0x48, 0x78, 0x78, 0x30 },
-	[SMILE - MOOSE] = { 0x78, 0x84, 0xb4, 0x84, 0xcc, 0xb4, 0x84, 0x78 },
-	[GRIN - MOOSE] = { 0x78, 0x84, 0xb4, 0x84, 0xfc, 0xcc, 0xb4, 0x78 },
-	[LAUGH - MOOSE] = { 0x78, 0x84, 0xcc, 0xb4, 0xfc, 0xcc, 0xb4, 0x78 },
-	[WINK - MOOSE] = { 0x78, 0x84, 0xbc, 0x84, 0xcc, 0xb4, 0x84, 0x78 },
-	[LOVE - MOOSE] = { 0x78, 0x84, 0xfc, 0xfc, 0x84, 0xcc, 0xb4, 0x78 },
-	[COOL - MOOSE] = { 0x78, 0x84, 0xfc, 0xfc, 0x84, 0x9c, 0x84, 0x78 },
-	[SAD - MOOSE] = { 0x78, 0x84, 0xb4, 0x84, 0xb4, 0xcc, 0x84, 0x78 },
-	[CRY - MOOSE] = { 0x78, 0x84, 0xb4, 0xcc, 0xcc, 0xb4, 0xb4, 0x78 },
-	[ANGRY - MOOSE] = { 0x78, 0xcc, 0xb4, 0x84, 0xb4, 0xcc, 0x84, 0x78 },
-	[HEART - MOOSE] = { 0x00, 0x48, 0xfc, 0xfc, 0xfc, 0x78, 0x30, 0x00 },
-	[THUMBS_UP - MOOSE] = { 0x20, 0x30, 0x30, 0x7c, 0xfc, 0xf8, 0xf8, 0x70 },
-	[THUMBS_DOWN - MOOSE] = { 0x70, 0xf8, 0xf8, 0xfc, 0x7c, 0x30, 0x30, 0x20 },
-	[PRAY - MOOSE] = { 0x30, 0x78, 0x78, 0x78, 0xfc, 0xfc, 0xcc, 0xcc },
-	[FIRE - MOOSE] = { 0x20, 0x34, 0x74, 0xfc, 0xec, 0xcc, 0xdc, 0x78 },
-	[CHECK - MOOSE] = { 0x00, 0x04, 0x0c, 0x98, 0xf0, 0x60, 0x00, 0x00 },
-	[PARTY - MOOSE] = { 0x48, 0x10, 0xa4, 0x00, 0x28, 0x78, 0xf0, 0xc0 },
-};
-
-const uint8_t *dm_emoji_bitmap(uint8_t slot)
+static bool emoji_modifier(uint32_t cp)
 {
-	if (slot < MOOSE || slot > PARTY) {
-		return NULL;
+	return cp == 0xFE0E || cp == 0xFE0F || (cp >= 0x1F3FB && cp <= 0x1F3FF);
+}
+
+static size_t skip_emoji_suffix(const char *text, bool *composed)
+{
+	const char *end = text;
+	uint32_t cp;
+	int len;
+	while ((len = decode_utf8(end, &cp)) > 0) {
+		if (emoji_modifier(cp)) {
+			end += len;
+		} else if (cp >= 0xE0020 && cp <= 0xE007F) {
+			*composed = true;
+			end += len;
+		} else if (cp == 0x200D) {
+			int next = decode_utf8(end + len, &cp);
+			if (next <= 0 || !is_emoji(cp)) {
+				break;
+			}
+			*composed = true;
+			end += len + next;
+		} else {
+			break;
+		}
 	}
-	return emoji_bitmaps[slot - MOOSE];
+	return end - text;
+}
+
+static size_t keycap_suffix(const char *text)
+{
+	const char *end = text;
+	if (strncmp(end, "\xef\xb8\x8f", 3) == 0) {
+		end += 3;
+	}
+	return strncmp(end, "\xe2\x83\xa3", 3) == 0 ? end - text + 3 : 0;
 }
 #endif
 
-static uint8_t dm_emoji_slot(uint32_t cp)
-{
-	switch (cp) {
-	case 0x263A:
-	case 0x1F60A:
-	case 0x1F642:
-		return SMILE;
-	case 0x1F600:
-	case 0x1F601:
-	case 0x1F603:
-	case 0x1F604:
-	case 0x1F606:
-	case 0x1F605:
-		return GRIN;
-	case 0x1F602:
-	case 0x1F923:
-		return LAUGH;
-	case 0x1F609:
-		return WINK;
-	case 0x1F60D:
-		return LOVE;
-	case 0x1F60E:
-		return COOL;
-	case 0x1F641:
-	case 0x1F614:
-		return SAD;
-	case 0x1F622:
-	case 0x1F62D:
-		return CRY;
-	case 0x1F620:
-	case 0x1F621:
-		return ANGRY;
-	case 0x2764:
-		return HEART;
-	case 0x1F44D:
-		return THUMBS_UP;
-	case 0x1F44E:
-		return THUMBS_DOWN;
-	case 0x1F64F:
-		return PRAY;
-	case 0x1F525:
-		return FIRE;
-	case 0x2705:
-	case 0x2714:
-		return CHECK;
-	case 0x1F389:
-		return PARTY;
-	case 0x1FACE:
-		return MOOSE;
-	default:
-		return 0;
-	}
-}
-
-static void utf8_convert(char *dst, const char *src, size_t dst_size, bool dm)
+static void utf8_convert(char *dst, const char *src, size_t dst_size, bool emoji, char fallback)
 {
 #ifndef CONFIG_ZEPHCORE_UI_EINK_STATUS
-	dm = false;
+	emoji = false;
 #endif
-	const char fallback = dm ? '?' : 0;
 	size_t di = 0;
 	size_t si = 0;
 
@@ -186,76 +202,76 @@ static void utf8_convert(char *dst, const char *src, size_t dst_size, bool dm)
 	}
 	while (src[si] && di < dst_size - 1) {
 		uint8_t c = (uint8_t)src[si];
-		uint32_t cp;
-		int len;
-
 		if (c < 0x80) {
-			if (fallback && c == '\r') {
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+			if (emoji && (c == '#' || c == '*' || (c >= '0' && c <= '9'))) {
+				size_t suffix = keycap_suffix(src + si + 1);
+				if (suffix) {
+					si += 1 + suffix;
+					continue;
+				}
+			}
+#endif
+			if (emoji && c == '\r') {
 				if (src[si + 1] == '\n') {
 					si++;
 					continue;
 				}
-				c = '\n';
-			} else if (fallback && c == '\t') {
+				c = fallback ? '\n' : ' ';
+			} else if (emoji && (c == '\t' || (!fallback && c == '\n'))) {
 				c = ' ';
-			} else if (fallback && ((c < ' ' && c != '\n') || c == 0x7f)) {
+			} else if (emoji && ((c < ' ' && c != '\n') || c == 0x7f)) {
 				c = fallback;
 			}
-			dst[di++] = (char)c;
-			si++;
-			continue;
-		} else if ((c & 0xE0) == 0xC0) {
-			cp = c & 0x1F;
-			len = 2;
-		} else if ((c & 0xF0) == 0xE0) {
-			cp = c & 0x0F;
-			len = 3;
-		} else if ((c & 0xF8) == 0xF0) {
-			cp = c & 0x07;
-			len = 4;
-		} else {
-			/* Not a UTF-8 lead byte: already display-encoded text
-			 * (or junk) — pass through so a second sanitizing pass
-			 * is harmless. */
-			dst[di++] = fallback ? fallback : (char)c;
+			if (c) {
+				dst[di++] = (char)c;
+			}
 			si++;
 			continue;
 		}
 
-		bool valid = true;
-		for (int k = 1; k < len; k++) {
-			if (((uint8_t)src[si + k] & 0xC0) != 0x80) {
-				valid = false;
-				break;
+		uint32_t cp;
+		int len = decode_utf8(src + si, &cp);
+		if (len < 0) {
+			if (!emoji || fallback) {
+				dst[di++] = fallback ? fallback : (char)c;
 			}
-			cp = (cp << 6) | ((uint8_t)src[si + k] & 0x3F);
+			si++;
+			continue;
 		}
-		if (dm && ((len == 2 && cp < 0x80) || (len == 3 && cp < 0x800) ||
-			   (len == 4 && cp < 0x10000) || (cp >= 0xD800 && cp <= 0xDFFF) ||
-			   cp > 0x10FFFF)) {
-			valid = false;
-		}
-		if (!valid) {
-			dst[di++] = fallback ? fallback : (char)c;
+		if (!len || (emoji && ((len == 2 && cp < 0x80) || (len == 3 && cp < 0x800) ||
+				    (len == 4 && cp < 0x10000) || (cp >= 0xD800 && cp <= 0xDFFF) ||
+				    cp > 0x10FFFF))) {
+			if (!emoji || fallback) {
+				dst[di++] = fallback ? fallback : (char)c;
+			}
 			si++;
 			continue;
 		}
 		si += len;
 
-		if (dm && (cp == 0xFE0E || cp == 0xFE0F)) {
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+		if (emoji && (emoji_modifier(cp) || cp == 0x200D || cp == 0x20E3 ||
+			   (cp >= 0xE0020 && cp <= 0xE007F))) {
 			continue;
 		}
-		if (dm && cp >= 0x1F3FB && cp <= 0x1F3FF && di > 0) {
-			uint8_t prev = (uint8_t)dst[di - 1];
-			if (prev == THUMBS_UP || prev == THUMBS_DOWN || prev == PRAY) {
-				continue;
+		if (emoji && (cp > 0xFF || strncmp(src + si, "\xef\xb8\x8f", 3) == 0) &&
+		    is_emoji(cp)) {
+			bool composed = false;
+			si += skip_emoji_suffix(src + si, &composed);
+			int index = composed ? -1 : emoji_index(cp);
+			if (index >= 0) {
+				if (dst_size - di < 4) {
+					break;
+				}
+				dst[di++] = DM_EMOJI_ESCAPE;
+				dst[di++] = 0x40 | (index >> 6);
+				dst[di++] = 0x40 | (index & 0x3f);
 			}
+			continue;
 		}
-
-		uint8_t out = dm ? dm_emoji_slot(cp) : 0;
-		if (!out) {
-			out = display_charset_map(cp);
-		}
+#endif
+		uint8_t out = display_charset_map(cp);
 		if (out || fallback) {
 			dst[di++] = out ? (char)out : fallback;
 		}
@@ -265,22 +281,19 @@ static void utf8_convert(char *dst, const char *src, size_t dst_size, bool dm)
 
 void utf8_to_display(char *dst, const char *src, size_t dst_size)
 {
-	utf8_convert(dst, src, dst_size, false);
+	utf8_convert(dst, src, dst_size, false, 0);
 }
 
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 void utf8_to_dm_display(char *dst, const char *src, size_t dst_size)
 {
-	utf8_convert(dst, src, dst_size, true);
+	utf8_convert(dst, src, dst_size, true, '?');
 }
 #endif
 
-/* Legacy entry point: transcode + trim leading spaces (names are sometimes
- * space-padded to game sort order). */
-void utf8_to_latin1(char *dst, const char *src, size_t dst_size)
+/* Names can be space-padded to game sort order. */
+static void trim_name(char *dst)
 {
-	utf8_to_display(dst, src, dst_size);
-
 	size_t start = 0;
 	while (dst[start] == ' ') {
 		start++;
@@ -289,3 +302,21 @@ void utf8_to_latin1(char *dst, const char *src, size_t dst_size)
 		memmove(dst, dst + start, strlen(dst + start) + 1);
 	}
 }
+
+void utf8_to_latin1(char *dst, const char *src, size_t dst_size)
+{
+	if (dst_size) {
+		utf8_to_display(dst, src, dst_size);
+		trim_name(dst);
+	}
+}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+void utf8_to_eink_name(char *dst, const char *src, size_t dst_size)
+{
+	if (dst_size) {
+		utf8_convert(dst, src, dst_size, true, 0);
+		trim_name(dst);
+	}
+}
+#endif
