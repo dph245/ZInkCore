@@ -457,10 +457,9 @@ void ui_show_low_battery(bool hold)
 	const char *l1 = "Low Battery";
 	const char *l2 = "Shutting Down";
 	uint16_t w  = mc_display_width();
-	uint8_t  fw = mc_display_font_width();
 	uint8_t  fh = mc_display_font_height();
-	int x1 = (fw && w) ? ((int)w - (int)strlen(l1) * fw) / 2 : 0;
-	int x2 = (fw && w) ? ((int)w - (int)strlen(l2) * fw) / 2 : 0;
+	int x1 = ((int)w - mc_display_text_width(l1)) / 2;
+	int x2 = ((int)w - mc_display_text_width(l2)) / 2;
 	if (x1 < 0) x1 = 0;
 	if (x2 < 0) x2 = 0;
 	int y1 = (int)mc_display_height() / 2 - (int)fh;

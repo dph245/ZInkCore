@@ -11,8 +11,11 @@ touch before writing code. Decisions are in `docs/adr/`.
   MeshCore interoperability, existing CLI commands, radio operation and Companion app behavior.
 - The M1 has an nRF52840, SX1262 and 200×200 monochrome SSD1681 panel. Reuse the Zephyr
   character framebuffer (CFB), frontlight, button and buzzer drivers. InkCore was a design reference.
-  Implement the UI with existing Zephyr and ZephCore interfaces. Do not import InkCore code or assets.
-  Check the provenance, license and redistribution requirements of any added asset.
+  Implement the UI with existing Zephyr and ZephCore interfaces. Do not import InkCore code.
+  InkCore assets may be reused case by case when the exact asset and any incorporated material
+  have documented provenance and licenses that permit the intended use and redistribution.
+  Record the source revision and carry the required notices and license texts in the repository
+  and with distributed firmware. Apply the same provenance and license checks to other added assets.
 - Firmware is C/C++ with Zephyr, west, CMake/Ninja, Kconfig and devicetree. The manifest
   `zephcore/west.yml` pins Zephyr and imports its modules. CI uses Zephyr SDK 1.0.1. Python powers
   the native-test harness, board manifests and release catalog. See `docs/BUILDING.md` for toolchains,

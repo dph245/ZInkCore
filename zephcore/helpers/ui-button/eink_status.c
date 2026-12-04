@@ -13,7 +13,7 @@ static void draw_row(int y, const char *label, const char *value)
 	int right = mc_display_width() - margin;
 
 	mc_display_text(margin, y, label, false);
-	mc_display_text(right - mc_display_font_width() * (int)strlen(value), y, value, false);
+	mc_display_text(right - mc_display_text_width(value), y, value, false);
 }
 
 void ui_eink_status_draw(const struct ui_state *state)

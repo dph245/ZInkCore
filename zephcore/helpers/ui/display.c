@@ -15,6 +15,9 @@
  */
 
 #include "display.h"
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+#include "eink_font.h"
+#endif
 #include "doom_game.h"
 #include "pm_sleep_guard.h"
 
@@ -750,6 +753,58 @@ void mc_display_clear(void)
 	cfb_framebuffer_clear(disp_dev, false);
 }
 
+int mc_display_text_width(const char *text)
+{
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	return ui_eink_text_width(text);
+#else
+	return font_w * (int)strlen(text);
+#endif
+}
+
+size_t mc_display_text_fit(const char *text, int width)
+{
+	if (width <= 0) {
+		return 0;
+	}
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	return ui_eink_text_fit(text, width);
+#else
+	return font_w ? MIN(strlen(text), (size_t)(width / font_w)) : 0;
+#endif
+}
+
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+static void draw_eink_text(int x, int y, const char *text, bool dm)
+{
+	int right = mc_display_width();
+	while (*text) {
+		struct ui_eink_glyph glyph = dm ? ui_dm_read_glyph(&text) :
+			ui_eink_get_glyph((uint8_t)*text++);
+		if (x + glyph.advance > right) {
+			break;
+		}
+		if (glyph.width) {
+			mc_display_xbm(x + glyph.left, y + glyph.top, glyph.bitmap,
+				       glyph.width, glyph.height);
+		}
+		x += glyph.advance;
+	}
+}
+
+void mc_display_emoji_text(int x, int y, const char *text)
+{
+	if (disp_initialized && text) {
+		draw_eink_text(x, y, text, true);
+	}
+}
+
+size_t mc_display_emoji_text_fit(const char *text, int width, size_t capacity)
+{
+	return ui_eink_emoji_text_fit(text, width, capacity);
+}
+#endif
+
 void mc_display_text(int x, int y, const char *text, bool invert)
 {
 	if (!disp_initialized || !text) {
@@ -766,7 +821,11 @@ void mc_display_text(int x, int y, const char *text, bool invert)
 		epd_hash_u32(invert ? 1u : 0u);
 		epd_hash_bytes(text, strlen(text));
 	}
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	draw_eink_text(x, y, text, false);
+#else
 	cfb_print(disp_dev, text, x + DISP_INSET, y + DISP_INSET);
+#endif
 
 	if (invert) {
 		cfb_framebuffer_invert(disp_dev);

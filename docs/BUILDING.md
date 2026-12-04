@@ -97,6 +97,19 @@ builds comes from the board manifests (`zephcore/boards/**/zephcore.yml`), and i
 own, so a local build of the same board and role is the same firmware. Release image names start with
 `zinkcore-` and include the board, role, and Git commit.
 
+### Font and Unicode notices for release files
+
+Ship the font copyright and license notices with the binaries that contain
+them. The ThinkNode M1 Companion includes the proportional Noto Sans bitmap
+font, GNU Unifont emoji glyphs and Unicode emoji property tables. See
+[`eink_font.LICENSE`](../zephcore/helpers/ui/eink_font.LICENSE),
+[`dm_emoji.LICENSE`](../zephcore/helpers/ui/dm_emoji.LICENSE) and
+[`dm_emoji_unicode.LICENSE`](../zephcore/helpers/ui/dm_emoji_unicode.LICENSE).
+The M1 builds also include the Terminus-derived CFB font covered by
+[`cfb_font_0816.LICENSE`](../zephcore/helpers/ui/cfb_font_0816.LICENSE).
+Include these notices with the M1 firmware and list the license file in the
+release checksum manifest.
+
 ## Flashing and platform notes
 
 | Platform | Flash | Worth knowing |

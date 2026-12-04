@@ -17,9 +17,10 @@
 #include "ui_pages.h"
 #include "ui_task.h"
 #include "ui_mesh_actions.h"
-#include "display.h"
+#include "page_layout.h"
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 #include "dm_history.h"
+#include "eink_font.h"
 #include "eink_status.h"
 #include "eink_nearby.h"
 #endif
@@ -70,7 +71,6 @@ LOG_MODULE_REGISTER(ui_pages, CONFIG_ZEPHCORE_BOARD_LOG_LEVEL);
 #define TOP_BAR_Y    0
 #define DOTS_Y       (FONT_H + 2)           /* just below top bar */
 #define SEP_Y        (DOTS_Y + 4)           /* below dots */
-#define MAX_CHARS    (DISP_W / (FONT_W ? FONT_W : 1))
 
 /* ---- Tiny-panel mode (e.g. 64x32 wristband OLED) ----
  * When the panel is too short for the top bar + page dots + separator, drop
@@ -123,21 +123,18 @@ static inline int ui_content_y(void)
 #define COLOR_FONT_H  mc_display_color_font_height()
 #define ACTIVITY_GRAPH_SAMPLES 16
 
-/* Vertically center `total` rows of text within the content area and
- * return the y pixel position for row `idx` (0-based).  This replaces
- * the old hand-picked offsets (CONTENT_Y+16, +28, +34, ...) that were
- * calibrated for the 6x8 font and broke when switching to 10x16.
- * Works for any font size / display resolution. */
 static inline int centered_row(int idx, int total)
 {
-	int content_h = (int)DISP_H - CONTENT_Y;
-	int used_h = total * LINE_H;
-	int top = (content_h - used_h) / 2;
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+	return ui_centered_rows_y(CONTENT_Y, DISP_H, total, LINE_H, UI_DM_FONT_HEIGHT) + idx * LINE_H;
+#else
+	return ui_centered_rows_y(CONTENT_Y, DISP_H, total, LINE_H, LINE_H) + idx * LINE_H;
+#endif
+}
 
-	if (top < 0) {
-		top = 0;
-	}
-	return CONTENT_Y + top + idx * LINE_H;
+static inline int content_start(int rows)
+{
+	return IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS) ? centered_row(0, rows) : CONTENT_Y;
 }
 
 /* ========== Global State ========== */
@@ -264,7 +261,9 @@ static void render_top_bar(void)
 	int fw = color ? COLOR_FONT_W : FONT_W;
 	char right[sizeof("00:00 Local 100%")] = "";
 	/* Reserve eight name characters and a gap even with the longest label. */
-	bool wide = DISP_W >= fw * (8 + (int)sizeof(right));
+	int longest_time = color ? fw * ((int)sizeof(right) - 1) :
+		mc_display_text_width("00:00 Local 100%");
+	bool wide = DISP_W >= 9 * fw + longest_time;
 	int pos = 0;
 
 	/* 24h clock from RTC epoch (only if time has been synced).
@@ -298,7 +297,7 @@ static void render_top_bar(void)
 				     (pct <= 30) ? UI_COLOR_WARN : UI_COLOR_OK;
 		}
 
-		right_x = DISP_W - ((int)strlen(right) * fw);
+		right_x = DISP_W - (color ? (int)strlen(right) * fw : mc_display_text_width(right));
 		if (color) {
 			mc_display_color_text(right_x, TOP_BAR_Y, right, batt_color);
 		} else {
@@ -309,15 +308,11 @@ static void render_top_bar(void)
 	/* Node name on the left, clipped to the gap before the right block
 	 * (one char-width of padding so it never touches the clock). */
 	if (state.node_name[0]) {
-		char name[16];
-		int max_chars = (right_x - fw) / fw;
-
-		if (max_chars > (int)sizeof(name) - 1) {
-			max_chars = sizeof(name) - 1;
-		}
-		if (max_chars < 0) {
-			max_chars = 0;
-		}
+		char name[sizeof(state.node_name)];
+		size_t max_chars = color ? (size_t)MAX(0, (right_x - fw) / fw) :
+			mc_display_text_fit(state.node_name, right_x - fw);
+		size_t capacity = IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS) ? sizeof(name) - 1 : 15;
+		max_chars = MIN(capacity, max_chars);
 		strncpy(name, state.node_name, max_chars);
 		name[max_chars] = '\0';
 		if (color) {
@@ -377,17 +372,6 @@ static void render_page_indicator(void)
 }
 
 /* ========== Helper: Center text ========== */
-
-static void draw_centered(int y, const char *text)
-{
-	int len = (int)strlen(text);
-	int x = (DISP_W - (len * FONT_W)) / 2;
-
-	if (x < 0) {
-		x = 0;
-	}
-	mc_display_text(x, y, text, false);
-}
 
 static void draw_centered_color(int y, const char *text, uint16_t color)
 {
@@ -643,14 +627,14 @@ static void render_tiny_title(void)
 	const char *title = tiny_page_title(ui_pages_current());
 	int rows = (state.battery_mv > 0) ? 2 : 1;
 
-	draw_centered(centered_row(0, rows), title);
+	ui_draw_centered(centered_row(0, rows), title);
 
 	if (state.battery_mv > 0) {
 		char buf[8];
 		uint8_t pct = state.battery_pct;
 
 		snprintf(buf, sizeof(buf), "%u%%", pct);
-		draw_centered(centered_row(1, rows), buf);
+		ui_draw_centered(centered_row(1, rows), buf);
 	}
 }
 
@@ -662,11 +646,6 @@ static void render_tiny_title(void)
 #ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
 static struct ui_dm_history dm_history;
 static struct k_spinlock dm_history_lock;
-
-static size_t dm_columns(void)
-{
-	return MAX_CHARS;
-}
 
 static int dm_rows(void)
 {
@@ -687,13 +666,13 @@ void ui_pages_add_dm(const char *sender, const char *text, uint32_t received_at,
 
 void ui_pages_advance_dm(void)
 {
-	size_t columns = dm_columns();
+	int width = DISP_W;
 	int rows = dm_rows();
-	if (!columns || rows <= 0) {
+	if (width <= 0 || rows <= 0) {
 		return;
 	}
 	k_spinlock_key_t key = k_spin_lock(&dm_history_lock);
-	ui_dm_advance(&dm_history, columns, rows);
+	ui_dm_advance(&dm_history, width, rows);
 	k_spin_unlock(&dm_history_lock, key);
 }
 
@@ -720,33 +699,6 @@ void ui_pages_mark_dms_read(void)
 	k_spin_unlock(&dm_history_lock, key);
 }
 
-static void draw_dm_line(int y, char *line)
-{
-	int width = FONT_W;
-	int height = FONT_H;
-	char *start = line;
-
-	for (char *p = line; *p; ++p) {
-		const uint8_t *bitmap = dm_emoji_bitmap((uint8_t)*p);
-		if (!bitmap) {
-			continue;
-		}
-		if (p != start) {
-			char slot = *p;
-			*p = '\0';
-			mc_display_text((start - line) * width, y, start, false);
-			*p = slot;
-		}
-		mc_display_xbm((p - line) * width + (width - DM_EMOJI_WIDTH) / 2,
-			       y + (height - DM_EMOJI_HEIGHT) / 2, bitmap,
-			       DM_EMOJI_WIDTH, DM_EMOJI_HEIGHT);
-		start = p + 1;
-	}
-	if (*start) {
-		mc_display_text((start - line) * width, y, start, false);
-	}
-}
-
 static void render_eink_messages(void)
 {
 	struct ui_dm_message message;
@@ -763,55 +715,54 @@ static void render_eink_messages(void)
 	k_spin_unlock(&dm_history_lock, key);
 
 	char line[sizeof(message.text)];
-	int y = CONTENT_Y;
 	if (!selected) {
 		snprintf(line, sizeof(line), "DM history: %u", count);
-		draw_centered(centered_row(0, 6), line);
+		ui_draw_centered(centered_row(0, 6), line);
 		if (state.app_connected) {
 			snprintf(line, sizeof(line), "Connected: %s", link_label());
 		} else {
 			snprintf(line, sizeof(line), "Waiting for app");
 		}
-		draw_centered(centered_row(1, 6), line);
+		ui_draw_centered(centered_row(1, 6), line);
 		snprintf(line, sizeof(line), "App queue: %u", state.msg_count);
-		draw_centered(centered_row(2, 6), line);
+		ui_draw_centered(centered_row(2, 6), line);
 		snprintf(line, sizeof(line), "Offgrid: %s", state.offgrid_enabled ? "ON" : "OFF");
-		draw_centered(centered_row(3, 6), line);
+		ui_draw_centered(centered_row(3, 6), line);
 		uint32_t up_s = (uint32_t)(k_uptime_get() / 1000);
 		snprintf(line, sizeof(line), "Up: %ud %uh %um",
 			 up_s / 86400, (up_s % 86400) / 3600, (up_s % 3600) / 60);
-		draw_centered(centered_row(4, 6), line);
+		ui_draw_centered(centered_row(4, 6), line);
 		if (count) {
-			draw_centered(centered_row(5, 6), UI_PRESS " to read DMs");
+			ui_draw_centered(centered_row(5, 6), UI_PRESS " to read DMs");
 		}
 		return;
 	}
 
+	int y = CONTENT_Y;
 	snprintf(line, sizeof(line), "DM %u/%u", position, count);
 	mc_display_text(0, y, line, false);
 	y += LINE_H;
-	snprintf(line, sizeof(line), "%.*s", (int)dm_columns(), message.sender);
-	mc_display_text(0, y, line, false);
+	mc_display_text(0, y, message.sender, false);
 	y += LINE_H;
 	ui_dm_format_received(line, sizeof(line), message.received_at, state.tz_offset_min);
 	mc_display_text(0, y, line, false);
 	y += LINE_H;
 
 	const char *next = message.text + offset;
-	size_t columns = dm_columns();
+	size_t width = DISP_W;
 	int rows = dm_rows();
 	for (int row = 0; row < rows && *next; row++) {
 		size_t length;
 		const char *start = next;
-		next = ui_dm_next_line(start, columns, &length);
+		next = ui_dm_next_line(start, width, &length);
 		memcpy(line, start, length);
 		line[length] = '\0';
-		draw_dm_line(y, line);
+		mc_display_emoji_text(0, y, line);
 		y += LINE_H;
 	}
 	const char *action = *next ? "O: More" :
 		position < count ? "O: Next DM" : "O: Done";
-	mc_display_text(0, DISP_H - FONT_H - 1, action, false);
+	mc_display_text(0, DISP_H - UI_DM_FONT_HEIGHT - 1, action, false);
 }
 #endif
 
@@ -825,41 +776,41 @@ static void render_messages_mono(void)
 
 	if (ui_tiny()) {
 		snprintf(buf, sizeof(buf), "MSG:%u", state.msg_count);
-		draw_centered(centered_row(0, 3), buf);
+		ui_draw_centered(centered_row(0, 3), buf);
 		if (state.app_connected) {
 			snprintf(buf, sizeof(buf), "%s:conn", link_label());
 		} else {
 			snprintf(buf, sizeof(buf), "BLE:%s",
 				 state.ble_enabled ? "adv" : "off");
 		}
-		draw_centered(centered_row(1, 3), buf);
+		ui_draw_centered(centered_row(1, 3), buf);
 
 		uint32_t up_s = (uint32_t)(k_uptime_get() / 1000);
 
 		snprintf(buf, sizeof(buf), "%uh%02um",
 			 (up_s % 86400) / 3600, (up_s % 3600) / 60);
-		draw_centered(centered_row(2, 3), buf);
+		ui_draw_centered(centered_row(2, 3), buf);
 		return;
 	}
 
 	snprintf(buf, sizeof(buf), "MSG: %u", state.msg_count);
-	draw_centered(centered_row(0, 4), buf);
+	ui_draw_centered(centered_row(0, 4), buf);
 
 	if (state.app_connected) {
 		snprintf(buf, sizeof(buf), "< Connected: %s >", link_label());
-		draw_centered(centered_row(1, 4), buf);
+		ui_draw_centered(centered_row(1, 4), buf);
 	} else {
-		draw_centered(centered_row(1, 4), "Waiting for app...");
+		ui_draw_centered(centered_row(1, 4), "Waiting for app...");
 	}
 
 	snprintf(buf, sizeof(buf), "Offgrid: %s",
 		 state.offgrid_enabled ? "ON" : "OFF");
-	draw_centered(centered_row(2, 4), buf);
+	ui_draw_centered(centered_row(2, 4), buf);
 
 	uint32_t up_s = (uint32_t)(k_uptime_get() / 1000);
 	snprintf(buf, sizeof(buf), "Up: %ud %uh %um",
 		 up_s / 86400, (up_s % 86400) / 3600, (up_s % 3600) / 60);
-	draw_centered(centered_row(3, 4), buf);
+	ui_draw_centered(centered_row(3, 4), buf);
 #endif
 }
 
@@ -964,14 +915,15 @@ static void render_recent(void)
 			draw_centered_color(centered_row(0, 1), "no contacts heard",
 					    UI_COLOR_DISABLED);
 		} else {
-			draw_centered(centered_row(0, 1), "(no contacts heard)");
+			ui_draw_centered(centered_row(0, 1), "(no contacts heard)");
 		}
 		return;
 	}
 
-	int y = CONTENT_Y;
+	int rows = MIN(state.recent_count, 4);
+	int y = content_start(rows);
 
-	for (int i = 0; i < state.recent_count && i < 4; i++) {
+	for (int i = 0; i < rows; i++) {
 		/* age_s is recomputed from RTC timestamps each housekeeping
 		 * cycle (~5s), so it's always fresh and monotonic. */
 		uint32_t age_s = state.recent[i].age_s;
@@ -989,11 +941,6 @@ static void render_recent(void)
 			snprintf(time_str, sizeof(time_str), "%ud", age_s / 86400);
 		}
 
-		/* Name left-aligned, time right-aligned */
-		char buf[24];
-
-		snprintf(buf, sizeof(buf), "%-13s %s",
-			 state.recent[i].name, time_str);
 		if (mc_display_has_color()) {
 			uint16_t age_color = (age_s < 300) ? UI_COLOR_OK :
 					     (age_s < 3600) ? UI_COLOR_WARN
@@ -1004,7 +951,16 @@ static void render_recent(void)
 			mc_display_color_text(DISP_W - color_text_width(time_str),
 					      y, time_str, age_color);
 		} else {
-			mc_display_text(0, y, buf, false);
+#ifdef CONFIG_ZEPHCORE_UI_EINK_STATUS
+			char buf[sizeof(state.recent[i].name) + sizeof(time_str) + 1];
+			int age_width = mc_display_text_width(time_str) + mc_display_text_width("  ");
+			size_t name_len = mc_display_text_fit(state.recent[i].name, DISP_W - age_width);
+			snprintf(buf, sizeof(buf), "%.*s  %s", (int)name_len, state.recent[i].name, time_str);
+#else
+			char buf[24];
+			snprintf(buf, sizeof(buf), "%-13s %s", state.recent[i].name, time_str);
+#endif
+			ui_draw_content_line(y, buf);
 		}
 		y += LINE_H;
 	}
@@ -1013,7 +969,7 @@ static void render_recent(void)
 static void render_radio_mono(void)
 {
 	char buf[32];
-	int y = CONTENT_Y;
+	int y = content_start(4);
 	uint32_t freq_mhz = state.lora_freq_hz / 1000000;
 	uint32_t freq_frac = (state.lora_freq_hz % 1000000 + 500) / 1000;
 	uint16_t bw_int = state.lora_bw_khz_x10 / 10;
@@ -1023,11 +979,11 @@ static void render_radio_mono(void)
 
 	if (ui_tiny()) {
 		snprintf(buf, sizeof(buf), "%u.%uM", freq_mhz, freq_frac / 100);
-		draw_centered(centered_row(0, 3), buf);
+		ui_draw_centered(centered_row(0, 3), buf);
 		snprintf(buf, sizeof(buf), "SF%u BW%u", state.lora_sf, bw_int);
-		draw_centered(centered_row(1, 3), buf);
+		ui_draw_centered(centered_row(1, 3), buf);
 		snprintf(buf, sizeof(buf), "P%d %s", state.lora_tx_power, rx_mode);
-		draw_centered(centered_row(2, 3), buf);
+		ui_draw_centered(centered_row(2, 3), buf);
 		return;
 	}
 
@@ -1038,18 +994,18 @@ static void render_radio_mono(void)
 		snprintf(buf, sizeof(buf), "%u.%03u BW%u",
 			 freq_mhz, freq_frac, bw_int);
 	}
-	mc_display_text(0, y, buf, false);
+	ui_draw_content_line(y, buf);
 	y += LINE_H;
 
 	snprintf(buf, sizeof(buf), "SF%u CR%u SW%02X P%u",
 		 state.lora_sf, state.lora_cr, state.lora_sync_word,
 		 state.lora_preamble_len);
-	mc_display_text(0, y, buf, false);
+	ui_draw_content_line(y, buf);
 	y += LINE_H;
 
 	snprintf(buf, sizeof(buf), "TX:%ddBm %s/%s",
 		 state.lora_tx_power, packet_state, rx_mode);
-	mc_display_text(0, y, buf, false);
+	ui_draw_content_line(y, buf);
 	y += LINE_H;
 
 	snprintf(buf, sizeof(buf), "NF%d R%lu T%lu E%lu",
@@ -1057,7 +1013,7 @@ static void render_radio_mono(void)
 		 (unsigned long)state.lora_packets_rx,
 		 (unsigned long)state.lora_packets_tx,
 		 (unsigned long)state.lora_packets_err);
-	mc_display_text(0, y, buf, false);
+	ui_draw_content_line(y, buf);
 }
 
 #if MC_DISPLAY_COLOR_PANEL
@@ -1151,22 +1107,22 @@ static void render_traffic_mono(void)
 	char tx_count[6];
 	char err_count[6];
 	char buf[32];
-	int y = CONTENT_Y;
+	int y = content_start(state.lora_packets_err ? 3 : 2);
 
 	fmt_compact_count(rx_count, sizeof(rx_count), state.lora_packets_rx);
 	fmt_compact_count(tx_count, sizeof(tx_count), state.lora_packets_tx);
 	fmt_compact_count(err_count, sizeof(err_count), state.lora_packets_err);
 
-	draw_centered(y, "Traffic");
+	ui_draw_centered(y, "Traffic");
 	y += LINE_H;
 
 	snprintf(buf, sizeof(buf), "RX:%s TX:%s", rx_count, tx_count);
-	mc_display_text(0, y, buf, false);
+	ui_draw_content_line(y, buf);
 	y += LINE_H;
 
 	if (state.lora_packets_err > 0) {
 		snprintf(buf, sizeof(buf), "ERR:%s", err_count);
-		mc_display_text(0, y, buf, false);
+		ui_draw_content_line(y, buf);
 	}
 }
 
@@ -1228,17 +1184,17 @@ static void render_traffic(void)
 static void render_bluetooth_mono(void)
 {
 	if (!state.ble_enabled) {
-		draw_centered(centered_row(0, 2), "BLE: OFF");
-		draw_centered(centered_row(1, 2), UI_PRESS " to Enable");
+		ui_draw_centered(centered_row(0, 2), "BLE: OFF");
+		ui_draw_centered(centered_row(1, 2), UI_PRESS " to Enable");
 		return;
 	}
 
 	if (ble_link_up()) {
-		draw_centered(centered_row(0, 2), "BLE: Connected");
-		draw_centered(centered_row(1, 2), UI_PRESS " to Disable");
+		ui_draw_centered(centered_row(0, 2), "BLE: Connected");
+		ui_draw_centered(centered_row(1, 2), UI_PRESS " to Disable");
 	} else {
-		draw_centered(centered_row(0, 2), "BLE: Advertising");
-		draw_centered(centered_row(1, 2), UI_PRESS " to Disable");
+		ui_draw_centered(centered_row(0, 2), "BLE: Advertising");
+		ui_draw_centered(centered_row(1, 2), UI_PRESS " to Disable");
 	}
 }
 
@@ -1280,21 +1236,21 @@ static void render_wifi_mono(void)
 	char buf[24];
 
 	if (state.wifi_state == UI_WIFI_OFF) {
-		draw_centered(centered_row(0, 2), "WiFi: OFF");
-		draw_centered(centered_row(1, 2), "Set up via CLI");
+		ui_draw_centered(centered_row(0, 2), "WiFi: OFF");
+		ui_draw_centered(centered_row(1, 2), "Set up via CLI");
 		return;
 	}
 	if (state.wifi_state == UI_WIFI_JOINING) {
-		draw_centered(centered_row(0, 2), "WiFi: Joining");
-		draw_centered(centered_row(1, 2), state.wifi_ssid);
+		ui_draw_centered(centered_row(0, 2), "WiFi: Joining");
+		ui_draw_centered(centered_row(1, 2), state.wifi_ssid);
 		return;
 	}
 
-	draw_centered(centered_row(0, 4), state.wifi_ssid);
-	draw_centered(centered_row(1, 4), state.wifi_ip);
+	ui_draw_centered(centered_row(0, 4), state.wifi_ssid);
+	ui_draw_centered(centered_row(1, 4), state.wifi_ip);
 	snprintf(buf, sizeof(buf), "Port %u", state.wifi_port);
-	draw_centered(centered_row(2, 4), buf);
-	draw_centered(centered_row(3, 4),
+	ui_draw_centered(centered_row(2, 4), buf);
+	ui_draw_centered(centered_row(3, 4),
 		      (state.link_transports & UI_LINK_TCP) ? "App connected"
 							    : "No app");
 }
@@ -1355,19 +1311,19 @@ static void render_advert_mono(void)
 	bool just_sent = (state.advert_sent_time > 0 &&
 			  (now - state.advert_sent_time) < 2000);
 
-	draw_centered(centered_row(0, 3), "Send Zero-Hop Advert");
+	ui_draw_centered(centered_row(0, 3), "Send Zero-Hop Advert");
 
 	if (just_sent) {
 		if (state.advert_was_flood) {
-			draw_centered(centered_row(1, 3), ">> Flood Sent! <<");
+			ui_draw_centered(centered_row(1, 3), ">> Flood Sent! <<");
 		} else {
-			draw_centered(centered_row(1, 3), ">>> Sent! <<<");
+			ui_draw_centered(centered_row(1, 3), ">>> Sent! <<<");
 		}
 	} else {
-		draw_centered(centered_row(1, 3), UI_PRESS " to Send");
+		ui_draw_centered(centered_row(1, 3), UI_PRESS " to Send");
 	}
 
-	draw_centered(centered_row(2, 3), IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS) ?
+	ui_draw_centered(centered_row(2, 3), IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS) ?
 		      "Press O twice: flood" : "(2x Press: Flood)");
 }
 
@@ -1423,30 +1379,31 @@ static void render_gps(void)
 	char buf[32];
 	int y = CONTENT_Y;
 	bool color = mc_display_has_color();
+	bool eink = IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS);
 	struct ui_gps_page gps;
 
 	ui_gps_page_snapshot(&gps);
 
 	if (ui_tiny()) {
 		if (!gps.available) {
-			draw_centered(centered_row(0, 1), "No GPS");
+			ui_draw_centered(centered_row(0, 1), "No GPS");
 		} else if (!gps.enabled) {
-			draw_centered(centered_row(0, 1), "GPS off");
+			ui_draw_centered(centered_row(0, 1), "GPS off");
 		} else if (gps.activity == 2) {
 			snprintf(buf, sizeof(buf), "Sats:%u", gps.satellites);
-			draw_centered(centered_row(0, 2), "Searching");
-			draw_centered(centered_row(1, 2), buf);
+			ui_draw_centered(centered_row(0, 2), "Searching");
+			ui_draw_centered(centered_row(1, 2), buf);
 		} else if (gps.activity == 1) {
-			draw_centered(centered_row(0, 2), "Standby");
+			ui_draw_centered(centered_row(0, 2), "Standby");
 			if (gps.last_fix_age_s != UINT32_MAX) {
 				char tb[12];
 
 				fmt_duration(tb, sizeof(tb), gps.last_fix_age_s);
 				snprintf(buf, sizeof(buf), "fix %s", tb);
-				draw_centered(centered_row(1, 2), buf);
+				ui_draw_centered(centered_row(1, 2), buf);
 			}
 		} else {
-			draw_centered(centered_row(0, 1), "GPS off");
+			ui_draw_centered(centered_row(0, 1), "GPS off");
 		}
 		return;
 	}
@@ -1457,34 +1414,40 @@ static void render_gps(void)
 			draw_badge(0, y, "GPS", UI_COLOR_DISABLED);
 			mc_display_color_text(32, y, "not detected", UI_COLOR_DISABLED);
 		} else {
-			mc_display_text(0, y, "GPS: not detected", false);
+			ui_draw_content_line(content_start(1), "GPS: not detected");
 		}
 		return;
 	}
 
-	/* GPS enabled/disabled state */
-	snprintf(buf, sizeof(buf), "GPS: %s",
-		 gps.enabled ? "on" : "off");
-	if (color) {
-		draw_badge(0, y, "GPS", gps.enabled ? UI_COLOR_OK
-							    : UI_COLOR_DISABLED);
-		mc_display_color_text(32, y, gps.enabled ? "on" : "off",
-				      gps.enabled ? UI_COLOR_OK
-							: UI_COLOR_DISABLED);
-	} else {
-		mc_display_text(0, y, buf, false);
-	}
-	y += LINE_H;
-
 	int details_y = CONTENT_Y + 4 * LINE_H;
 	bool show_details = gps.last_fix_age_s != UINT32_MAX && mc_display_is_epd() &&
-			    MAX_CHARS >= 16 && details_y + 4 * LINE_H <= DISP_H;
+			    DISP_W >= mc_display_text_width("8888888888888888") &&
+			    details_y + 4 * LINE_H <= DISP_H;
+
+	if (eink) {
+		bool extra_line = gps.enabled ?
+			gps.activity == 2 || (gps.activity == 1 && gps.next_search_s > 0) : show_details;
+		int rows = 2 + extra_line;
+		y = centered_row(0, rows + (show_details ? 4 : 0));
+		details_y = y + rows * LINE_H;
+	}
+
+	/* GPS enabled/disabled state */
+	snprintf(buf, sizeof(buf), "GPS: %s", gps.enabled ? "on" : "off");
+	if (color) {
+		draw_badge(0, y, "GPS", gps.enabled ? UI_COLOR_OK : UI_COLOR_DISABLED);
+		mc_display_color_text(32, y, gps.enabled ? "on" : "off",
+				      gps.enabled ? UI_COLOR_OK : UI_COLOR_DISABLED);
+	} else {
+		ui_draw_content_line(y, buf);
+	}
+	y += LINE_H;
 
 	if (!gps.enabled) {
 		if (color) {
 			draw_centered_color(y + 8, "Press to enable", UI_COLOR_VALUE);
 		} else {
-			draw_centered(y + 8, UI_PRESS " to Enable");
+			ui_draw_centered(y + (eink ? 0 : 8), UI_PRESS " to Enable");
 		}
 
 		if (show_details) {
@@ -1492,7 +1455,7 @@ static void render_gps(void)
 
 			fmt_duration(tbuf, sizeof(tbuf), gps.last_fix_age_s);
 			snprintf(buf, sizeof(buf), "Last fix: %s ago", tbuf);
-			mc_display_text(0, y + 2 * LINE_H, buf, false);
+			ui_draw_content_line(y + (eink ? 1 : 2) * LINE_H, buf);
 		}
 	} else if (gps.activity == 2) {
 		/* ACQUIRING — actively searching for satellites */
@@ -1501,7 +1464,7 @@ static void render_gps(void)
 		if (color) {
 			draw_color_segments(y, "SAT ", buf, UI_COLOR_WARN);
 		} else {
-			mc_display_text(0, y, buf, false);
+			ui_draw_content_line(y, buf);
 		}
 		y += LINE_H;
 
@@ -1514,13 +1477,13 @@ static void render_gps(void)
 			if (color) {
 				draw_color_segments(y, "FIX ", buf, UI_COLOR_VALUE);
 			} else {
-				mc_display_text(0, y, buf, false);
+				ui_draw_content_line(y, buf);
 			}
 		} else {
 			if (color) {
 				mc_display_color_text(0, y, "No fix yet", UI_COLOR_WARN);
 			} else {
-				mc_display_text(0, y, "No fix yet", false);
+				ui_draw_content_line(y, "No fix yet");
 			}
 		}
 	} else if (gps.activity == 1) {
@@ -1533,14 +1496,14 @@ static void render_gps(void)
 			if (color) {
 				draw_color_segments(y, "FIX ", buf, UI_COLOR_VALUE);
 			} else {
-				mc_display_text(0, y, buf, false);
+				ui_draw_content_line(y, buf);
 			}
 			y += LINE_H;
 		} else {
 			if (color) {
 				mc_display_color_text(0, y, "No fix yet", UI_COLOR_WARN);
 			} else {
-				mc_display_text(0, y, "No fix yet", false);
+				ui_draw_content_line(y, "No fix yet");
 			}
 			y += LINE_H;
 		}
@@ -1553,7 +1516,7 @@ static void render_gps(void)
 			if (color) {
 				draw_color_segments(y, "NEXT ", buf, UI_COLOR_LABEL);
 			} else {
-				mc_display_text(0, y, buf, false);
+				ui_draw_content_line(y, buf);
 			}
 		}
 	} else {
@@ -1561,7 +1524,7 @@ static void render_gps(void)
 		if (color) {
 			mc_display_color_text(0, y, "GPS off", UI_COLOR_DISABLED);
 		} else {
-			mc_display_text(0, y, "GPS off", false);
+			ui_draw_content_line(y, "GPS off");
 		}
 	}
 	if (show_details) {
@@ -1572,41 +1535,41 @@ static void render_gps(void)
 static void render_buzzer(void)
 {
 	char buf[24];
-	int y = CONTENT_Y;
+	int y = content_start(2);
 
 	uint8_t next = zephcore_buzzer_next_mode(state.buzzer_mode);
 
 	snprintf(buf, sizeof(buf), "Alert: %s",
 		 zephcore_buzzer_mode_name(state.buzzer_mode));
-	mc_display_text(0, y, buf, false);
+	ui_draw_content_line(y, buf);
 	y += LINE_H;
 
 	snprintf(buf, sizeof(buf), UI_PRESS " for %s", zephcore_buzzer_mode_name(next));
-	draw_centered(y + 8, buf);
+	ui_draw_centered(y + (IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS) ? 0 : 8), buf);
 }
 
 #ifdef CONFIG_ZEPHCORE_ROLE_COMPANION
 static void render_message_alerts(void)
 {
 	bool dm_only = ui_message_alert_dm_only();
-	mc_display_text(0, CONTENT_Y, "Msg alerts", false);
-	mc_display_text(0, CONTENT_Y + LINE_H,
-			dm_only ? "DM only" : (ui_tiny() ? "DM+groups" : "DM + groups"), false);
-	mc_display_text(0, CONTENT_Y + 2 * LINE_H, ui_tiny() ? "Press" : UI_PRESS " to change", false);
+	int y = content_start(3);
+	ui_draw_content_line(y, "Msg alerts");
+	ui_draw_content_line(y + LINE_H, dm_only ? "DM only" : (ui_tiny() ? "DM+groups" : "DM + groups"));
+	ui_draw_content_line(y + 2 * LINE_H, ui_tiny() ? "Press" : UI_PRESS " to change");
 }
 #endif
 
 static void render_leds_mono(void)
 {
 	char buf[24];
-	int y = CONTENT_Y;
+	int y = content_start(2);
 
 	snprintf(buf, sizeof(buf), "LEDs: %s",
 		 state.leds_disabled ? "off" : "on");
-	mc_display_text(0, y, buf, false);
+	ui_draw_content_line(y, buf);
 	y += LINE_H;
 
-	draw_centered(y + 8,
+	ui_draw_centered(y + (IS_ENABLED(CONFIG_ZEPHCORE_UI_EINK_STATUS) ? 0 : 8),
 			  state.leds_disabled ? UI_PRESS " to Enable" : UI_PRESS " to Disable");
 }
 
@@ -1645,14 +1608,13 @@ static void render_light_time(void)
 	char buf[24];
 
 	snprintf(buf, sizeof(buf), "Light: %u s", state.screen_off_secs);
-	draw_centered(centered_row(0, 2), buf);
-	draw_centered(centered_row(1, 2), UI_PRESS " to change");
+	ui_draw_centered(centered_row(0, 2), buf);
+	ui_draw_centered(centered_row(1, 2), UI_PRESS " to change");
 }
 
 static void render_sensors(void)
 {
 	char buf[24];
-	int y = CONTENT_Y;
 	bool color = mc_display_has_color();
 
 	/* Lazy read: only fetch sensors when the user is actually looking at
@@ -1660,6 +1622,8 @@ static void render_sensors(void)
 	 * events), so this never fires periodically when idle. */
 	struct env_data edata;
 	bool have_env = env_sensors_available() && env_sensors_read(&edata) == 0;
+	int rows = 1 + (have_env ? edata.has_temperature + edata.has_pressure + edata.has_humidity : 0);
+	int y = content_start(rows);
 
 	if (have_env && edata.has_temperature) {
 		int16_t t10 = (int16_t)(edata.temperature_c * 10);
@@ -1668,7 +1632,7 @@ static void render_sensors(void)
 		if (color) {
 			draw_color_segments(y, "TMP ", buf, UI_COLOR_VALUE);
 		} else {
-			mc_display_text(0, y, buf, false);
+			ui_draw_content_line(y, buf);
 		}
 		y += LINE_H;
 	}
@@ -1679,7 +1643,7 @@ static void render_sensors(void)
 		if (color) {
 			draw_color_segments(y, "BAR ", buf, UI_COLOR_VALUE);
 		} else {
-			mc_display_text(0, y, buf, false);
+			ui_draw_content_line(y, buf);
 		}
 		y += LINE_H;
 	}
@@ -1691,7 +1655,7 @@ static void render_sensors(void)
 		if (color) {
 			draw_color_segments(y, "HUM ", buf, UI_COLOR_VALUE);
 		} else {
-			mc_display_text(0, y, buf, false);
+			ui_draw_content_line(y, buf);
 		}
 		y += LINE_H;
 	}
@@ -1709,7 +1673,7 @@ static void render_sensors(void)
 		draw_color_segments(y, "BAT ", buf, batt_color);
 		draw_metric_bar(DISP_W - 44, y + 2, 42, 5, pct, 100, batt_color);
 	} else {
-		mc_display_text(0, y, buf, false);
+		ui_draw_content_line(y, buf);
 	}
 }
 
@@ -1717,16 +1681,16 @@ static void render_offgrid_mono(void)
 {
 	char buf[24];
 
-	draw_centered(centered_row(0, 3), "Offgrid Mode");
+	ui_draw_centered(centered_row(0, 3), "Offgrid Mode");
 
 	snprintf(buf, sizeof(buf), "Status: %s",
 		 state.offgrid_enabled ? "ON" : "OFF");
-	draw_centered(centered_row(1, 3), buf);
+	ui_draw_centered(centered_row(1, 3), buf);
 
 	if (state.offgrid_confirm_time != 0) {
-		draw_centered(centered_row(2, 3), UI_PRESS " to confirm");
+		ui_draw_centered(centered_row(2, 3), UI_PRESS " to confirm");
 	} else {
-		draw_centered(centered_row(2, 3),
+		ui_draw_centered(centered_row(2, 3),
 				  state.offgrid_enabled ? UI_PRESS " to Disable" :
 				  mesh_offgrid_available() ? UI_PRESS " to Enable"
 							   : "Not on this band");
@@ -1784,13 +1748,13 @@ static void render_offgrid(void)
 
 static void render_dfu_mono(void)
 {
-	draw_centered(centered_row(0, 2), DFU_PAGE_TITLE);
+	ui_draw_centered(centered_row(0, 2), DFU_PAGE_TITLE);
 	if (mesh_ble_ota_remaining_s() > 0) {
-		draw_centered(centered_row(1, 2), "Window open");
+		ui_draw_centered(centered_row(1, 2), "Window open");
 	} else if (state.dfu_confirm_time != 0) {
-		draw_centered(centered_row(1, 2), UI_PRESS " to confirm");
+		ui_draw_centered(centered_row(1, 2), UI_PRESS " to confirm");
 	} else {
-		draw_centered(centered_row(1, 2), UI_PRESS " to Run");
+		ui_draw_centered(centered_row(1, 2), UI_PRESS " to Run");
 	}
 }
 
@@ -1834,11 +1798,11 @@ static void render_dfu(void)
 
 static void render_shutdown_mono(void)
 {
-	draw_centered(centered_row(0, 2), "Power Off");
+	ui_draw_centered(centered_row(0, 2), "Power Off");
 	if (state.shutdown_confirm_time != 0) {
-		draw_centered(centered_row(1, 2), UI_PRESS " to confirm");
+		ui_draw_centered(centered_row(1, 2), UI_PRESS " to confirm");
 	} else {
-		draw_centered(centered_row(1, 2), UI_PRESS " to Run");
+		ui_draw_centered(centered_row(1, 2), UI_PRESS " to Run");
 	}
 }
 
@@ -1887,7 +1851,7 @@ static void render_status(void)
 
 		snprintf(buf, sizeof(buf), "Up %ud%02uh",
 			 up_s / 86400, (up_s % 86400) / 3600);
-		draw_centered(centered_row(0, 3), buf);
+		ui_draw_centered(centered_row(0, 3), buf);
 
 		if (state.rtc_epoch > 1735689600) {
 			uint32_t ds = local_epoch() % 86400;
@@ -1898,13 +1862,13 @@ static void render_status(void)
 		} else {
 			snprintf(buf, sizeof(buf), "no time");
 		}
-		draw_centered(centered_row(1, 3), buf);
+		ui_draw_centered(centered_row(1, 3), buf);
 
 		if (state.battery_mv > 0) {
 			uint8_t pct = state.battery_pct;
 
 			snprintf(buf, sizeof(buf), "Batt %u%%", pct);
-			draw_centered(centered_row(2, 3), buf);
+			ui_draw_centered(centered_row(2, 3), buf);
 		}
 		return;
 	}
@@ -1914,7 +1878,7 @@ static void render_status(void)
 		draw_badge(0, y, "MODE", UI_COLOR_ACTIVE);
 		mc_display_color_text(38, y, "repeater", UI_COLOR_VALUE);
 	} else {
-		draw_centered(y, "REPEATER");
+		ui_draw_centered(y, "REPEATER");
 	}
 	y += LINE_H;
 
@@ -2082,12 +2046,12 @@ void ui_pages_render_splash(void)
 	y += logo_h + LINE_H;
 
 	/* "MeshCore on Zephyr" centered below logo */
-	draw_centered(y, "MeshCore on Zephyr");
+	ui_draw_centered(y, "MeshCore on Zephyr");
 	y += LINE_H * 2;
 
 	/* Build date centered below (format: "2026 Feb 15") */
 #ifdef FIRMWARE_BUILD_DATE
-	draw_centered(y, FIRMWARE_BUILD_DATE);
+	ui_draw_centered(y, FIRMWARE_BUILD_DATE);
 #endif
 
 	mc_display_finalize();

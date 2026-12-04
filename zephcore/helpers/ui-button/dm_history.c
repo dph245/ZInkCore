@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "dm_history.h"
+#include "eink_font.h"
 
 #include <stdio.h>
 #include <time.h>
@@ -22,26 +23,33 @@ void ui_dm_format_received(char *text, size_t size, uint32_t received_at, int16_
 		 date.tm_mday, date.tm_mon + 1, date.tm_year + 1900, date.tm_hour, date.tm_min);
 }
 
-const char *ui_dm_next_line(const char *text, size_t columns, size_t *length)
+const char *ui_dm_next_line(const char *text, size_t width, size_t *length)
 {
-	size_t end = 0;
-	size_t space = 0;
+	const char *end = text;
+	const char *space = text;
+	size_t pixels = 0;
 
-	while (end < columns && text[end] && text[end] != '\n') {
-		if (text[end] == ' ') {
+	while (*end && *end != '\n') {
+		const char *next = end;
+		size_t advance = ui_dm_read_glyph(&next).advance;
+		if (end != text && pixels + advance > width) {
+			break;
+		}
+		if (*end == ' ') {
 			space = end;
 		}
-		end++;
+		pixels += advance;
+		end = next;
 	}
-	*length = end;
-	if (text[end] == '\n' || (end == columns && text[end] == ' ')) {
-		return text + end + 1;
+	*length = end - text;
+	if (*end == '\n' || *end == ' ') {
+		return end + 1;
 	}
-	if (text[end] && space > 0) {
-		*length = space;
-		return text + space + 1;
+	if (*end && space != text) {
+		*length = space - text;
+		return space + 1;
 	}
-	return text + end;
+	return end;
 }
 
 void ui_dm_add(struct ui_dm_history *history, const struct ui_dm_message *message)
@@ -64,7 +72,7 @@ void ui_dm_open_latest(struct ui_dm_history *history)
 	history->offset = 0;
 }
 
-void ui_dm_advance(struct ui_dm_history *history, size_t columns, size_t rows)
+void ui_dm_advance(struct ui_dm_history *history, size_t width, size_t rows)
 {
 	if (!history->selected) {
 		ui_dm_open_latest(history);
@@ -75,7 +83,7 @@ void ui_dm_advance(struct ui_dm_history *history, size_t columns, size_t rows)
 	size_t length;
 
 	for (size_t row = 0; row < rows && *next; row++) {
-		next = ui_dm_next_line(next, columns, &length);
+		next = ui_dm_next_line(next, width, &length);
 	}
 	if (*next) {
 		history->offset = next - message->text;

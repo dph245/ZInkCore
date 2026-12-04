@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { LEFT_MARGIN = 10 };
+enum { LEFT_MARGIN = 10, BODY_TOP = 24, FOOTER_Y = 184, ROW_PITCH = 18 };
 
 static int64_t reception_value(const struct ui_nearby_reception *reception, enum ui_nearby_sort sort)
 {
@@ -31,21 +31,23 @@ static unsigned int page_count(unsigned int total)
 	return (total + UI_NEARBY_ROWS - 1) / UI_NEARBY_ROWS;
 }
 
-static void format_label(char *label, size_t width, const char *name, const char *qualifier)
+static void format_label(char *label, size_t size, int width, const char *name, const char *qualifier)
 {
-	size_t name_len = strlen(name);
-	size_t qualifier_len = strlen(qualifier);
-	if (qualifier_len >= width) {
+	int qualifier_width = mc_display_text_width(qualifier);
+	if (qualifier_width >= width || strlen(qualifier) >= size - 1) {
 		qualifier = "?";
-		qualifier_len = 1;
+		qualifier_width = mc_display_text_width(qualifier);
 	}
-	size_t available = width - qualifier_len;
-	if (name_len > available) {
-		memcpy(label, name, available - 1);
-		label[available - 1] = '~';
-		name_len = available;
-	} else {
-		memcpy(label, name, name_len);
+	size_t capacity = size - 1 - strlen(qualifier);
+	size_t name_len = mc_display_emoji_text_fit(name, width - qualifier_width, capacity);
+	bool truncated = name[name_len] && width - qualifier_width >= mc_display_text_width("~");
+	if (truncated) {
+		name_len = mc_display_emoji_text_fit(name, width - qualifier_width - mc_display_text_width("~"),
+						    capacity - 1);
+	}
+	memcpy(label, name, name_len);
+	if (truncated) {
+		label[name_len++] = '~';
 	}
 	strcpy(label + name_len, qualifier);
 }
@@ -53,11 +55,11 @@ static void format_label(char *label, size_t width, const char *name, const char
 void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_reception receptions[],
 			  unsigned int total, bool advance)
 {
-	static const int value_columns[] = {
-		[UI_NEARBY_RECENT] = sizeof("99s") - 1,
-		[UI_NEARBY_SNR] = sizeof("-128") - 1,
-		[UI_NEARBY_RSSI] = sizeof("-32768") - 1,
-		[UI_NEARBY_DISTANCE] = sizeof("20015.1") - 1,
+	static const char *const widest_values[] = {
+		[UI_NEARBY_RECENT] = "88s",
+		[UI_NEARBY_SNR] = "-888",
+		[UI_NEARBY_RSSI] = "-88888",
+		[UI_NEARBY_DISTANCE] = "88888.8",
 	};
 	/* A stable sort preserves reception order when values match. */
 	if (view->sort != UI_NEARBY_RECENT) {
@@ -82,16 +84,9 @@ void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_receptio
 	view->total = total;
 	memset(view->rows, 0, sizeof(view->rows));
 
-	int font_width = mc_display_font_width();
-	if (!font_width) {
+	int name_width = mc_display_width() - LEFT_MARGIN - mc_display_text_width(widest_values[view->sort]);
+	if (name_width < mc_display_text_width("~?")) {
 		return;
-	}
-	int name_width = (mc_display_width() - LEFT_MARGIN) / font_width - value_columns[view->sort];
-	if (name_width < 2) {
-		return;
-	}
-	if (name_width >= (int)sizeof(view->rows[0].name)) {
-		name_width = sizeof(view->rows[0].name) - 1;
 	}
 
 	unsigned int first = view->page * UI_NEARBY_ROWS;
@@ -104,9 +99,9 @@ void ui_eink_nearby_build(struct ui_nearby_view *view, struct ui_nearby_receptio
 		if (view->sort == UI_NEARBY_DISTANCE && row->value >= 0) {
 			row->value = (row->value + 50) / 100;
 		}
-		utf8_to_latin1(name, reception->name, sizeof(name));
+		utf8_to_eink_name(name, reception->name, sizeof(name));
 		const char *text = name[0] ? name : "Unnamed";
-		format_label(row->name, name_width, text, reception->qualifier);
+		format_label(row->name, sizeof(row->name), name_width, text, reception->qualifier);
 	}
 }
 
@@ -123,8 +118,8 @@ bool ui_eink_nearby_set_view(struct ui_nearby_view *current, const struct ui_nea
 
 void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 {
-	static const char *const sort_labels[] = {"NEW", "SNR", "RSSI", "KM"};
-	char heading[sizeof("Nearby 4294967295 RSSI 4294967295/4294967295")];
+	static const char *const sort_labels[] = {"TIME", "SNR (dB)", "RSSI (dB)", "KM"};
+	char heading[sizeof("Nearby 4294967295 RSSI (dB) 4294967295/4294967295")];
 	unsigned int pages = page_count(view->total);
 	if (pages > 1) {
 		snprintf(heading, sizeof(heading), "Nearby %u %s %u/%u",
@@ -135,7 +130,7 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 
 	mc_display_text(LEFT_MARGIN, 2, heading, false);
 	mc_display_hline(LEFT_MARGIN, 20, mc_display_width() - 2 * LEFT_MARGIN);
-	mc_display_text(LEFT_MARGIN, 184, pages > 1 ? "O: sort, hold: next" : "Press O to sort", false);
+	mc_display_text(LEFT_MARGIN, FOOTER_Y, pages > 1 ? "O: sort, hold: next" : "Press O to sort", false);
 
 	if (!view->total) {
 		mc_display_text(LEFT_MARGIN, 57, "No direct", false);
@@ -147,24 +142,22 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 	for (unsigned int i = 0; i < UI_NEARBY_ROWS && first + i < view->total; ++i) {
 		const struct ui_nearby_row *row = &view->rows[i];
 		char value[sizeof("20015.1")];
-		int y = 24 + i * 18;
-		mc_display_text(LEFT_MARGIN, y, row->name, false);
-		int length;
+		int y = BODY_TOP + i * ROW_PITCH;
+		mc_display_emoji_text(LEFT_MARGIN, y, row->name);
 		if (view->sort == UI_NEARBY_RECENT) {
 			int64_t age_ms = now_ms - row->value;
 			unsigned int seconds = age_ms <= 0 ? 0 : age_ms >= 99000 ? 99 : (unsigned int)age_ms / 1000;
-			length = snprintf(value, sizeof(value), "%us", seconds);
+			snprintf(value, sizeof(value), "%us", seconds);
 		} else if (view->sort == UI_NEARBY_DISTANCE) {
 			if (row->value < 0) {
 				strcpy(value, "-");
-				length = 1;
 			} else {
 				unsigned int tenths_km = (unsigned int)row->value;
-				length = snprintf(value, sizeof(value), "%u.%u", tenths_km / 10, tenths_km % 10);
+				snprintf(value, sizeof(value), "%u.%u", tenths_km / 10, tenths_km % 10);
 			}
 		} else {
-			length = snprintf(value, sizeof(value), "%d", (int)row->value);
+			snprintf(value, sizeof(value), "%d", (int)row->value);
 		}
-		mc_display_text(mc_display_width() - length * mc_display_font_width(), y, value, false);
+		mc_display_text(mc_display_width() - mc_display_text_width(value), y, value, false);
 	}
 }
