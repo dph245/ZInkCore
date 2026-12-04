@@ -38,7 +38,7 @@ mismatches.
 
 Notes on the mapping:
 - **ESP32 offers both `flash-wipe` and `flash-update`.** `flash-wipe` = the `-merged.bin`
-  (MCUboot + app) written at `0x0`. `flash-update` = the `-update.bin` (MCUboot-signed app)
+  (MCUboot + app) written at `0x0`. `flash-update` = the `-update.bin` (MCUboot-format app)
   written at `0x10000`. As of 2026-07-09 ZephCore's ESP32 app slot is at `0x10000` (see
   `boards/esp32/<board>/partitions.overlay`), matching Mesh America's fixed flash-update
   offset — so app-only updates that keep settings now work. `build.sh` ships `-update.bin`

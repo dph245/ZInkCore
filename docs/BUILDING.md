@@ -110,7 +110,12 @@ own, so a local build of the same board and role is the same firmware. Release i
 | STM32WL | `west flash` over SWD / ST-Link | No BLE or USB device: companion protocol and CLI run on USART1 |
 | Native Linux | Copy the binary to the SBC | See [LINUX_NATIVE.md](LINUX_NATIVE.md) |
 
-Released ESP32 images are always MCUboot `-merged.bin`, written at offset 0. Heltec V3 and the classic
+For Heltec WiFi LoRa 32 V3, both packaged roles use MCUboot via `--sysbuild`.
+The `-merged.bin` starts at flash offset `0x0` and includes MCUboot and the
+app. The `-update.bin` is the MCUboot-format image for the app slot at `0x10000`.
+The default Heltec builds validate the app by its SHA-256 digest.
+Classic ESP32 release bundles use a different layout. Their `-merged.bin`
+includes the directly bootable image at `0x1000`. Heltec V3 and classic
 ESP32 boards have their console and CLI on `uart0` (the USB-UART port).
 
 ## How the configuration is put together
