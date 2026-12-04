@@ -103,9 +103,8 @@ ZephCores vorhandener Vollrefresh-Abstand ist separat über
 
 ## Build und Messung
 
-Der [Projektstatus](../PROJECT_STATUS.md#validierung-von-025) führt die
-Builds und Prüfnachweise für 0.2.5 auf. Der Maintainer hat Empfangszeit und
-Elch-Emoji auf dem M1 mit dem vorangegangenen Testbuild geprüft.
+Der [Projektstatus](../PROJECT_STATUS.md#github-release-026) führt die
+Builds, Linkerwerte und Prüfnachweise für 0.2.6 auf.
 
 ### Erster Status-Meilenstein
 

@@ -1,9 +1,9 @@
 # ZInkCore – Projektübergabe
 
-Stand 4. Dezember 2026. `0.2.5-zinkcore` ist auf GitHub veröffentlicht
+Stand 4. Dezember 2026. `0.2.6-zinkcore` ist auf GitHub veröffentlicht
 und basiert auf ZephCore 1.18.3. Die sechs lokalen Geräte- und Rollenbuilds
 liegen in `firmware/`. Die Änderungen stehen in den
-[Release Notes](releasenotes/RELEASE_NOTES_0.2.5-zinkcore.md).
+[Release Notes](releasenotes/RELEASE_NOTES_0.2.6-zinkcore.md).
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
@@ -12,6 +12,7 @@ bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKN
 | Referenz am Stichtag | Stand | Bedeutung |
 | --- | --- | --- |
 | `origin/zinkcore/dev` | Entwicklungsbranch | Firmwareentwicklung und Projektdokumentation |
+| Release-Tag `0.2.6-zinkcore` | `5fdc375` | Veröffentlichter Firmwarestand 0.2.6 |
 | Release-Tag `0.2.5-zinkcore` | `cb7bba7` | Veröffentlichter Firmwarestand 0.2.5 |
 | Release-Tag `0.2.4-zinkcore` | `54295b5` | Veröffentlichter Firmwarestand 0.2.4 |
 | Release-Tag `0.2.3-zinkcore` | `23827db` | Veröffentlichter Firmwarestand 0.2.3 |
@@ -82,6 +83,7 @@ CFB-Patch trägt die Nummer 0022, da Upstream 0020 für INA219 belegt.
 | `2156793`, `088a587`, `23827db` | 0.2.3 ergänzt `KM` in Nearby, eine lokale Direktnachrichtenansicht und `Msg alerts`. Das Versionsfeld meldet `0.2.3-zinkcore`. |
 | 0.2.4 auf `zinkcore/dev` | Der M1 öffnet eingehende DMs automatisch. Die Startseite zeigt Firmwareversion und Builddatum. Ein langer Druck auf Page schaltet das Frontlicht mit optionalem Quittungston um. Die Companion-Seite `Light time` speichert die Beleuchtungsdauer. |
 | `5700b29`, `1830c8c`, `e467b79`, `24843fc` | 0.2.5 prüft GNSS-Kalenderdaten vor der Zeitsynchronisation, aktualisiert die GPS-Seite bei bestätigtem Fix und zeigt O und V in den Tastenhinweisen. M1-DMs zeigen Empfangszeit und unterstützte Emojis einschließlich 🫎. |
+| `5fdc375` | 0.2.6 verwendet auf den M1-Companion-Seiten proportionale Noto Sans SemiCondensed Bold. Kompakte Seiten sind zentriert. DM und Nearby beginnen an festen Positionen und zeigen unterstützte GNU-Unifont-Emojis. |
 
 Der Fork übernimmt die ZephCore-Rollen Companion, Repeater, Room Server,
 Observer, KISS-Modem und Forwarder. Das M1-Boardmanifest baut Companion
@@ -104,7 +106,7 @@ Für Storage, BLE, GPS, Funk und die übrigen Boards gelten
   Präfixe und direkte Adverts werden per vollständigem öffentlichem Schlüssel
   zusammengeführt. Unaufgelöste und Ein-Byte-Hops bleiben präfixbezogen.
   Bei voller Tabelle verdrängt ein neuer Eintrag den ältesten.
-- Kurzer Aktionsdruck wechselt zwischen `NEW`, `SNR`, `RSSI` und `KM`.
+- Kurzer Aktionsdruck wechselt zwischen `TIME`, `SNR (dB)`, `RSSI (dB)` und `KM`.
   Nur der gewählte Wert erscheint pro Zeile. Eine Sekunde halten und loslassen
   blättert seitenweise mit Umlauf.
 - `KM` zeigt die Luftlinie mit einer Nachkommastelle und sortiert nach
@@ -154,6 +156,30 @@ welche Ausgänge aktiv sind.
 | Last Heard und Umlautkorrektur | Für Last Heard je 144 Hosttests regulär und mit ASan/UBSan. Last Heard belegte auf dem M1 Companion 422.092 B Flash und 223.648 B statischen RAM. Die spätere 10×16-Umlautkorrektur benötigte laut Commit weitere 2.580 B Flash bei gleichem RAM. |
 | 8×16-Font | Historischer Quick-Report `20261124T170400Z-33555b20` meldet 145 PASS ohne Fehler für den Arbeitsstand vor dem Commit. Der damalige Abschlussbericht nennt sieben Firmware-Builds: M1, T-Echo und T114 jeweils als Companion und Repeater sowie RAK4631 Companion. Gegenüber dem vorherigen M1-Companion-Build +3.648 B Flash bei gleichem statischem RAM. Das UF2 wurde gegen das Build-Binary geprüft. |
 | ZephCore-Integration `88a9667` | Laut Integrationsbericht je 170 von 170 Hosttests regulär und mit ASan/UBSan, 47 Manifestprüfungen und Builds für M1 Companion, M1 Repeater und T-Echo Companion. |
+
+### GitHub-Release 0.2.6
+
+[ZInkCore 0.2.6](https://github.com/dph245/ZInkCore/releases/tag/0.2.6-zinkcore)
+wurde am 4. Dezember 2026 veröffentlicht. Der Tag zeigt auf
+`5fdc3756fb155e2a896e298fc96625af2a676317`.
+
+- 268 von 268 Hosttests bestanden regulär und mit ASan/UBSan bei deaktivierter
+  Leckprüfung. Die Prüfung aller 47 Boardmanifeste meldete keine Fehler.
+- Pristine Builds mit Zephyr SDK 1.0.1 und Zephyr-Pin
+  `add26c03d61f469481fefca6256da82a3aff831a` bestanden für ThinkNode M1,
+  SenseCAP T1000-E und Heltec WiFi LoRa 32 V3, jeweils als Companion und
+  Repeater. Beide Heltec-Builds verwenden Sysbuild mit MCUboot. LilyGO T-Echo
+  Companion wurde zusätzlich zur Prüfung gebaut.
+- M1-Linkerwerte gegenüber 0.2.5. Companion 503.624 B Flash (+54.532 B) und
+  226.272 B statischer RAM (±0 B). Repeater 301.064 B Flash (+16 B) und
+  92.060 B statischer RAM (±0 B).
+- Die UF2- und DFU-Dateien wurden gegen ihre Build-Binaries geprüft. Für
+  Heltec wurden die Offsets im Komplettimage und der MCUboot-App-Digest
+  überprüft. Dateigrößen und SHA-256-Digests aller 14 GitHub-Anhänge stimmen
+  mit den lokalen Dateien überein. Das Release enthält zwölf Firmwaredateien,
+  die [Lizenztexte](https://github.com/dph245/ZInkCore/releases/download/0.2.6-zinkcore/ZInkCore-0.2.6-zinkcore-5fdc375.LICENSES.txt)
+  und die [Prüfsummenliste](https://github.com/dph245/ZInkCore/releases/download/0.2.6-zinkcore/SHA256SUMS-0.2.6-zinkcore-5fdc375.txt).
+- Die veröffentlichten Images wurden nicht auf Geräten getestet.
 
 ### Validierung von 0.2.5
 
