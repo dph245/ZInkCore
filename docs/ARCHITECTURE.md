@@ -1185,11 +1185,14 @@ The 200×200 e-paper Messages page keeps the last eight incoming DMs in RAM.
 An incoming DM opens its first screen on the display workqueue as soon as
 it can render, including while a Companion client is connected. The E-Paper
 can update with the frontlight off.
-The reader shows the receiver's RTC timestamp on every message page, applying
-the configured UTC offset at render time. It shows `Time unavailable` for
-messages received before the clock was set. The reader wraps to the active CFB
-font and pages from newest to oldest. Supported emoji take one text cell and
-use monochrome bitmaps on the CFB framebuffer. Unsupported characters use `?`.
+The Companion passes the receiver's UTC timestamp through the message
+notification. The history stores it with the sender and text. Every message
+page applies the current `tz.offset` when formatting that timestamp and
+shows `Time unavailable` if the clock was unset at reception. The reader
+wraps to the active CFB font and pages from newest to oldest. The message
+charset maps each supported emoji to one text cell. The renderer draws its
+monochrome bitmap into the shared CFB framebuffer. Unsupported characters
+appear as `?`.
 With the frontlight off, the Action button turns it on and leaves the current
 message and text position in place.
 The action after a DM's last screen acknowledges its local LED reminder.

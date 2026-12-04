@@ -1,8 +1,9 @@
 # ZInkCore – Projektübergabe
 
-Stand 3. Dezember 2026. Die Entwicklungslinie `zinkcore/dev` trägt die
-Firmwareversion `0.2.4-zinkcore` auf Basis von ZephCore 1.18.3.
-Die Änderungen stehen in den [Release Notes](releasenotes/RELEASE_NOTES_0.2.4-zinkcore.md).
+Stand 4. Dezember 2026. Der lokale Firmwarestand `0.2.5-zinkcore` baut
+auf `24843fc` und ZephCore 1.18.3 auf. Die sechs Geräte- und Rollenbuilds
+liegen in `firmware/`. Die Änderungen stehen in den
+[Release Notes](releasenotes/RELEASE_NOTES_0.2.5-zinkcore.md).
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
@@ -10,7 +11,8 @@ bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKN
 
 | Referenz am Stichtag | Stand | Bedeutung |
 | --- | --- | --- |
-| `zinkcore/dev` | Standardbranch auf GitHub | Entwicklungslinie für ZInkCore |
+| `origin/zinkcore/dev` | `24843fc` beim letzten Abgleich | Entwicklungslinie für ZInkCore mit DM-Empfangszeit und Emoji-Anzeige |
+| Lokaler Stand `0.2.5-zinkcore` | `24843fc` mit Versionsbump | Basis der sechs lokalen Firmware-Builds |
 | Release-Tag `0.2.4-zinkcore` | `54295b5` | Veröffentlichter Firmwarestand 0.2.4 |
 | Release-Tag `0.2.3-zinkcore` | `23827db` | Veröffentlichter Firmwarestand 0.2.3 |
 | `zinkcore/nearby-last-heard`, lokal und auf GitHub | `75c7524` | Historischer Nearby-Branch mit eigenem SX126x-CAD-Backport |
@@ -79,9 +81,11 @@ CFB-Patch trägt die Nummer 0022, da Upstream 0020 für INA219 belegt.
 | `b7ea437`, `68da3c7` | 0.2.2 führte einen separaten BLE-Scan-Kurznamen ein. `set ble.name <shortname>` speichert ihn getrennt vom Mesh-Knotennamen, ein Neustart aktiviert ihn. `get ble.name` liest die Einstellung, `set ble.name default` stellt die Ableitung aus dem Mesh-Knotennamen wieder her. |
 | `2156793`, `088a587`, `23827db` | 0.2.3 ergänzt `KM` in Nearby, eine lokale Direktnachrichtenansicht und `Msg alerts`. Das Versionsfeld meldet `0.2.3-zinkcore`. |
 | 0.2.4 auf `zinkcore/dev` | Der M1 öffnet eingehende DMs automatisch. Die Startseite zeigt Firmwareversion und Builddatum. Ein langer Druck auf Page schaltet das Frontlicht mit optionalem Quittungston um. Die Companion-Seite `Light time` speichert die Beleuchtungsdauer. |
+| `5700b29`, `1830c8c`, `e467b79`, `24843fc` | 0.2.5 prüft GNSS-Kalenderdaten vor der Zeitsynchronisation, aktualisiert die GPS-Seite bei bestätigtem Fix und zeigt O und V in den Tastenhinweisen. M1-DMs zeigen Empfangszeit und unterstützte Emojis einschließlich 🫎. |
 
 Der Fork übernimmt die ZephCore-Rollen Companion, Repeater, Room Server,
-Observer und KISS-Modem. Das M1-Boardmanifest baut Companion und Repeater.
+Observer, KISS-Modem und Forwarder. Das M1-Boardmanifest baut Companion
+und Repeater.
 Für Storage, BLE, GPS, Funk und die übrigen Boards gelten
 [Architektur](docs/ARCHITECTURE.md), [Design](docs/DESIGN.md) und die
 [Board-Matrix](docs/supported_boards.md).
@@ -125,8 +129,10 @@ Die Einstiegspunkte für Änderungen sind
 ### Direktnachrichten und Benachrichtigungen
 
 Auf dem M1 Companion öffnet eine eingehende Direktnachricht automatisch ihre
-erste Textseite. `Messages` hält die letzten acht empfangenen DMs mit Absender
-und Text bis zum Neustart im RAM. Bei dunklem Frontlicht schaltet die Aktionstaste
+erste Textseite. `Messages` hält die letzten acht empfangenen DMs mit Absender,
+Text und UTC-Empfangszeit bis zum Neustart im RAM. Die Anzeige verwendet
+den mit `tz.offset` eingestellten Offset und stellt unterstützte Emojis
+monochrom dar. Bei dunklem Frontlicht schaltet die Aktionstaste
 zuerst das Licht ein. Bei eingeschaltetem Licht öffnet sie die neueste DM aus
 der Übersicht, blättert durch den Text oder wechselt zur nächstälteren DM.
 Lokal gelesene DMs bleiben in der App-Warteschlange zum Abruf verfügbar.
@@ -148,6 +154,28 @@ welche Ausgänge aktiv sind.
 | Last Heard und Umlautkorrektur | Für Last Heard je 144 Hosttests regulär und mit ASan/UBSan. Last Heard belegte auf dem M1 Companion 422.092 B Flash und 223.648 B statischen RAM. Die spätere 10×16-Umlautkorrektur benötigte laut Commit weitere 2.580 B Flash bei gleichem RAM. |
 | 8×16-Font | Historischer Quick-Report `20261124T170400Z-33555b20` meldet 145 PASS ohne Fehler für den Arbeitsstand vor dem Commit. Der damalige Abschlussbericht nennt sieben Firmware-Builds: M1, T-Echo und T114 jeweils als Companion und Repeater sowie RAK4631 Companion. Gegenüber dem vorherigen M1-Companion-Build +3.648 B Flash bei gleichem statischem RAM. Das UF2 wurde gegen das Build-Binary geprüft. |
 | ZephCore-Integration `88a9667` | Laut Integrationsbericht je 170 von 170 Hosttests regulär und mit ASan/UBSan, 47 Manifestprüfungen und Builds für M1 Companion, M1 Repeater und T-Echo Companion. |
+
+### Validierung von 0.2.5
+
+- 262 von 262 Hosttests bestanden regulär und mit ASan/UBSan bei deaktivierter
+  Leckprüfung. Die Prüfung aller 47 Boardmanifeste meldete keine Fehler.
+- Pristine Builds mit Zephyr SDK 1.0.1 und dem Zephyr-Pin
+  `add26c03d61f469481fefca6256da82a3aff831a` für ThinkNode M1,
+  SenseCAP T1000-E und Heltec WiFi LoRa 32 V3, jeweils Companion und Repeater.
+  Beide Heltec-Builds verwenden Sysbuild mit MCUboot.
+- Linkerwerte für den M1 mit 0.2.5. Companion 449.092 B Flash und
+  226.272 B statischer RAM. Repeater 301.048 B Flash und 92.060 B statischer RAM.
+- Die acht nRF-Dateien wurden gegen `zephyr.bin` geprüft. Bei den UF2-Dateien
+  stimmen Blockfolge, Flashadressen und Nutzdaten, bei den DFU-ZIPs zusätzlich
+  CRC und SoftDevice-Anforderung. Für Heltec wurden die MCUboot- und
+  App-Positionen im Komplettimage und der MCUboot-App-Digest geprüft.
+- Die zwölf Images und die M1-Fontlizenz liegen lokal in `firmware/` mit
+  dem Suffix `0.2.5-zinkcore-24843fc-local` im Dateinamen.
+  Alle Einträge aus `firmware/SHA256SUMS-0.2.5-zinkcore-24843fc-local.txt`
+  stimmen mit den abgelegten Dateien überein.
+- Der Maintainer hat Empfangszeit und Elch-Emoji auf dem M1 mit dem
+  lokalen Testbuild `0.2.4-zinkcore-e467b79-dm-empfang-elch-test` bestätigt.
+  Die Geräteprüfung der sechs auf 0.2.5 versionierten Images steht aus.
 
 ### Validierung von 0.2.4
 
@@ -197,11 +225,11 @@ Werte stimmen überein.
 
 Die zwölf lokalen Firmwaredateien für `23827db` liegen in `firmware/`. Für
 M1 und T1000-E gibt es je Rolle ein UF2 und ein DFU-ZIP, für Heltec V3 je
-Rolle ein zusammengeführtes Flash-Image und ein signiertes Update-BIN. Alle
+Rolle ein zusammengeführtes Flash-Image und ein MCUboot-App-Update. Alle
 zwölf SHA-256-Prüfsummen aus `SHA256SUMS-0.2.3-zinkcore-23827db.txt`
 stimmen. Geprüft wurden auch die UF2-Blockfolge, Adressen und die Nutzdaten
 von UF2 und DFU gegen `zephyr.bin`. Beim Heltec wurden MCUboot am Image-Anfang
-und das signierte App-Binary ab `0x10000` mit den Build-Ausgaben abgeglichen.
+und das MCUboot-App-Binary ab `0x10000` mit den Build-Ausgaben abgeglichen.
 `firmware/` und `test-results/` sind Git-ignoriert.
 
 ### GitHub-Release 0.2.3
@@ -222,14 +250,11 @@ dem Heltec V3 und dem SenseCAP T1000-E erfolgreich umstellen.
 
 ## Offene Punkte und nächste Schritte
 
-Für den exakten Firmwarestand 0.2.3 liegt in den geprüften Unterlagen
-keine Hardware-Abnahme vor. Der BLE-Kurznamens-Test oben gilt für 0.2.2.
-
 1. **Nearby und 8×16 am ThinkNode M1 abnehmen.** Lesbarkeit von Umlauten und
    langen Namen, Kürzung an der Wertespalte, Gesten bei dunklem Frontlight,
    Seitenumlauf, Ein-Byte-/mehrdeutige Präfixe und Ablauf bei Funkstille
    prüfen. Für `KM` die Sortierung mit bekannten und fehlenden Positionen prüfen.
-2. **Messages und Msg alerts am M1 abnehmen.** Textseiten und Reihenfolge,
+2. **Messages und Msg alerts am M1 prüfen.** Textseiten und Reihenfolge,
    beide Filter, Ton und LED ohne verbundenen Client sowie die lokale
    Quittierung und den anschließenden App-Abruf prüfen.
 3. **Funk, Display und Energie am M1 prüfen.** RF-Empfang mit SX126x-CAD,
