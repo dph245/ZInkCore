@@ -135,7 +135,7 @@ void ui_eink_nearby_draw(const struct ui_nearby_view *view, int64_t now_ms)
 
 	mc_display_text(LEFT_MARGIN, 2, heading, false);
 	mc_display_hline(LEFT_MARGIN, 20, mc_display_width() - 2 * LEFT_MARGIN);
-	mc_display_text(LEFT_MARGIN, 184, pages > 1 ? "Tap sort Hold next" : "Tap sort", false);
+	mc_display_text(LEFT_MARGIN, 184, pages > 1 ? "O: sort, hold: next" : "Press O to sort", false);
 
 	if (!view->total) {
 		mc_display_text(LEFT_MARGIN, 57, "No direct", false);
