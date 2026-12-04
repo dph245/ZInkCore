@@ -26,11 +26,14 @@ void utf8_to_display(char *dst, const char *src, size_t dst_size);
  */
 void utf8_to_latin1(char *dst, const char *src, size_t dst_size);
 
-/* DM text uses one byte per cell, including the reserved emoji slots. */
+/* E-paper emoji text uses the display charset plus three-byte emoji tokens. */
 void utf8_to_dm_display(char *dst, const char *src, size_t dst_size);
-#define DM_EMOJI_WIDTH 6
-#define DM_EMOJI_HEIGHT 8
-const uint8_t *dm_emoji_bitmap(uint8_t slot);
+void utf8_to_eink_name(char *dst, const char *src, size_t dst_size);
+#define DM_EMOJI_ESCAPE 0x0E
+#define DM_EMOJI_WIDTH 16
+#define DM_EMOJI_HEIGHT 16
+#define DM_EMOJI_BITMAP_SIZE (((DM_EMOJI_WIDTH + 7) / 8) * DM_EMOJI_HEIGHT)
+const uint8_t *dm_emoji_bitmap(uint16_t index);
 
 #ifdef __cplusplus
 }

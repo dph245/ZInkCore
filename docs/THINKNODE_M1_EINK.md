@@ -148,17 +148,18 @@ ThinkNode M1 getestet. Refreshzahl, Strom und Laufzeit bleiben Hardware-Messziel
 
 Die Seitentaste wechselt mit Einzeldruck von Status zu Nearby und mit
 Doppeldruck zurück. Auf Nearby wechselt ein kurzer Druck auf die Aktionstaste
-zwischen `NEW` (zuletzt gehört), `SNR` (höchster SNR zuerst), `RSSI`
+zwischen `TIME` (zuletzt gehört), `SNR (dB)` (höchster SNR zuerst), `RSSI (dB)`
 (stärkstes Signal zuerst) und `KM` (nächster Repeater zuerst). Bei gleichen
 Werten steht der neuere Empfang zuerst. Wenn mehr als neun Einträge vorliegen,
 zeigt der Kopf die Seitennummer.
 Die Aktionstaste mindestens eine Sekunde halten und loslassen blättert zur
 nächsten Seite. Nach der letzten Seite folgt wieder die erste. Die Anzeige
 zeigt bis zu neun Zeilen mit einer Wertespalte.
-`NEW` zeigt das Empfangsalter in Sekunden, `SNR` das Signal-Rausch-Verhältnis
-in dB, `RSSI` die Signalstärke in dBm und `KM` die Luftlinie in Kilometern
+`TIME` zeigt das Empfangsalter in Sekunden, `SNR (dB)` das Signal-Rausch-Verhältnis
+in dB, `RSSI (dB)` die Signalstärke in dBm und `KM` die Luftlinie in Kilometern
 mit einer Nachkommastelle. Das Empfangsalter wird bei jedem
-regulären Zeichnen der Seite berechnet. Ein `~` markiert einen gekürzten Namen.
+regulären Zeichnen der Seite berechnet. Unterstützte Unifont-Emojis erscheinen im Repeaternamen. Ein `~` markiert
+einen gekürzten Namen.
 Nearby bleibt bei ausgeschalteter Beleuchtung bedienbar.
 
 `KM` verwendet die eingestellte oder zuletzt per GPS aktualisierte Position
