@@ -1,6 +1,27 @@
 /* SPDX-License-Identifier: MIT */
 #include "dm_history.h"
 
+#include <stdio.h>
+#include <time.h>
+
+void ui_dm_format_received(char *text, size_t size, uint32_t received_at, int16_t tz_minutes)
+{
+	/* Match the button UI clock's validity threshold. */
+	if (received_at <= 1735689600) {
+		snprintf(text, size, "Time unavailable");
+		return;
+	}
+
+	time_t local = (int64_t)received_at + (int32_t)tz_minutes * 60;
+	struct tm date;
+	if (!gmtime_r(&local, &date)) {
+		snprintf(text, size, "Time unavailable");
+		return;
+	}
+	snprintf(text, size, "%02d.%02d.%04d %02d:%02d",
+		 date.tm_mday, date.tm_mon + 1, date.tm_year + 1900, date.tm_hour, date.tm_min);
+}
+
 const char *ui_dm_next_line(const char *text, size_t columns, size_t *length)
 {
 	size_t end = 0;

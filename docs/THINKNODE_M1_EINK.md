@@ -41,7 +41,10 @@ GPS-Anzeigestand übernommen.
 ## Direktnachrichten und Benachrichtigungen
 
 Eine neue Direktnachricht öffnet sofort ihre erste Textseite mit dem
-Absender, auch bei verbundener App und ausgeschalteter Frontbeleuchtung.
+Absender und der Empfangszeit, auch bei verbundener App und ausgeschalteter
+Frontbeleuchtung. Datum und Uhrzeit stehen auf jeder Textseite und verwenden
+den eingestellten UTC-Offset. War die Geräteuhr beim Empfang noch nicht
+gestellt, steht dort `Time unavailable`.
 Ist das Frontlicht aus, schaltet ein Druck auf die Aktionstaste zunächst
 nur das Licht ein. Die aktuelle Textseite bleibt stehen.
 In der Übersicht `Messages` öffnet die Aktionstaste die neueste
@@ -49,8 +52,10 @@ Direktnachricht. Jeder weitere Druck blättert im Text oder öffnet die
 nächstältere Nachricht.
 `O: Done` führt zurück zur Übersicht. Mit der Seitentaste kann man die
 Ansicht jederzeit verlassen. Der M1 hält die letzten acht empfangenen DMs
-bis zum Neustart im RAM. Nicht verfügbaren Zeichen, etwa vielen Emojis,
-entspricht ein `?`.
+bis zum Neustart im RAM. Emojis wie 🙂, 😂, ❤️, 👍, 🙏, 🔥, 🎉 und 🫎
+erscheinen als monochrome Symbole. Unterstützte Handzeichen verwenden für
+alle Hauttöne dasselbe Symbol. Für nicht verfügbare Zeichen erscheint ein
+`?`. Zusammengesetzte Emojis werden nicht als ein einzelnes Symbol gerendert.
 
 Auf `Msg alerts` wechselt die Aktionstaste zwischen `DM only` und
 `DM + groups` (Standard). Der M1 speichert die Auswahl. Trifft eine passende

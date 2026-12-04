@@ -164,12 +164,6 @@ TEST(eink_status_stable, "UNIT-EINK-STATUS-002", "Clock and transient radio acti
 	font_width = 10;
 }
 
-extern "C" void utf8_to_latin1(char *dst, const char *src, size_t size)
-{
-	// Display-font boundary for these ASCII fixtures.
-	std::snprintf(dst, size, "%s", src);
-}
-
 TEST(eink_nearby_empty, "UNIT-EINK-NEARBY-001", "Empty Nearby viewport shows a count and an explanation")
 {
 	ui_nearby_view view{};

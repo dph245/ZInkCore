@@ -142,8 +142,9 @@ extern "C" void ui_notify(enum ui_event event)
 }
 
 extern "C" void ui_notify_contact_msg(uint8_t path_len, const char *from_name,
-	const char *text, uint16_t msg_count, bool client_connected)
+	const char *text, uint32_t received_at, uint16_t msg_count, bool client_connected)
 {
+	(void)received_at;
 	(void)msg_count;
 	if (s_task) {
 		s_task->newMsg(path_len, from_name, text, client_connected);

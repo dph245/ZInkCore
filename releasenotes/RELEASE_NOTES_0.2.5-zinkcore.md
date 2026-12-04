@@ -5,6 +5,9 @@
 The on-screen hints use the button markings on the case. On Status, press
 **O** (Function Button) to refresh or **V** (Page Turn Button) for the next page.
 
+Direct messages show their reception date and time using the configured UTC
+offset. Supported emoji, including 🫎, appear as monochrome symbols in the message text.
+
 ## GPS
 
 GPS time sync rejects invalid receiver dates and times, including impossible
