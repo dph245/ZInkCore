@@ -1278,6 +1278,9 @@ The Companion samples the binary client connection at text reception. With
 no client connected, `Msg alerts` applies the same scope to the message
 melody and the LED flash and reminder. The setting is stored as
 `zc.msg_dm_only` in `prefs.json` (default 0, direct and group messages).
+The local Companion CLI exposes the same setting as `get msg.alerts` and
+`set msg.alerts dm|all|default`. Changes apply immediately, including on
+Companion boards without a display.
 The existing LED heartbeat work widens its four-second pulse while a matching
 reminder is pending. Syncing the app queue to empty clears pending reminders,
 and the e-paper reader can acknowledge each DM locally. Buzzer and LED

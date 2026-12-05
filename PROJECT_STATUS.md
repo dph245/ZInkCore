@@ -1,6 +1,6 @@
 # ZInkCore – Projektübergabe
 
-Stand 4. Dezember 2026. `0.2.6-zinkcore` ist auf GitHub veröffentlicht
+Stand 5. Dezember 2026. `0.2.6-zinkcore` ist auf GitHub veröffentlicht
 und basiert auf ZephCore 1.18.3. Die sechs lokalen Geräte- und Rollenbuilds
 liegen in `firmware/`. Die Änderungen stehen in den
 [Release Notes](releasenotes/RELEASE_NOTES_0.2.6-zinkcore.md).
@@ -34,6 +34,22 @@ Der Zephyr-Pin für 0.2.3 und 0.2.4 ist
 `54b1e23b9ce303480ccbcab4b80d6f2f8442dac1` in
 [zephcore/west.yml](zephcore/west.yml). Den Netto-Diff des veröffentlichten
 Stands 0.2.3 zeigt `git diff eb84ba2..23827db`.
+
+## Companion-CLI für Nachrichtenalarme
+
+- `get msg.alerts` und `set msg.alerts dm|all|default` verwenden dieselbe
+  gespeicherte Einstellung wie das M1-Menü. Sie steuert Ton und
+  LED-Erinnerung, solange die Companion-App getrennt ist.
+- Der Maintainer hat das DM-Paging auf dem T1000-E Companion mit der lokalen
+  Pager-Test-UF2 bestätigt. Der Build meldet `0.2.6-zinkcore` und basiert auf
+  `1ce3cae` plus dieser CLI-Änderung. Blockfolge, Startadresse `0x27000` und
+  Nutzdaten der UF2 wurden gegen `zephyr.bin` geprüft. Der SHA-256 lautet
+  `5829854ecebdba8238c3cae19210645210f2519620d20f66ffd050e8a8097eb2`.
+- 268 von 268 Hosttests bestanden regulär und mit ASan/UBSan bei deaktivierter
+  Leckprüfung. Pristine Builds mit SDK 1.0.1 bestanden für T1000-E,
+  ThinkNode M1 und LilyGO T-Echo als Companion sowie T1000-E als Repeater.
+  Beim T1000-E Companion stieg der Flashbedarf um 232 B. Der statische
+  RAM-Bedarf blieb bei 218.080 B.
 
 ## Integration des veröffentlichten ZephCore 1.18.3
 

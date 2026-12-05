@@ -377,6 +377,8 @@ Companion builds only. Local only: they run from USB and the app's CLI, and a re
 | Command | Description |
 |---------|-------------|
 | `help` / `?` | Lists the commands in this section. There is no global help |
+| `get msg.alerts` | Returns `> dm` for direct messages only or `> all` for direct and channel messages |
+| `set msg.alerts <dm\|all\|default>` | `dm` alerts for direct messages only. `all` and `default` alert for direct and channel messages. Applies immediately to the buzzer and LED message reminder while no Companion app is connected. Uses the same setting as the M1's **Msg alerts** page and works on Companion builds without a display, including the T1000-E. The buzzer and LED switches still control their respective outputs |
 | `get v.contact` | Whether the virtual contact that delivers device notices to the app is shown: `v.contact: on` or `off` |
 | `set v.contact <on\|off\|1\|0>` | Default **on**. `off` removes the contact from the app and is the only durable way to disable its notices |
 | `get v.batteryalert` | Low-battery alert threshold: `v.batteryalert: <mV> mV`, `default (<mV> mV)` or `off` |

@@ -110,6 +110,13 @@ static const CliModeName LEDS_HB_NAMES[] = {
 	{ "off",    LEDS_HB_OFF    },
 };
 
+#ifdef ZEPHCORE_COMPANION
+static const CliModeName MSG_ALERTS_NAMES[] = {
+	{ "all", 0 },
+	{ "dm",  1 },
+};
+#endif
+
 static const char* cliModeName(const CliModeName* tbl, size_t n, uint8_t v) {
 	for (size_t i = 0; i < n; i++) {
 		if (tbl[i].val == v) return tbl[i].name;
@@ -1188,6 +1195,12 @@ void CommonCLI::handleGetCmd(uint32_t sender_timestamp, const char* command, cha
 		snprintf(reply, CLI_REPLY_SIZE, "> %u%%", (unsigned)_prefs->led_brightness);
 	} else if (memcmp(config, "leds", 4) == 0) {
 		snprintf(reply, CLI_REPLY_SIZE, "> %s", _prefs->leds_disabled ? "off" : "on");
+#ifdef ZEPHCORE_COMPANION
+	} else if (strcmp(config, "msg.alerts") == 0) {
+		snprintf(reply, CLI_REPLY_SIZE, "> %s",
+			 cliModeName(MSG_ALERTS_NAMES, ARRAY_SIZE(MSG_ALERTS_NAMES),
+				     _prefs->message_alert_dm_only));
+#endif
 #ifndef ZEPHCORE_REPEATER
 	} else if (memcmp(config, "buzzer", 6) == 0) {
 		uint8_t mode = zephcore_buzzer_mode_from_prefs(_prefs->buzzer_quiet);
@@ -1513,6 +1526,19 @@ void CommonCLI::handleSetCmd(uint32_t sender_timestamp, const char* command, cha
 			savePrefs();
 			strcpy(reply, "OK");
 		}
+#ifdef ZEPHCORE_COMPANION
+	} else if (strncmp(config, "msg.alerts ", 11) == 0) {
+		int mode = cliModeValue(MSG_ALERTS_NAMES, ARRAY_SIZE(MSG_ALERTS_NAMES),
+					&config[11], cliDefaults()->message_alert_dm_only);
+		if (mode < 0) {
+			strcpy(reply, "Error: must be dm, all or default");
+		} else {
+			_prefs->message_alert_dm_only = (uint8_t)mode;
+			ui_set_message_alert_dm_only(mode != 0);
+			_callbacks->savePrefs();
+			strcpy(reply, "OK");
+		}
+#endif
 #ifndef ZEPHCORE_REPEATER
 	} else if (memcmp(config, "buzzer ", 7) == 0) {
 		/* 0 = silent, 1 = sound + vibration, 2 = vibration only,
