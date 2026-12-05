@@ -704,7 +704,8 @@ static bool handle_vcontact_cli(const char *line, char *reply)
 		       " autoshutdown <mV>, 0 = off\r\n"
 #endif
 		       " v.contact on|off\r\n"
-		       " v.batteryalert <mV>|0|default"
+		       " v.batteryalert <mV>|0|default\r\n"
+		       " msg.alerts dm|all|default"
 #if IS_ENABLED(CONFIG_BT)
 		       "\r\n ble.name <shortname>|default"
 #endif
