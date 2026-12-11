@@ -7,6 +7,44 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## Lokaler ZephCore-1.19.0-Teststand vom 11. Dezember 2026
+
+Der Testbranch `codex/zephcore-1.19.0-test` übernimmt den normalen ZInkCore-Stand
+`015f9ce` von der bisherigen Basis `c6e4958` auf den Release-Tag `0076c92`.
+`upstream/dev` stand beim Abgleich auf `5af043e`. Die Firmware wurde aus
+`94bf4be29d827952e8cf7d20716542eb8e37e799` gebaut. `ver` meldet
+`ZInkCore 0.2.6 (based on ZephCore 1.19.0)`.
+
+Die Hostsuite bestand regulär und mit ASan, UBSan und LeakSanitizer jeweils
+283/283 Fälle. `UNIT-CHAT-011` prüft den Wechsel von direktem ACK auf Flood
+bei einer wiederholten Nachricht. `UNIT-CHAT-012` prüft die Priorität von
+gefluteten ACKs und Pfadrückgaben in der Weiterleitungsqueue. `UNIT-RHOLD-001`
+bis `004` prüfen Routenerkennung, Freigabe und Wiederholungserkennung.
+Die Manifestprüfung bestand alle 47 Einträge.
+
+Pristine-Builds mit Zephyr `add26c03d61f469481fefca6256da82a3aff831a`
+und SDK 1.0.1. Die Differenzen beziehen sich auf `015f9ce` mit denselben
+Board- und Rollenkonfigurationen, gemessen am Linkergebnis.
+
+| Board und Rolle | Flash | Statisches RAM | Flash-Differenz | RAM-Differenz |
+| --- | ---: | ---: | ---: | ---: |
+| ThinkNode M1 Companion | 505704 B | 226720 B | +1832 B | +448 B |
+| ThinkNode M1 Repeater | 301968 B | 92188 B | +904 B | +128 B |
+| LilyGO T-Echo Companion | 434400 B | 221792 B | +1768 B | +448 B |
+| ThinkNode M1 Room Server | 295856 B | 91740 B | | |
+
+In `firmware/zephcore-1.19.0-test/` liegen drei Test-UF2 für Companion und
+Repeater mit SHA-256-Prüfsummen und Lizenztexten. Blocknummern, Adressbereich
+und Nutzdaten wurden gegen das zugehörige `zephyr.bin` geprüft.
+
+Für die HF-Abnahme zuerst eine bestätigte Direktnachricht über einen Repeater
+als Referenz erfassen. Dann den ersten direkten ACK gezielt ausfallen lassen
+und im Paketmitschnitt prüfen, ob der erste Wiederholungsversuch per Flood
+quittiert wird und die App die Nachricht einmal anzeigt und bestätigt.
+Bei wartendem normalem Flood-Verkehr die Reihenfolge der bereits fälligen
+ACKs und Pfadrückgaben prüfen. HF, M1-Nearby, BLE und Display-Wakeup sind
+noch auf Geräten zu prüfen.
+
 ## Repository und Entwicklungslinie
 
 | Referenz am Stichtag | Stand | Bedeutung |
