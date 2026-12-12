@@ -6,3 +6,17 @@
   `all` for direct and channel messages. The setting controls the buzzer
   and LED message reminder while the app is disconnected. It also works
   on the displayless SenseCAP T1000-E.
+
+## ZephCore 1.19.0 base
+
+- Companions keep acknowledged routes and can recover a lost direct-message
+  ACK by flood after a repeat. Repeater queues prioritize due flooded ACKs
+  and path replies. The Companion protocol gives a flooded message more time
+  to be acknowledged.
+- Companion command replies prioritize the transport that sent the request.
+- The SX1262 receiver workaround is enabled by default on native SX1262
+  builds, including ThinkNode M1.
+- Repeater and room server ACL fixes, and a new read-only repeater password.
+  The nRF52 `start ota` command supports the GDFU bootloader when present.
+
+See the [ZephCore 1.19.0 release notes](RELEASE_NOTES_1.19.0-zephcore.md).

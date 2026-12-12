@@ -49,7 +49,10 @@ add_executable(zephcore_unit
   unit/gps_guard_tests.cpp
   unit/gnss_utc_tests.cpp
   unit/kiss_modem_tests.cpp
+  unit/companion_serial_tests.cpp
+  unit/route_hold_tests.cpp
   unit/chat_contacts_tests.cpp
+  unit/client_acl_tests.cpp
   unit/env_sensor_tests.cpp
   unit/eink_status_tests.cpp
   unit/dm_history_tests.cpp
@@ -75,6 +78,8 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/ui/telemetry_text.cpp
   ${PRODUCTION}/helpers/gps_cli_text.cpp
   ${PRODUCTION}/helpers/gps_guard.cpp
+  ${PRODUCTION}/helpers/ClientACL.cpp
+  ${PRODUCTION}/helpers/compat/ZephyrFS.cpp
   ${PRODUCTION}/helpers/ui-button/eink_status.c
   ${PRODUCTION}/helpers/ui-button/gps_page.c
   ${PRODUCTION}/helpers/ui-button/eink_nearby.c
