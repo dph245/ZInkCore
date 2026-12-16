@@ -7,6 +7,13 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – Meilenstein 4b.3 vorbereitet
+
+[Companion-KISS-Testplan und Buildnachweis](docs/ZINKCORE_4B3_KISS.md).
+T1000-E BLE/USB, Heltec V3 BLE/UART und Heltec V3 WLAN/TCP auf Basis
+von `2d3b77b`. Die lokalen Images liegen in `firmware/0.2.8-test-zinkcore/4b3/`.
+Alle drei Profile behalten die bisherigen Kapazitäten. Geräteabnahme offen.
+
 ## 16. Dezember 2026 – Meilenstein 4b.2 vorbereitet
 
 [Heltec V3 Hybrid – Prüfplan und Buildnachweis](docs/ZINKCORE_4B2_HELTEC_V3.md).
