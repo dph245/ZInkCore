@@ -7,6 +7,16 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – Meilenstein 3, Gerätebuilds
+
+[Linkerwerte und Prüfgrenzen](docs/ZEPHCORE_1191_BUILDS.md) für 14
+Vergleichsprofile und zwei zusätzliche RAK4631-Builds. Der Hybrid hat
+18056 B DRAM-Reserve. Wireless Tracker, XIAO ESP32-C6 und T-LoRa C6 behalten
+WLAN und BLE gleichzeitig, 110/280/280 Kontakte und je 256 Offline-Nachrichten.
+Beim Tracker liegt die Zeichenliste im RTC-RAM. Auf den C6 kann die
+Platzierung von WLAN-Code im Flash den Durchsatz beeinflussen. Gerätetests
+stehen aus, insbesondere TFT nach dem Aufwachen und gleichzeitiger WLAN/BLE-Betrieb.
+
 ## 16. Dezember 2026 – Meilenstein 2a, Heltec V3 Hybrid
 
 Der Hybrid nutzt nur noch ein MQTT-Ziel.

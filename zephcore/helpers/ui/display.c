@@ -111,6 +111,11 @@ struct color_op {
 	char text[COLOR_TEXT_MAX_CHARS];
 };
 
+/* The count starts at zero. Each queued operation initializes all fields it reads. */
+#if defined(CONFIG_ZEPHCORE_COMPANION_WIFI) && defined(CONFIG_BT) && \
+	DT_NODE_HAS_PROP(DT_PATH(zephyr_user), color_ops_section)
+__attribute__((section(DT_PROP(DT_PATH(zephyr_user), color_ops_section))))
+#endif
 static struct color_op color_ops[COLOR_MAX_OPS];
 static uint8_t color_op_count;
 static uint16_t color_line[COLOR_MAX_WIDTH];

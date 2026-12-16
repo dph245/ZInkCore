@@ -1458,6 +1458,17 @@ Connection state on these pages: `UI_EVENT_APP_CONNECTED` / `_DISCONNECTED` driv
 
 **Repeater** (3 pages): Status, Radio, Shutdown
 
+The Wireless Tracker Wi-Fi + BLE Companion places its 72 color operations in
+RTC slow memory via the `zephyr,user` property `color-ops-section`. Only the
+scratch array moves. The count starts at zero in ordinary BSS and each operation
+writes its fields before use. The SPI output line remains in ordinary RAM.
+RTC memory can retain display text across a warm reset.
+
+On Wi-Fi + BLE Companions without PSRAM the default for
+`ESP32_WIFI_EXTRA_IRAM_OPT` is off. On ESP32-C6 this keeps extra Wi-Fi routines
+in flash and preserves 280 contacts at a potential throughput cost.
+See the [1.19.1 build comparison](ZEPHCORE_1191_BUILDS.md).
+
 ### 8.2.1 Renderer Split (mono / color)
 
 Pages whose color layout genuinely diverges from the mono layout are split into

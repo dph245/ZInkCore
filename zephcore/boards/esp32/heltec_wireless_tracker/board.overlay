@@ -111,6 +111,7 @@
 	 * that pad to GPIO_DISCONNECTED (clearing its input buffer), which both broke
 	 * all LoRa SPI reads AND sampled the wrong pin (battery read 0%). */
 	zephyr,user {
+		color-ops-section = ".rtc_noinit.color_ops";
 		io-channels = <&adc0 0>;
 		vbat-mv-multiplier = <5720>;
 	};

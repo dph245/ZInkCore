@@ -11,6 +11,11 @@ endchoice
 config ESP32_WIFI_NET_ALLOC_SPIRAM
 	default y if ZEPHCORE_COMPANION_WIFI && SOC_FAMILY_ESPRESSIF_SPIRAM
 
+# Keep the optional extra WiFi code in flash on dual-transport companions
+# without PSRAM. The C6 otherwise runs out of shared SRAM at 280 contacts.
+config ESP32_WIFI_EXTRA_IRAM_OPT
+	default n if ZEPHCORE_COMPANION_WIFI && BT && !SOC_FAMILY_ESPRESSIF_SPIRAM
+
 # WiFi companion on an ESP32-S3 without PSRAM: the WiFi heap is the system heap,
 # and Espressif's ADD_SIZE reservation (51 KB for WiFi alone) is sized for its
 # default 10 static / 32 dynamic RX and 32 TX buffers. Bound the buffers and size
