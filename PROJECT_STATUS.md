@@ -7,6 +7,30 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – Meilenstein 2a, Heltec V3 Hybrid
+
+Der Hybrid nutzt nur noch ein MQTT-Ziel.
+Die Verteilung an weitere Broker übernimmt der externe Multiplexer.
+`mqtt1` bleibt erhalten. `mqtt2` wird beim Laden ignoriert und beim nächsten
+Speichern weggelassen. Ein allein konfigurierter zweiter Broker aktiviert
+den ersten nicht. Siehe [Hybrid-Anleitung](docs/HELTEC_V3_HYBRID.md).
+
+- Vor der Umstellung scheiterten die neuen Erwartungen in `UNIT-MQTT-002`
+  und `UNIT-PJSON-013`. Danach bestanden regulär und unter ASan, UBSan und
+  LeakSanitizer jeweils 430/430 Standardfälle und 428/428 profilgerechte
+  Hybridfälle. Die sechs unten dokumentierten Standardfälle bleiben im
+  Standardlauf und sind im Hybridlauf ausgenommen.
+- ESP32-S3-Objektvergleich gegen `2d58f9f` mit identischen vorhandenen
+  Compileroptionen und generierten Headern der früheren Hybrid-, Uplink-
+  und Observer-Builds (Zephyr `add26c03`). In `ZephyrMQTTPublisher.c.o`
+  sinkt beim Hybrid die Summe aus data und bss von 36.964 auf 18.996 Byte.
+  Die Symboltabelle bestätigt den Wegfall des zweiten Stacks (12.288 Byte),
+  des Queue-Puffers (3.084 Byte) und der zweiten Publisher-Instanz.
+  Beim Standard-Uplink und Observer sind die Größen unverändert.
+  TLS-Heap, Socket-Kapazität, Netzwerkpuffer und die Queue für drei Nachrichten
+  bleiben unverändert. Kein vollständiger Link mit dem neuen Zephyr-Pin,
+  keine Broker- oder Geräteprüfung. Die RAM-Reserve ist in Meilenstein 3 zu messen.
+
 ## 16. Dezember 2026 – ZephCore 1.19.1, Meilensteine 1 und 2
 
 Lokaler Branch `codex/zephcore-1191-integration`. Ausgangspunkt `f003fbab`,

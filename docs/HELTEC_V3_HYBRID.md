@@ -1,8 +1,8 @@
 # ZInkPacket Hybrid für Heltec WiFi LoRa 32 V3
 
-Das Profil `0.2.6-zinkcore+hybrid` verbindet MeshCore-Repeater, MQTT-Beobachtung und AX.25 auf dem SX1262. MeshCore und AX.25 nutzen dieselben LoRa-Parameter, dieselbe Sendewarteschlange sowie dieselbe CAD- und Airtime-Regelung. Die Baugruppen arbeiten im Funkwechselbetrieb. Das Radio kann zu einem Zeitpunkt einen Empfang, CAD oder eine Aussendung bearbeiten.
+Das Hybridprofil verbindet MeshCore-Repeater, MQTT-Beobachtung und AX.25 auf dem SX1262. MeshCore und AX.25 nutzen dieselben LoRa-Parameter, dieselbe Sendewarteschlange sowie dieselbe CAD- und Airtime-Regelung. Die Baugruppen arbeiten im Funkwechselbetrieb. Das Radio kann zu einem Zeitpunkt einen Empfang, CAD oder eine Aussendung bearbeiten.
 
-## Flashen und Betrieb
+## Früheres Release-Paket 0.2.6 mit zwei MQTT-Zielen
 
 Das Release-Paket enthält ein 8-MB-ESP32-S3-Image mit MCUboot bei `0x0` und der Anwendung bei `0x10000`. Die Anwendung trägt einen MCUboot-Integritätshash. Die Bootkette nutzt das bestehende MCUboot-Profil des Projekts.
 
@@ -13,16 +13,18 @@ python3 -m esptool --chip esp32s3 --port /dev/ttyUSB0 write-flash \
   0x0 zinkpacket-0.2.6-heltec-v3-hybrid-merged.bin
 ```
 
-## Erstkonfiguration über USB-UART
+## Erstkonfiguration über USB-UART ab Meilenstein 2a
 
 1. Nach dem Flashen den CP2102-Port im Terminal öffnen. Unter Linux lässt er sich über `/dev/serial/by-id/` oder `/dev/serial/by-path/` finden. **115200 Baud, 8N1, keine Flusssteuerung**, Zeilenende CR oder LF. `ver` prüft die Verbindung und zeigt `+hybrid` in der Version. Befehle einzeln senden und die jeweilige Antwort abwarten. Die Firmware gibt getippte Zeichen nicht zurück. Für Zugangsdaten und private Schlüssel das lokale Echo und die Terminalaufzeichnung ausschalten.
 2. `get public.key` zeigt die beim ersten Start erzeugte MeshCore-Identität. Mit `set name <Knotenname>` und `password <Admin-Passwort>` den Knoten einrichten. Der bestehende `password`-Befehl zeigt das Admin-Passwort in der Antwort an. Wer eine bestehende Identität übernimmt, kann sie mit `set prv.key <128 Hexzeichen>` importieren. Nach `reboot` muss `get public.key` den erwarteten öffentlichen Schlüssel zeigen.
 3. `set radio <MHz>,<kHz>,<SF>,<CR>` und `set tx <dBm>` setzen die Funkparameter. Bei Bedarf `set radio.txband <untere_Hz> <obere_Hz> <Promille>` setzen. Nach `reboot` mit `get radio`, `get tx` und `get radio.txband` kontrollieren. `set repeat off` schaltet die MeshCore-Weiterleitung ab. Das Repeater-Profil kann nach dem Start einen Advert aussenden. Für vollständig passiven MeshCore-Empfang steht das Observer-Profil bereit.
-4. WLAN und beide MQTT-Slots wie unten einrichten. Funkprofil, importierter Schlüssel und MQTT-Konfiguration können mit demselben `reboot` übernommen werden. Nach `OK - rebooting` das Startbanner `=== ZInkCore Hybrid Repeater ===` abwarten. `get mqtt.status` zeigt den Verbindungszustand für WLAN und beide Broker. Erst danach den UART an KISS oder WA8DED übergeben.
+4. WLAN und das MQTT-Ziel wie unten einrichten. Funkprofil, importierter Schlüssel und MQTT-Konfiguration können mit demselben `reboot` übernommen werden. Nach `OK - rebooting` das Startbanner `=== ZInkCore Hybrid Repeater ===` abwarten. `get mqtt.status` zeigt den Verbindungszustand für WLAN und den Broker. Erst danach den UART an KISS oder WA8DED übergeben.
 
 ## MQTT
 
-Beide Slots sind initial aus. Ein WLAN versorgt beide Slots. Die Hybrid-CLI verwendet `wifi.*`, `mqtt1.*` und `mqtt2.*`. Die Befehle `uplink.*` gehören zum Standard-Repeater mit einem Broker. Die folgenden Befehle funktionieren über USB-UART und nach einem Admin-Login auch über MeshCore Remote Admin. Der Fernzugriff bleibt während der UART-Nutzung durch KISS oder WA8DED verfügbar. Konfiguration und Zugangsdaten liegen in den Repeater-Einstellungen auf LittleFS und werden nach `reboot` übernommen. Abfragen von WLAN- und Brokerpasswörtern liefern `(set)` oder `(empty)`. Die [CLI-Referenz](CLI_commands.md#heltec-v3-hybrid-repeater) listet alle Lese- und Schreibbefehle.
+Der Hybrid sendet an genau einen Broker. Ein Multiplexer auf dem VPS kann die Daten an weitere Server verteilen. Beim Upgrade bleiben die Einstellungen von `mqtt1` einschließlich der Client-ID mit Endung `-1` erhalten. Die Firmware ignoriert `mqtt2` und entfernt diesen Eintrag beim nächsten Speichern aus `prefs.json`. Wer bisher nur `mqtt2` verwendet hat, muss `mqtt1` einrichten und aktivieren.
+
+Der Broker ist ab Werk deaktiviert. Die Hybrid-CLI verwendet `wifi.*` und `mqtt1.*`. Die Befehle `uplink.*` gehören zum Standard-Repeater mit einem Broker. Die folgenden Befehle funktionieren über USB-UART und nach einem Admin-Login auch über MeshCore Remote Admin. Der Fernzugriff bleibt während der UART-Nutzung durch KISS oder WA8DED verfügbar. Konfiguration und Zugangsdaten liegen in den Repeater-Einstellungen auf LittleFS und werden nach `reboot` übernommen. Abfragen von WLAN- und Brokerpasswörtern liefern `(set)` oder `(empty)`. Die [CLI-Referenz](CLI_commands.md#heltec-v3-hybrid-repeater) listet alle Lese- und Schreibbefehle.
 
 ```text
 set wifi.ssid <SSID>
@@ -34,18 +36,11 @@ set mqtt1.tls on
 set mqtt1.username <Benutzer>
 set mqtt1.password <Passwort>
 set mqtt1.preset custom
-set mqtt2.server <Zweiter-Hostname-oder-IPv4>
-set mqtt2.port 8883
-set mqtt2.iata CGN
-set mqtt2.tls on
-set mqtt2.username <Benutzer>
-set mqtt2.password <Passwort>
-set mqtt2.preset custom
 reboot
 get mqtt.status
 ```
 
-`preset none` deaktiviert den jeweiligen Slot, seine Einstellungen bleiben gespeichert. Die IATA-Kennung besteht aus drei Großbuchstaben. `set mqttN.raw on` aktiviert zusätzlich den RAW-Strom dieses Slots. Ein leerer Wert löscht Benutzer oder Passwort. Für TCP ohne TLS sind `tls off` und in der Regel Port 1883 einzustellen. TLS nutzt die Verschlüsselung des bestehenden ZephCore-Uplinks mit deaktivierter Serverzertifikatsprüfung. Das Profil unterstützt eigene Broker mit MQTT über TCP oder TLS und optionaler Benutzer/Passwort-Anmeldung. WebSockets, JWT-Anmeldung und die öffentlichen Gessaman-Broker-Presets gehören nicht zum Profil.
+`preset none` deaktiviert den Broker, seine Einstellungen bleiben gespeichert. Die IATA-Kennung besteht aus drei Großbuchstaben. `set mqtt1.raw on` aktiviert zusätzlich den RAW-Strom. Ein leerer Wert löscht Benutzer oder Passwort. Für TCP ohne TLS sind `tls off` und in der Regel Port 1883 einzustellen. TLS nutzt die Verschlüsselung des bestehenden ZephCore-Uplinks mit deaktivierter Serverzertifikatsprüfung. Das Profil unterstützt eigene Broker mit MQTT über TCP oder TLS und optionaler Benutzer/Passwort-Anmeldung. WebSockets, JWT-Anmeldung und die öffentlichen Gessaman-Broker-Presets gehören nicht zum Profil.
 
 | Topic | Inhalt |
 | --- | --- |
@@ -53,7 +48,7 @@ get mqtt.status
 | `meshcore/{IATA}/{PUBLIC_KEY}/status` | Retained Online-Status mit Funkdaten, Zählern und `repeat`. Retained Offline-Last-Will bei Verbindungsverlust. |
 | `meshcore/{IATA}/{PUBLIC_KEY}/raw` | Optionaler Empfangsdatenstrom mit denselben Funkbytes in `data`. |
 
-Alle drei Ströme werden mit QoS 0 gesendet. Jeder Slot hat einen eigenen MQTT-Client und eine Warteschlange für drei Nachrichten. Ein Ausfall blockiert keinen anderen Slot. Wiederverbindungen haben einen eigenen exponentiellen Backoff von 5 bis 300 Sekunden je Slot. Nur verbundene Slots nehmen neue Nachrichten an. `get mqtt.status` zeigt WLAN, Broker-Verbindungen, Queue-Verwerfungen und ausstehende Neustarts. OnAir kann die Standardtopics für Pakete und Status abonnieren. MQTT empfängt keine Funk- oder Steuerbefehle.
+Alle drei Ströme werden mit QoS 0 gesendet. Der MQTT-Client hat eine Warteschlange für drei Nachrichten. Bei Verbindungsverlust wartet er zwischen den Verbindungsversuchen exponentiell länger, von 5 bis 300 Sekunden. Die Queue nimmt nur bei aktiver Verbindung Nachrichten an. `get mqtt.status` zeigt WLAN, Broker-Verbindung (`slot1`), Queue-Verwerfungen (`drops1`) und ausstehende Neustarts. OnAir kann die Standardtopics für Pakete und Status abonnieren. MQTT empfängt keine Funk- oder Steuerbefehle.
 
 Funktionale Referenz ist MeshCore-Gessaman `2cd3241288b90f2b5a0a93c187aa7a0759b4e1ea`. Ausgewertet wurden `MQTT_IMPLEMENTATION.md` sowie die Implementierung der Topic- und Payload-Erzeugung. Verwendet werden die MQTT- und JSON-Bausteine von ZephCore. Es wurde kein Gessaman-Code übernommen. [Gessaman MQTT-Referenz](https://github.com/agessaman/MeshCore/blob/2cd3241288b90f2b5a0a93c187aa7a0759b4e1ea/MQTT_IMPLEMENTATION.md)
 
@@ -76,15 +71,17 @@ west build -b heltec_wifi_lora32_v3/esp32s3/procpu zephcore --sysbuild --pristin
   "-Dmcuboot_EXTRA_CONF_FILE=$PWD/zephcore/sysbuild/mcuboot.conf;$PWD/zephcore/sysbuild/mcuboot-quiet.conf"
 ```
 
-Für die Abnahme der Erstkonfiguration ein Testgerät mit bekanntem Ausgangsstand verwenden. Mit `python3 -m esptool --chip esp32s3 --port <Port> erase-flash` vollständig löschen und anschließend nur das gemergte Release-Image bei `0x0` schreiben. Beim ersten Start `ver`, den erzeugten öffentlichen Schlüssel und die inaktiven Broker abfragen. Die Einstellungen ausschließlich per CLI eingeben und nach dem Neustart zurücklesen. Anschließend beide Hostmodi aufrufen und nach jedem Übergang mit einem Hardware-Reset zur CLI zurückkehren. Die Wiederkehr bei abgeschaltetem Test-WLAN kontrollieren.
+Für die Abnahme der Erstkonfiguration ein Testgerät mit bekanntem Ausgangsstand verwenden. Mit `python3 -m esptool --chip esp32s3 --port <Port> erase-flash` vollständig löschen und anschließend nur das gemergte Release-Image bei `0x0` schreiben. Beim ersten Start `ver`, den erzeugten öffentlichen Schlüssel und den inaktiven Broker abfragen. Die Einstellungen ausschließlich per CLI eingeben und nach dem Neustart zurücklesen. Anschließend beide Hostmodi aufrufen und nach jedem Übergang mit einem Hardware-Reset zur CLI zurückkehren. Die Wiederkehr bei abgeschaltetem Test-WLAN kontrollieren.
 
-Für die Hardwareabnahme unter definierten Funkparametern beide Broker verbinden, einen Broker trennen und die durchgehende Lieferung am zweiten prüfen. Gleichzeitig MeshCore-Floods und AX.25-Folgen für beide Digi-Modi einspeisen. KISS und WA8DED in getrennten Durchläufen prüfen. CAD, TX-Reihenfolge, AX.25-Wiederholungen und gemeinsame Airtime anhand der Funkaufzeichnung vergleichen. Für Stack- und Kernel-Heap-Wasserstände einen Diagnosebuild mit `CONFIG_ZEPHCORE_MEM_STATS=y` verwenden. Die LittleFS- und Funkparameter vor der Abnahme aus dem tatsächlichen Gerät auslesen.
+Für die Hardwareabnahme unter definierten Funkparametern die Verbindung zum Broker unterbrechen und nach dem Wiederverbinden die Lieferung von Status und Paketen prüfen. Gleichzeitig MeshCore-Floods und AX.25-Folgen für beide Digi-Modi einspeisen. KISS und WA8DED in getrennten Durchläufen prüfen. CAD, TX-Reihenfolge, AX.25-Wiederholungen und gemeinsame Airtime anhand der Funkaufzeichnung vergleichen. Für Stack- und Kernel-Heap-Wasserstände einen Diagnosebuild mit `CONFIG_ZEPHCORE_MEM_STATS=y` verwenden. Die LittleFS- und Funkparameter vor der Abnahme aus dem tatsächlichen Gerät auslesen.
 
-## Paket zur Erstkonfiguration vom 9. Dezember 2026
+## Frühere Hardwaretests mit zwei MQTT-Zielen
+
+### Paket zur Erstkonfiguration vom 9. Dezember 2026
 
 Firmware-Quellstand `c79088df5222ce5d7bb6cf6a899e440ef4b55ac2`. Die im Paket enthaltene `source.patch` ergänzt die Dokumentation zu diesem Stand. Der Pristine-Sysbuild für `heltec_wifi_lora32_v3/esp32s3/procpu` mit Zephyr `add26c03d61f469481fefca6256da82a3aff831a` und Zephyr SDK 1.0.1 lieferte das bytegleiche Hybrid-Image mit SHA-256 `6759ff41d21624189c5617fda53ecc5a8f1e13e65b4db7826a3205eab87a3d20`. ESP-Boot-Hash und MCUboot-App-Hash wurden geprüft. Die Anwendung im Paket liegt ab `0x10000`. Jeweils 361 Hosttests bestanden regulär und unter ASan/UBSan mit deaktivierter Lecksuche.
 
-Am Heltec V3 wurden alle 8 MiB vollständig gelöscht und vor dem Flashen gegen `0xff` verifiziert. Beim ersten Start mit dem Release-Image antwortete die CLI über den CP2102, erzeugte eine MeshCore-Identität und meldete beide Broker als deaktiviert. Identitätsimport, Knotenname, Funkparameter, WLAN und beide Broker wurden über diese CLI eingerichtet und nach `reboot` zurückgelesen. Nach der KISS-Übergabe antwortete der UART nicht mehr auf `ver`. Im WA8DED-Modus beantwortete das Gerät einen Host-Poll mit `00 00`. Nach beiden Übergaben stellte ein Hardware-Reset bei ausgeschaltetem WLAN die CLI wieder her. Die Abnahme des Rückwegs lief ohne MeshCore-Gegenstelle.
+Am Heltec V3 wurden alle 8 MiB vollständig gelöscht und vor dem Flashen gegen `0xff` verifiziert. Beim ersten Start mit dem Release-Image antwortete die CLI über den CP2102, erzeugte eine MeshCore-Identität und meldete beide Broker als deaktiviert. Identitätsimport, Knotenname, Funkparameter, WLAN und den Broker wurden über diese CLI eingerichtet und nach `reboot` zurückgelesen. Nach der KISS-Übergabe antwortete der UART nicht mehr auf `ver`. Im WA8DED-Modus beantwortete das Gerät einen Host-Poll mit `00 00`. Nach beiden Übergaben stellte ein Hardware-Reset bei ausgeschaltetem WLAN die CLI wieder her. Die Abnahme des Rückwegs lief ohne MeshCore-Gegenstelle.
 
 Beide lokalen Testbroker erhielten den MQTT-Status mit dem importierten öffentlichen Schlüssel. Slot 1 nutzte TLS, Slot 2 MQTT über TCP. In einem separaten Lauf mit TLS für beide Slots war nur die Verbindung zu Slot 1 nachweisbar. Die Ursache blieb offen.
 

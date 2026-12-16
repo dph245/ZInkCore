@@ -349,12 +349,12 @@ config ZEPHCORE_REPEATER_UPLINK
 	  on reboot.
 
 config ZEPHCORE_HYBRID_REPEATER
-	bool "Repeater with dual MQTT uplink and AX.25 host UART"
+	bool "Repeater with one MQTT uplink and AX.25 host UART"
 	depends on ZEPHCORE_REPEATER_UPLINK && MQTT_LIB && UART_INTERRUPT_DRIVEN
 	depends on !UART_CONSOLE && !LOG && !PRINTK
 	select ZEPHCORE_AX25
 	help
-	  Add two independent MQTT sessions and the AX.25 KISS/WA8DED host
+	  Add one MQTT session and the AX.25 KISS/WA8DED host
 	  to the repeater's single radio dispatcher.
 
 config ZEPHCORE_RADIACODE

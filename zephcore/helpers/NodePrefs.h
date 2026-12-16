@@ -485,10 +485,8 @@ static inline void sanitizeNodePrefs(NodePrefs* p) {
 static inline void initNodePrefs(NodePrefs* prefs) {
 	memset(prefs, 0, sizeof(NodePrefs));
 #ifdef CONFIG_ZEPHCORE_HYBRID_REPEATER
-	for (auto &broker : prefs->hybrid_mqtt.brokers) {
-		broker.port = 8883;
-		broker.tls = 1;
-	}
+	prefs->hybrid_mqtt.broker.port = 8883;
+	prefs->hybrid_mqtt.broker.tls = 1;
 #endif
 	prefs->airtime_factor = 9.0f;  /* Arduino formula: duty% = 100 / (af + 1) → 10% */
 	prefs->node_lat = 0.0;

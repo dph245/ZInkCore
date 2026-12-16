@@ -170,7 +170,7 @@ class RepeaterMesh : public mesh::Mesh, public CommonCLICallbacks {
   MeshTimeSync& _timesync;
 #if IS_ENABLED(CONFIG_ZEPHCORE_REPEATER_UPLINK)
 #if IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-  ObserverCreds _uplink_brokers[2]{};
+  ObserverCreds _uplink_creds{};
 #else
   ObserverCreds _uplink_creds;
   char _uplink_packets_topic[160];
@@ -311,7 +311,7 @@ protected:
   bool handleUplinkCommand(const char *command, char *reply, size_t reply_size);
 #if IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER)
   bool isUplinkEnabled() const;
-  void startHybridBrokers(void (*connect_cb)());
+  void startHybridBroker(void (*connect_cb)());
 #else
   void markUplinkRebootRequired() { _uplink_reboot_required = true; }
   bool isUplinkEnabled() const { return (_uplink_creds._reserved[0] & 0x01) != 0; }

@@ -1405,10 +1405,10 @@ void RepeaterMesh::begin(RepeaterDataStore* store) {
 #if IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER)
   if (_prefs.hybrid_mqtt.ssid[0]) {
     s_uplink_mesh = this;
-    strcpy(_uplink_brokers[0].wifi_ssid, _prefs.hybrid_mqtt.ssid);
-    strcpy(_uplink_brokers[0].wifi_psk, _prefs.hybrid_mqtt.password);
-    zc_wifi_station_start(_uplink_brokers[0].wifi_ssid, _uplink_brokers[0].wifi_psk, uplink_time_sync_cb, true);
-    startHybridBrokers(on_connect);
+    strcpy(_uplink_creds.wifi_ssid, _prefs.hybrid_mqtt.ssid);
+    strcpy(_uplink_creds.wifi_psk, _prefs.hybrid_mqtt.password);
+    zc_wifi_station_start(_uplink_creds.wifi_ssid, _uplink_creds.wifi_psk, uplink_time_sync_cb, true);
+    startHybridBroker(on_connect);
     _uplink_next_status_at = futureMillis(UPLINK_STATUS_INTERVAL_MS);
   }
 #else

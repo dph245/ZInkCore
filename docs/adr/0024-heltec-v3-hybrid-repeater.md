@@ -2,8 +2,11 @@
 
 The hybrid image runs MeshCore repeating, MQTT observation and AX.25 on a Heltec V3 with a single
 SX1262 and internal SRAM. It selects the existing repeater role and uses the existing dispatcher
-for CAD, queues and airtime. The two MQTT workers consume independently bounded copies of the
-observer messages. This keeps broker timeouts outside the radio and UART processing path.
+for CAD, queues and airtime. The hybrid uses one MQTT worker with a three-message queue.
+The VPS multiplexer handles distribution to additional brokers. This frees the second thread
+stack, client and queue on the device while preserving AX.25 capacity. The original `mqtt1`
+settings and client ID suffix `-1` remain stable. An old `mqtt2` object is ignored on load
+and omitted on the next save. A disabled primary stays disabled. This keeps broker timeouts outside the radio and UART processing path.
 
 The CP2102 starts in CLI mode and gives the UART to a single binary host after an explicit command.
 A reboot restores the CLI. The hybrid image omits SoC light sleep because UART0 must remain

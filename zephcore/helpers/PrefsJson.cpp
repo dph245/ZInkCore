@@ -297,8 +297,7 @@ class ServerJson : public ConfigSerializer {
 	PowerJson _power;
 	ZcServerJson _zc;
 #ifdef CONFIG_ZEPHCORE_HYBRID_REPEATER
-	MqttBrokerJson _mqtt1{_p->hybrid_mqtt.brokers[0]};
-	MqttBrokerJson _mqtt2{_p->hybrid_mqtt.brokers[1]};
+	MqttBrokerJson _mqtt1{_p->hybrid_mqtt.broker};
 #endif
 
 protected:
@@ -323,7 +322,6 @@ protected:
 		def("wifi_ssid", _p->hybrid_mqtt.ssid, sizeof(_p->hybrid_mqtt.ssid));
 		def("wifi_pwd", _p->hybrid_mqtt.password, sizeof(_p->hybrid_mqtt.password));
 		def("mqtt1", _mqtt1);
-		def("mqtt2", _mqtt2);
 		def("digi_seg", _p->ax25_digi_intelligent);
 #endif
 	}

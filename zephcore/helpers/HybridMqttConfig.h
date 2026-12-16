@@ -19,7 +19,7 @@ struct MqttBrokerPrefs {
 struct HybridMqttPrefs {
 	char ssid[33];
 	char password[64];
-	MqttBrokerPrefs brokers[2];
+	MqttBrokerPrefs broker;
 };
 
 enum class HybridMqttResult { Unknown, Invalid, Changed };
@@ -33,22 +33,13 @@ inline bool validMqttIata(const char *value)
 	return true;
 }
 
-inline int mqttBrokerSlot(const char *key)
-{
-	if (strncmp(key, "mqtt", 4) != 0 || (key[4] != '1' && key[4] != '2') || key[5] != '.') {
-		return -1;
-	}
-	return key[4] - '1';
-}
-
 inline bool describeHybridMqtt(const HybridMqttPrefs &prefs, const char *key, char *reply, size_t capacity)
 {
-	const int slot = mqttBrokerSlot(key);
 	const char *value = nullptr;
 	if (strcmp(key, "wifi.ssid") == 0) value = prefs.ssid;
 	if (strcmp(key, "wifi.pwd") == 0) value = prefs.password[0] ? "(set)" : "(empty)";
-	if (slot >= 0) {
-		const auto &cfg = prefs.brokers[slot];
+	if (strncmp(key, "mqtt1.", 6) == 0) {
+		const auto &cfg = prefs.broker;
 		key += 6;
 		if (strcmp(key, "preset") == 0) value = cfg.enabled ? "custom" : "none";
 		if (strcmp(key, "server") == 0) value = cfg.host;
@@ -79,12 +70,11 @@ inline HybridMqttResult setHybridMqtt(HybridMqttPrefs &prefs, const char *key)
 		strcpy(dest, value);
 		return Result::Changed;
 	};
-	const int slot = mqttBrokerSlot(key);
 	if (is("wifi.ssid")) return copy(prefs.ssid, sizeof(prefs.ssid));
 	if (is("wifi.pwd")) return copy(prefs.password, sizeof(prefs.password));
-	if (slot < 0) return Result::Unknown;
+	if (strncmp(key, "mqtt1.", 6) != 0) return Result::Unknown;
 
-	auto &cfg = prefs.brokers[slot];
+	auto &cfg = prefs.broker;
 	key += 6;
 	// Keep the full key length comparison above for WiFi commands.
 	const auto field = [&](const char *name) {

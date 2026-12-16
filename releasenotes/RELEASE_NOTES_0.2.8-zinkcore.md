@@ -94,12 +94,14 @@ AX.25 radio path from the same source tree.
 
 ## ZInkPacket Heltec V3 Hybrid
 
-The separate Heltec V3 Hybrid image adds two independent MQTT broker slots to a MeshCore
+The separate Heltec V3 Hybrid image adds one MQTT uplink (`mqtt1`) to a MeshCore
 repeater with AX.25 transparent and intelligent digipeating. The node reports packet and status
 messages on the OnAir-compatible observer topics. The CP2102 port starts in the local CLI for
-MeshCore identity, radio, Wi-Fi and both brokers. MeshCore Remote Admin also supports MQTT status
-and configuration of Wi-Fi and both brokers. `start ax25` hands the port to KISS or WA8DED.
+MeshCore identity, radio, Wi-Fi and the broker. MeshCore Remote Admin also supports MQTT status
+and configuration of Wi-Fi and the broker. `start ax25` hands the port to KISS or WA8DED.
 Press RST or power-cycle the board to restore the USB-UART CLI without a network connection.
+Existing `mqtt1` settings remain valid. Move any needed `mqtt2` configuration to an external
+multiplexer before upgrading. The next preference save removes `mqtt2`.
 See the [profile guide](../docs/HELTEC_V3_HYBRID.md).
 
 ## ZInkPacket T1000-E companion profile

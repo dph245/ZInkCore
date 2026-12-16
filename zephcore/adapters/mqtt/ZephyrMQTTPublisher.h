@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: MIT
- * ZephyrMQTTPublisher — MQTT client thread for the Observer role.
+ * ZephyrMQTTPublisher — MQTT client thread for the observer and repeater uplink.
  *
  * Dedicated thread: waits for WiFi ready, resolves broker hostname,
  * connects with optional TLS (TLS_PEER_VERIFY_NONE), publishes LWT and
@@ -18,9 +18,8 @@ extern "C" {
 
 struct ObserverCreds;
 
-/* The publisher only ever writes to the two topics registered in
- * mqtt_publisher_start(); messages carry a 1-byte index instead of a
- * per-message topic string. */
+/* Messages index the topics registered at startup. Hybrid builds can
+ * also publish raw packets. */
 enum mqtt_pub_topic {
 	MQTT_PUB_TOPIC_STATUS  = 0,
 	MQTT_PUB_TOPIC_PACKETS = 1,
@@ -45,13 +44,12 @@ void mqtt_publisher_start(const struct ObserverCreds *creds,
 			  const char *packets_topic);
 
 #if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-void mqtt_publisher_start_slot(unsigned int slot, const struct ObserverCreds *creds,
+void mqtt_publisher_start_hybrid(const struct ObserverCreds *creds,
 			       const char *client_id, const char *status_topic,
 			       const char *packets_topic, const char *raw_topic,
 			       void (*connect_cb)(void));
-bool mqtt_publisher_slot_connected(unsigned int slot);
 bool mqtt_publisher_captures(enum mqtt_pub_topic topic);
-unsigned int mqtt_publisher_slot_dropped(unsigned int slot);
+unsigned int mqtt_publisher_dropped(void);
 #endif
 
 /*

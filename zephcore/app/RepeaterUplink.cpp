@@ -121,45 +121,41 @@ bool RepeaterMesh::handleUplinkCommand(const char *command, char *reply, size_t 
 #else
 #include "HybridMqttConfig.h"
 
-void RepeaterMesh::startHybridBrokers(void (*connect_cb)())
+void RepeaterMesh::startHybridBroker(void (*connect_cb)())
 {
-	for (unsigned slot = 0; slot < ARRAY_SIZE(_uplink_brokers); ++slot) {
-		const auto &cfg = _prefs.hybrid_mqtt.brokers[slot];
-		if (!cfg.enabled || !cfg.host[0] || !cfg.port ||
-		    !validMqttIata(cfg.iata)) continue;
+	const auto &cfg = _prefs.hybrid_mqtt.broker;
+	if (!cfg.enabled || !cfg.host[0] || !cfg.port ||
+	    !validMqttIata(cfg.iata)) return;
 
-		auto &creds = _uplink_brokers[slot];
-		strcpy(creds.mqtt_host, cfg.host);
-		strcpy(creds.mqtt_user, cfg.user);
-		strcpy(creds.mqtt_password, cfg.password);
-		creds.mqtt_port = cfg.port;
-		creds.mqtt_tls = cfg.tls;
+	auto &creds = _uplink_creds;
+	strcpy(creds.mqtt_host, cfg.host);
+	strcpy(creds.mqtt_user, cfg.user);
+	strcpy(creds.mqtt_password, cfg.password);
+	creds.mqtt_port = cfg.port;
+	creds.mqtt_tls = cfg.tls;
 
-		char prefix[88], status[96], packets[96], raw[96], client_id[32];
-		snprintf(prefix, sizeof(prefix), "meshcore/%s/%s", cfg.iata, _uplink_pubkey_hex);
-		snprintf(status, sizeof(status), "%s/status", prefix);
-		snprintf(packets, sizeof(packets), "%s/packets", prefix);
-		snprintf(raw, sizeof(raw), "%s/raw", prefix);
-		snprintf(client_id, sizeof(client_id), "zc-%.16s-%u", _uplink_pubkey_hex, slot + 1);
-		mqtt_publisher_start_slot(slot, &creds, client_id, status, packets,
-					  cfg.raw ? raw : "", connect_cb);
-	}
+	char prefix[88], status[96], packets[96], raw[96], client_id[32];
+	snprintf(prefix, sizeof(prefix), "meshcore/%s/%s", cfg.iata, _uplink_pubkey_hex);
+	snprintf(status, sizeof(status), "%s/status", prefix);
+	snprintf(packets, sizeof(packets), "%s/packets", prefix);
+	snprintf(raw, sizeof(raw), "%s/raw", prefix);
+	snprintf(client_id, sizeof(client_id), "zc-%.16s-1", _uplink_pubkey_hex);
+	mqtt_publisher_start_hybrid(&creds, client_id, status, packets,
+				  cfg.raw ? raw : "", connect_cb);
 }
 
 bool RepeaterMesh::isUplinkEnabled() const
 {
-	return mqtt_publisher_slot_connected(0) || mqtt_publisher_slot_connected(1);
+	return mqtt_publisher_is_connected();
 }
 
 bool RepeaterMesh::handleUplinkCommand(const char *command, char *reply, size_t reply_size)
 {
 	if (strcmp(command, "get mqtt.status") == 0) {
-		snprintf(reply, reply_size, "> wifi=%s slot1=%s drops1=%u slot2=%s drops2=%u reboot=%s",
+		snprintf(reply, reply_size, "> wifi=%s slot1=%s drops1=%u reboot=%s",
 			 zc_wifi_station_is_connected() ? "up" : "down",
-			 mqtt_publisher_slot_connected(0) ? "up" : "down",
-			 mqtt_publisher_slot_dropped(0),
-			 mqtt_publisher_slot_connected(1) ? "up" : "down",
-			 mqtt_publisher_slot_dropped(1), _uplink_reboot_required ? "yes" : "no");
+			 mqtt_publisher_is_connected() ? "up" : "down",
+			 mqtt_publisher_dropped(), _uplink_reboot_required ? "yes" : "no");
 		return true;
 	}
 

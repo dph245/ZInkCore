@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: MIT
- * ZephyrMQTTPublisher — MQTT client thread for the Observer role.
+ * ZephyrMQTTPublisher — MQTT client thread for the observer and repeater uplink.
  *
  * Thread flow:
  *   1. Wait for WIFI_READY_BIT (WiFi + DHCP + SNTP done)
@@ -32,7 +32,7 @@ LOG_MODULE_REGISTER(mqtt_pub, CONFIG_LOG_DEFAULT_LEVEL);
 
 /* ========== Publish queue ========== */
 
-/* Pre-serialized message: JSON payload + 1-byte index into the two fixed
+/* Pre-serialized message: JSON payload + 1-byte index into the fixed
  * topic strings registered at start (see enum mqtt_pub_topic). */
 #define PUB_PAYLOAD_MAX 1024
 #if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
@@ -51,10 +51,6 @@ struct pub_msg {
 
 K_MSGQ_DEFINE(pub_queue_1, sizeof(struct pub_msg), PUB_QUEUE_LEN, 4);
 K_EVENT_DEFINE(pub_events_1);
-#if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-K_MSGQ_DEFINE(pub_queue_2, sizeof(struct pub_msg), PUB_QUEUE_LEN, 4);
-K_EVENT_DEFINE(pub_events_2);
-#endif
 
 #define PUB_RECONNECT_BIT BIT(0)
 #define PUB_STARTED_BIT BIT(1)
@@ -85,14 +81,13 @@ struct publisher {
 #endif
 };
 
-static struct publisher publishers[] = {
-	{ .queue = &pub_queue_1, .events = &pub_events_1, .retry_backoff_s = RETRY_BACKOFF_MIN_S },
-#if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-	{ .queue = &pub_queue_2, .events = &pub_events_2, .retry_backoff_s = RETRY_BACKOFF_MIN_S },
-#endif
+static struct publisher publisher = {
+	.queue = &pub_queue_1,
+	.events = &pub_events_1,
+	.retry_backoff_s = RETRY_BACKOFF_MIN_S,
 };
 
-/* Only the mesh thread writes the staged payload. Each broker gets a copy. */
+/* Only the mesh thread writes the staged payload. */
 static struct pub_msg s_stage;
 
 /* ========== MQTT event callback ========== */
@@ -378,14 +373,8 @@ static void backoff_sleep(struct publisher *pub)
 
 static void mqtt_thread_fn(void *p1, void *p2, void *p3);
 K_THREAD_DEFINE(mqtt_pub_thread, MQTT_THREAD_STACK_SIZE,
-		mqtt_thread_fn, &publishers[0], NULL, NULL,
+		mqtt_thread_fn, &publisher, NULL, NULL,
 		MQTT_THREAD_PRIORITY, 0, 0);
-
-#if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-K_THREAD_DEFINE(mqtt_pub_thread_2, MQTT_THREAD_STACK_SIZE,
-		mqtt_thread_fn, &publishers[1], NULL, NULL,
-		MQTT_THREAD_PRIORITY, 0, 0);
-#endif
 
 static void mqtt_thread_fn(void *p1, void *p2, void *p3)
 {
@@ -514,35 +503,25 @@ static void publisher_start(struct publisher *pub, const struct ObserverCreds *c
 }
 
 #if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-void mqtt_publisher_start_slot(unsigned int slot, const struct ObserverCreds *creds,
+void mqtt_publisher_start_hybrid(const struct ObserverCreds *creds,
 			       const char *client_id, const char *status_topic,
 			       const char *packets_topic, const char *raw_topic,
 			       void (*connect_cb)(void))
 {
-	struct publisher *pub = &publishers[slot];
+	struct publisher *pub = &publisher;
 	pub->connect_cb = connect_cb;
 	snprintf(pub->topics[MQTT_PUB_TOPIC_RAW], PUB_TOPIC_MAX, "%s", raw_topic);
 	publisher_start(pub, creds, client_id, status_topic, packets_topic);
 }
 
-bool mqtt_publisher_slot_connected(unsigned int slot)
-{
-	return atomic_get(&publishers[slot].connected);
-}
-
 bool mqtt_publisher_captures(enum mqtt_pub_topic topic)
 {
-	for (unsigned int slot = 0; slot < ARRAY_SIZE(publishers); ++slot) {
-		if (mqtt_publisher_slot_connected(slot) && publishers[slot].topics[topic][0]) {
-			return true;
-		}
-	}
-	return false;
+	return mqtt_publisher_is_connected() && publisher.topics[topic][0];
 }
 
-unsigned int mqtt_publisher_slot_dropped(unsigned int slot)
+unsigned int mqtt_publisher_dropped(void)
 {
-	return (unsigned int)atomic_get(&publishers[slot].dropped);
+	return (unsigned int)atomic_get(&publisher.dropped);
 }
 #endif
 
@@ -551,7 +530,7 @@ void mqtt_publisher_start(const struct ObserverCreds *creds,
 			  const char *status_topic,
 			  const char *packets_topic)
 {
-	publisher_start(&publishers[0], creds, client_id, status_topic, packets_topic);
+	publisher_start(&publisher, creds, client_id, status_topic, packets_topic);
 }
 
 char *mqtt_publisher_stage(size_t *size)
@@ -575,15 +554,12 @@ void mqtt_publisher_commit(enum mqtt_pub_topic topic, int payload_len)
 	s_stage.topic = (uint8_t)topic;
 
 #if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-	for (unsigned int slot = 0; slot < ARRAY_SIZE(publishers); ++slot) {
-		struct publisher *pub = &publishers[slot];
-		if (atomic_get(&pub->connected) && pub->topics[topic][0] &&
-		    k_msgq_put(pub->queue, &s_stage, K_NO_WAIT) != 0) {
-			atomic_inc(&pub->dropped);
-		}
+	if (mqtt_publisher_captures(topic) &&
+	    k_msgq_put(publisher.queue, &s_stage, K_NO_WAIT) != 0) {
+		atomic_inc(&publisher.dropped);
 	}
 #else
-	if (k_msgq_put(publishers[0].queue, &s_stage, K_NO_WAIT) != 0) {
+	if (k_msgq_put(publisher.queue, &s_stage, K_NO_WAIT) != 0) {
 		LOG_WRN("Publish queue full — message dropped");
 	}
 #endif
@@ -591,15 +567,15 @@ void mqtt_publisher_commit(enum mqtt_pub_topic topic, int payload_len)
 
 bool mqtt_publisher_is_connected(void)
 {
-	return atomic_get(&publishers[0].connected);
+	return atomic_get(&publisher.connected);
 }
 
 void mqtt_publisher_reconnect(void)
 {
-	k_event_post(publishers[0].events, PUB_RECONNECT_BIT);
+	k_event_post(publisher.events, PUB_RECONNECT_BIT);
 }
 
 void mqtt_publisher_set_connect_cb(void (*cb)(void))
 {
-	publishers[0].connect_cb = cb;
+	publisher.connect_cb = cb;
 }
