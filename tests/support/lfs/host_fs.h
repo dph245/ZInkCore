@@ -22,6 +22,10 @@ void host_fs_remount(void);
  * power were cut; negative disables. Cleared by host_fs_remount(). */
 void host_fs_cut_after(long ops);
 
+/* Fail the next matching metadata operation with EIO. */
+void host_fs_fail_stat(const char *path);
+void host_fs_fail_readdir(void);
+
 /* Program and erase operations so far. */
 long host_fs_ops(void);
 

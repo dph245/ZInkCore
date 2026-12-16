@@ -1,4 +1,72 @@
-# ZephCore 1.19.1 – Meilenstein 4a, 16. Dezember 2026
+# ZephCore 1.19.1 – Meilensteine 4a und 4a.1, 16. Dezember 2026
+
+## Nachprüfung 4a.1
+
+Beide unten beschriebenen Fehler sind im lokalen Arbeitsstand auf Basis
+von `d0ae88f` behoben. Die unveränderten Tests `REVIEW-CHUNK-001` und
+`REVIEW-CHUNK-002` scheiterten vor der Änderung erneut. Auch die neuen
+Tests `UNIT-CHUNK-013` und `014` scheiterten mit der alten Bereinigung
+(436/440). Test `015` zeigte anschließend, dass ein fehlgeschlagener
+Dateizugriff beim Migrationsstart wie eine fehlende Datei behandelt wurde.
+
+[ZephyrFsChunks.c](../zephcore/adapters/datastore/ZephyrFsChunks.c)
+durchsucht das Verzeichnis nach den tatsächlich vorhandenen Kontaktdateien.
+Die Bereinigung löscht überzählige Dateien vom höchsten Index abwärts
+und entfernt liegen gebliebene temporäre Dateien. Vor jedem Löschvorgang
+wird das Verzeichnis geschlossen. Der erneute Durchlauf findet auch ältere
+Lücken und benötigt keine Liste im RAM. Bei vielen Löschungen steigt
+dadurch die Anzahl der Verzeichniszugriffe. Der Dateiaufbau bleibt gleich.
+
+- `UNIT-CHUNK-013` und `014` prüfen verstreute Indizes bis 1000, temporäre
+  Dateien, wiederholtes Löschen sowie den Schutz ähnlich benannter Dateien
+  und Verzeichnisse.
+- `UNIT-CHUNK-015` simuliert EIO beim Prüfen der Einzeldatei, des Markers
+  und beim Lesen des Verzeichnisses. Die Migration behandelt nur ENOENT als
+  fehlende Datei. Nach erneutem Mount bleiben alle 35 Datensätze erhalten.
+- `UNIT-CHUNK-016` unterbricht die Bereinigung einer bereits lückenhaften
+  Ablage an jedem simulierten Programmier- und Löschschritt. Alle 28
+  aktuellen Datensätze bleiben vor und nach Wiederaufnahme bytegleich.
+- Standard und profilgerechter Hybrid bestehen regulär und mit ASan,
+  UBSan und LeakSanitizer jeweils **442/442**. Die Auswahl der Hybridfälle
+  ist unten beschrieben. 48 Board-Manifeste ohne Fehler.
+
+### Firmwarevergleich zu Meilenstein 3
+
+Zwölf frische Builds mit demselben SDK, Zephyr und Profilen wie im
+[Buildvergleich](ZEPHCORE_1191_BUILDS.md), ESP32 mit Sysbuild.
+Alle zwölf haben unveränderte statische RAM-Belegung. Die generierten
+ZEPHCORE-, BT-, WIFI-, NETWORKING- und MQTT_LIB_TLS-Einstellungen stimmen
+mit dem Vergleichsstand überein. Alle elf Companions behalten je 256
+Offline-Nachrichten. ELF-Symbole, UF2-Nutzdaten gegen BIN sowie der
+MCUboot-Header der signierten ESP32-Anwendungen wurden geprüft.
+
+| Profil | Kontakte | Δ FLASH (Byte) | RAM frei im Linkersegment (Byte) |
+| --- | ---: | ---: | ---: |
+| M1 Companion | 350 | +816 | 35296 |
+| M1 Repeater (Kontrolle) | – | 0 | 167652 |
+| T1000-E Companion | 350 | +840 | 43488 |
+| T1000-E BLE/USB-KISS | 350 | +824 | 21864 |
+| T-Echo | 350 | +816 | 40288 |
+| Heltec V3 WLAN | 120 | 0 | 50432 |
+| Heltec V3 BLE | 120 | 0 | 86296 |
+| Heltec V3 BLE/UART-KISS | 120 | 0 | 65112 |
+| Heltec V3 TCP-KISS | 120 | 0 | 17016 |
+| Wireless Tracker | 110 | 0 | 2600 |
+| XIAO ESP32-C6 | 280 | +16 | 5600 |
+| T-LoRa C6 | 280 | +16 | 6128 |
+
+Das Linkersegment FLASH kann trotz zusätzlichem Code gleich groß bleiben.
+Beim Tracker wächst irom0_0_seg um 864 Byte bei unveränderter Imagegröße.
+Der Hybrid wurde im Hostprofil geprüft. Der geänderte Chunk-Speicher
+wird nur für die Companion-Rolle gebaut.
+
+Die Korrektur verhindert die beiden reproduzierten Abläufe. Bereits in eine
+gültige Liste übernommene alte Einträge kann sie nicht nachträglich erkennen.
+Die gesamte Liste wird weiterhin nicht in einer einzigen Transaktion geschrieben.
+Die Messung der Laufzeit und des Spitzenverbrauchs auf dem Gerät sowie
+die Prüfung mit echtem QSPI und Stromausfall stehen aus.
+
+## Ursprüngliche Prüfung 4a vor der Korrektur
 
 Geprüfter Firmwarestand `d0ae88f` auf `codex/zephcore-1191-integration`.
 Zwei neue LittleFS-Tests schlagen reproduzierbar fehl. Vor einem Gerätetest

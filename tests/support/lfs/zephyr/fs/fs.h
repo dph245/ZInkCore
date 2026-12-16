@@ -4,6 +4,7 @@
 #pragma once
 
 #include <errno.h>
+#include <string.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -34,6 +35,12 @@ struct fs_file_t {
 	uint8_t cache[64];
 };
 
+struct fs_dir_t {
+	lfs_dir_t dir;
+};
+
+static inline void fs_dir_t_init(struct fs_dir_t *d) { memset(d, 0, sizeof(*d)); }
+
 struct fs_dirent {
 	enum fs_dir_entry_type type;
 	char name[256];
@@ -56,6 +63,9 @@ int fs_seek(struct fs_file_t *f, off_t off, int whence);
 off_t fs_tell(struct fs_file_t *f);
 int fs_truncate(struct fs_file_t *f, off_t len);
 int fs_sync(struct fs_file_t *f);
+int fs_opendir(struct fs_dir_t *d, const char *path);
+int fs_readdir(struct fs_dir_t *d, struct fs_dirent *ent);
+int fs_closedir(struct fs_dir_t *d);
 int fs_stat(const char *path, struct fs_dirent *ent);
 int fs_unlink(const char *path);
 int fs_rename(const char *from, const char *to);

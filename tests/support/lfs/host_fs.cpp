@@ -13,6 +13,8 @@ long ops;
 long cut_at = -1;
 lfs_t volume;
 bool mounted;
+const char *fail_stat;
+bool fail_readdir;
 
 bool power_lost() { return cut_at >= 0 && ops >= cut_at; }
 
@@ -67,6 +69,8 @@ void unmount()
 
 void mount()
 {
+	fail_stat = nullptr;
+	fail_readdir = false;
 	unmount();
 	mounted = lfs_mount(&volume, &config) == 0;
 }
@@ -101,6 +105,8 @@ void host_fs_remount(void)
 }
 
 void host_fs_cut_after(long n) { cut_at = n < 0 ? -1 : ops + n; }
+void host_fs_fail_stat(const char *path) { fail_stat = path; }
+void host_fs_fail_readdir(void) { fail_readdir = true; }
 long host_fs_ops(void) { return ops; }
 uint8_t *host_fs_image(void) { return device; }
 size_t host_fs_image_size(void) { return sizeof(device); }
@@ -145,17 +151,53 @@ off_t fs_tell(struct fs_file_t *f) { return lfs_file_tell(&volume, &f->file); }
 int fs_truncate(struct fs_file_t *f, off_t len) { return lfs_file_truncate(&volume, &f->file, len); }
 int fs_sync(struct fs_file_t *f) { return lfs_file_sync(&volume, &f->file); }
 
+static void copy_entry(struct fs_dirent *ent, const lfs_info &info)
+{
+	ent->type = info.type == LFS_TYPE_DIR ? FS_DIR_ENTRY_DIR : FS_DIR_ENTRY_FILE;
+	std::strncpy(ent->name, info.name, sizeof(ent->name) - 1);
+	ent->name[sizeof(ent->name) - 1] = '\0';
+	ent->size = info.size;
+}
+
+int fs_opendir(struct fs_dir_t *d, const char *path)
+{
+	const char *p = inner(path);
+	return p ? lfs_dir_open(&volume, &d->dir, p) : -ENOENT;
+}
+
+int fs_readdir(struct fs_dir_t *d, struct fs_dirent *ent)
+{
+	if (fail_readdir) {
+		fail_readdir = false;
+		return -EIO;
+	}
+	lfs_info info;
+	int rc;
+	do {
+		rc = lfs_dir_read(&volume, &d->dir, &info);
+	} while (rc > 0 && (!std::strcmp(info.name, ".") || !std::strcmp(info.name, "..")));
+	if (rc > 0) copy_entry(ent, info);
+	else ent->name[0] = '\0';
+	return rc < 0 ? rc : 0;
+}
+
+int fs_closedir(struct fs_dir_t *d)
+{
+	return lfs_dir_close(&volume, &d->dir);
+}
+
 int fs_stat(const char *path, struct fs_dirent *ent)
 {
 	const char *p = inner(path);
 	if (!p) return -ENOENT;
 	lfs_info info;
+	if (fail_stat && !std::strcmp(path, fail_stat)) {
+		fail_stat = nullptr;
+		return -EIO;
+	}
 	int rc = lfs_stat(&volume, p, &info);
 	if (rc < 0) return rc;
-	ent->type = info.type == LFS_TYPE_DIR ? FS_DIR_ENTRY_DIR : FS_DIR_ENTRY_FILE;
-	std::strncpy(ent->name, info.name, sizeof(ent->name) - 1);
-	ent->name[sizeof(ent->name) - 1] = '\0';
-	ent->size = info.size;
+	copy_entry(ent, info);
 	return 0;
 }
 

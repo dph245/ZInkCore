@@ -8,6 +8,9 @@ AX.25 radio path from the same source tree.
 - Companions migrate contacts to block-sized files on first boot. Export contacts before upgrading.
   Older firmware cannot read these files. Saving contacts after a downgrade can replace the migrated list.
   Existing contact limits are unchanged. Adverts without a node type no longer occupy contact slots.
+- Contact cleanup now finds leftover files after an interrupted list reduction.
+  Restarting migration after a downgrade no longer appends old contacts from
+  files beyond a gap in the numbering.
 - Wireless Tracker keeps 110 contacts and uses RTC memory for temporary display
   operations. Display text may remain in RAM after a warm reset. XIAO ESP32-C6
   and T-LoRa C6 keep 280 contacts each. Some Wi-Fi code runs from flash on

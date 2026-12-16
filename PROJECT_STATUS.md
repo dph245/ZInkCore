@@ -7,6 +7,16 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – Meilenstein 4a.1, Kontaktbereinigung
+
+Beide Fehler aus 4a sind behoben. Die Bereinigung erfasst Lücken und
+temporäre Dateien und löscht vom höchsten Index abwärts. Ein Lesefehler
+beim Prüfen der Einzeldatei oder des Markers stoppt die Migration.
+[Nachprüfung und Linkerwerte](docs/ZEPHCORE_1191_REVIEW.md) für elf
+Companions und den M1 Repeater. Keine Änderung der Kontaktgrenzen,
+Offline-Queues oder statischen RAM-Belegung. Standard und profilgerechter
+Hybrid jeweils 442/442 regulär und mit Sanitizern. Keine Geräteprüfung.
+
 ## 16. Dezember 2026 – Meilenstein 4a, Hosttests und Review
 
 [Prüfbericht](docs/ZEPHCORE_1191_REVIEW.md) zum Firmwarestand `d0ae88f`.

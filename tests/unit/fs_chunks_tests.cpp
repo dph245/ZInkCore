@@ -439,3 +439,80 @@ TEST(chunks_stop, "UNIT-CHUNK-012", "A full sink stops at its limit before and a
 		CHECK(load() == records);
 	}
 }
+
+TEST(chunks_sparse_cleanup, "UNIT-CHUNK-013", "Saving removes sparse tails and abandoned temps, leaving unrelated files intact") {
+	makeVolume();
+	const List contacts = makeList(28);
+	CHECK(save(contacts));
+	for (unsigned i : {3u, 42u, 1000u}) writeList(chunk(i).c_str(), makeList(1));
+	for (unsigned i : {0u, 2u, 9u}) writeList((chunk(i) + ".tmp").c_str(), makeList(1));
+	const char *other[] = {"/lfs/contacts30.003", "/lfs/contacts3.04", "/lfs/contacts3.0004",
+		"/lfs/contacts3.004.bak", "/lfs/contacts3.005.tmpx", "/lfs/contacts3.4294967296"};
+	for (auto path : other) writeList(path, makeList(1));
+	CHECK(fs_mkdir("/lfs/contacts3.006") == 0);
+	CHECK(save(contacts));
+	host_fs_remount();
+	CHECK(load() == contacts);
+	for (unsigned i : {3u, 42u, 1000u}) CHECK(!exists(chunk(i)));
+	for (unsigned i : {0u, 2u, 9u}) CHECK(!exists(chunk(i) + ".tmp"));
+	for (auto path : other) CHECK(sizeOf(path) == REC);
+	CHECK(exists("/lfs/contacts3.006"));
+}
+
+TEST(chunks_remove_sparse, "UNIT-CHUNK-014", "Remove-all cleans a sparse interrupted migration and remains idempotent") {
+	makeVolume();
+	writeList(BASE, makeList(1));
+	writeList(MARKER, List{});
+	writeList(chunk(2).c_str(), makeList(3));
+	writeList((chunk(7) + ".tmp").c_str(), makeList(1));
+	CHECK(zephcore_chunks_remove_all(BASE));
+	host_fs_remount();
+	CHECK(!exists(BASE) && !exists(MARKER));
+	CHECK(!exists(chunk(2)) && !exists(chunk(7) + ".tmp"));
+	CHECK(zephcore_chunks_remove_all(BASE));
+}
+
+TEST(chunks_metadata_errors, "UNIT-CHUNK-015", "A failed probe cannot discard an interrupted migration or report cleanup success") {
+	const List contacts = makeList(35);
+	for (auto path : {BASE, MARKER}) {
+		makeVolume();
+		writeList(BASE, List(contacts.begin(), contacts.begin() + 26));
+		writeList(MARKER, List{});
+		writeList(chunk(1).c_str(), List(contacts.begin() + 26, contacts.end()));
+		host_fs_fail_stat(path);
+		CHECK(!zephcore_chunks_migrate(BASE, REC));
+		host_fs_remount();
+		CHECK(load() == contacts);
+		CHECK(zephcore_chunks_migrate(BASE, REC));
+		CHECK(load() == contacts);
+	}
+	host_fs_fail_readdir();
+	CHECK(!save(List{}));
+	CHECK(load() == contacts);
+	CHECK(save(List{}));
+	CHECK(load().empty());
+}
+
+TEST(chunks_sparse_retry, "UNIT-CHUNK-016", "An interrupted cleanup of pre-existing holes resumes before a downgrade migration") {
+	makeVolume();
+	const auto current = makeList(28, 2);
+	writeList(BASE, current);
+	writeList(chunk(2).c_str(), makeList(4, 1));
+	writeList(chunk(6).c_str(), makeList(3, 1));
+	writeList((chunk(8) + ".tmp").c_str(), makeList(2));
+	const auto image = snapshot();
+	const long start = host_fs_ops();
+	CHECK(zephcore_chunks_migrate(BASE, REC));
+	const long total = host_fs_ops() - start;
+	for (long cut = 0; cut <= total; ++cut) {
+		restore(image);
+		host_fs_cut_after(cut);
+		zephcore_chunks_migrate(BASE, REC);
+		host_fs_remount();
+		CHECK(load() == current);
+		CHECK(zephcore_chunks_migrate(BASE, REC));
+		host_fs_remount();
+		CHECK(load() == current);
+		CHECK(!exists(chunk(2)) && !exists(chunk(6)) && !exists(chunk(8) + ".tmp"));
+	}
+}
