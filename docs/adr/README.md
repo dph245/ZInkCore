@@ -27,3 +27,6 @@ restructure; most describe decisions taken earlier. The system view is in [../DE
 | [0021](0021-ax25-connected-digipeating.md) | Transparent AX.25 I/S/U forwarding and explicit endpoint paths |
 | [0022](0022-ax25-link-contexts.md) | Four bounded AX.25 link contexts on the mesh thread |
 | [0023](0023-ax25-segmented-digipeating.md) | Optional independent AX.25 upstream and downstream segments |
+| [0024](0024-heltec-v3-hybrid-repeater.md) | Heltec V3 hybrid repeater |
+| [0025](0025-sensor-role.md) | Sensor endpoint, telemetry, subscriptions and alerts |
+| [0026](0026-dead-pair-filter.md) | Optional request backoff alongside manual forwarding rules |

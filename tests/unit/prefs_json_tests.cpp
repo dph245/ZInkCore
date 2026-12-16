@@ -79,7 +79,7 @@ TEST(pjson_server_roundtrip, "UNIT-PJSON-002", "Server prefs survive prefs.json 
     CHECK(q.gps_first_fix == 1800);
     CHECK(q.cad_ceiling == 42);
     CHECK(q.twin_guard == 0);
-    CHECK(q.fwd_filter == 0);
+    CHECK(q.fwd_filter == 1);
     // Out of range in the file: the default, not a boundary.
     MemStream bad("{zc:{cad_ceil:200}}");
     NodePrefs r = defaults();
@@ -112,6 +112,7 @@ TEST(pjson_upstream_file, "UNIT-PJSON-003", "A companion prefs.json as upstream 
     CHECK(q.ble_short_name[0] == '\0');
     CHECK(q.message_alert_dm_only == 0);
 
+    CHECK(q.fwd_filter == 0);
     MemStream invalid("{name:\"Up\",zc:{ble_name:\"bad name\",msg_dm_only:255}}");
     CHECK(companionPrefsFromJson(q, invalid));
     CHECK(q.ble_short_name[0] == '\0');

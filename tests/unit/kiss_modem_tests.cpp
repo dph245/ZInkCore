@@ -475,3 +475,33 @@ TEST(kiss_key_exchange_small_order, "UNIT-KISS-009",
     out = frames(m.host.out);
     CHECK(out.size() == 1 && out[0].size() == 2 + PUB_KEY_SIZE && out[0][1] == HW_RESP(HW_CMD_KEY_EXCHANGE));
 }
+
+TEST(ax25_kiss_streams, "UNIT-KISS-AX25-002", "Independent KISS streams isolate escapes, reset and backpressure") {
+    test_support::Fixture f;
+    f.begin();
+    HostStream a, b;
+    Ax25Kiss first(a, f.dispatcher), second(b, f.dispatcher);
+    const std::vector<uint8_t> body = {
+        0xb4, 0xa0, 0xa4, 0xb0, 0x40, 0x40, 0xe0, 0xb4, 0xa0, 0xa8, 0x8a, 0xa6, 0xa8, 0x61,
+        0x03, 0xf0, KISS_FEND, 0x00, KISS_FESC, 0xff,
+    };
+    const auto wire = escaped(KISS_CMD_DATA, body);
+    const auto split = std::find(wire.begin(), wire.end(), KISS_FESC) + 1;
+    a.in.insert(a.in.end(), wire.begin(), split);
+    b.in = {KISS_FEND, 0, KISS_FESC};
+    first.poll();
+    second.poll();
+    second.resetInput();
+    a.in.insert(a.in.end(), split, wire.end());
+    first.poll();
+    f.dispatcher.loop();
+    auto expected = body;
+    expected.insert(expected.end(), {0x88, 0x40});
+    CHECK(f.radio.sent == std::vector<std::vector<uint8_t>>{expected});
+    a.room = 0;
+    first.onPacket(body.data(), body.size());
+    second.onPacket(body.data(), body.size());
+    CHECK(a.out.empty() && b.out == wire);
+    f.complete();
+    f.dispatcher.loop();
+}

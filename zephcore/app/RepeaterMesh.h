@@ -26,6 +26,7 @@
 #include <helpers/RateLimiter.h>
 #include <helpers/ReplyEchoGuard.h>
 #include <helpers/FwdFilter.h>
+#include <helpers/ManualFilter.h>
 #include <helpers/TwinGuard.h>
 
 struct RepeaterStats {
@@ -94,6 +95,7 @@ struct RepeaterShared {
   TransportKeyStore key_store;
   RegionMap region_map{key_store};
   ClientACL acl;
+  ManualFilter manual;
   FwdFilter filter;
   TwinGuard twins;                 // damaged copies of forwarded floods (LLD 02 section 30)
   uint32_t twins_refused = 0;      // since boot or `clear stats`
@@ -197,6 +199,8 @@ class RepeaterMesh : public mesh::Mesh, public CommonCLICallbacks {
 
   bool isLooped(const mesh::Packet* packet, const uint8_t max_counters[]);
   bool pathHasSelf(const mesh::Packet* packet);  // ZEPHCORE
+  void loadManualFilter();  // ZEPHCORE
+  void saveManualFilter();  // ZEPHCORE
   void loadFilter();  // ZEPHCORE
   void saveFilter();  // ZEPHCORE
   void filterTick();  // ZEPHCORE

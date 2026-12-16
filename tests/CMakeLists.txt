@@ -23,6 +23,9 @@ add_executable(zephcore_unit
   unit/packet_tests.cpp
   unit/policy_tests.cpp
   unit/filter_tests.cpp
+  unit/manual_filter_tests.cpp
+  ${PRODUCTION}/helpers/ManualFilter.cpp
+  unit/radiacode_tests.cpp
   ${PRODUCTION}/helpers/FwdFilter.cpp
   unit/forwarder_rules_tests.cpp
   ${PRODUCTION}/helpers/ForwarderRules.cpp
@@ -30,7 +33,6 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/ForwarderPolicy.cpp
   unit/twin_guard_tests.cpp
   ${PRODUCTION}/helpers/TwinGuard.cpp
-  support/crc32_ieee.c
   unit/pool_tests.cpp
   unit/contention_tests.cpp
   unit/advert_tests.cpp

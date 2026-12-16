@@ -3,6 +3,16 @@
 Standard ZInkCore images use MeshCore. ZInkPacket profiles enable the
 AX.25 radio path from the same source tree.
 
+## ZephCore 1.19.1 integration
+
+- Companions migrate contacts to block-sized files on first boot. Export contacts before upgrading.
+  Older firmware cannot read these files. Saving contacts after a downgrade can replace the migrated list.
+  Existing contact limits are unchanged. Adverts without a node type no longer occupy contact slots.
+- Repeaters and forwarders keep manual `filter` commands and full-payload twin detection.
+  `backoff` shows unanswered requests. Automatic refusals are off until `backoff on`.
+  `backoff clear` only clears learned pairs.
+- Sensor and Radiacode remain optional source builds. Standard images do not advertise a ZephCore version tag.
+
 ## ZInkPacket Companion
 
 - ZInkPacket Heltec KISS profiles can establish and release up to eight

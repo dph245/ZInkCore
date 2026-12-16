@@ -99,7 +99,7 @@ public:
 	typedef bool (*Get)(uint8_t* buf, size_t len, void* ctx);
 	bool load(Get get, void* ctx, size_t total_len, uint16_t now);
 
-	/* Runs `filter ...`. CMD_NOT_OURS if the line is not a filter command;
+	/* Runs `backoff ...`. CMD_NOT_OURS if the line is not a filter command;
 	 * CMD_ON / CMD_OFF ask the caller to store the switch; CMD_CLEARED asks it
 	 * to store the empty table. */
 	Cmd command(const char* line, char* reply, size_t cap, uint16_t now, bool enabled);

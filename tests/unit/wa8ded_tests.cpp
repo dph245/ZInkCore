@@ -785,3 +785,27 @@ TEST(wa8ded_t3, "UNIT-WA8DED-018", "WA8DED @T3 reads and sets the link-bank inte
 	f.reply({0, 0});
 	CHECK(f.links.nextWake(101) == Ax25Link::NoWake);
 }
+
+#ifdef CONFIG_ZEPHCORE_HYBRID_REPEATER
+TEST(wa8ded_hybrid_channels, "UNIT-WA8DED-HYBRID-001", "Four hybrid channels, last channel poll and boundary rejection") {
+	Fixture f;
+	f.enter();
+	CHECK(f.links.configure(local));
+	f.cmd(0, "Y");
+	f.reply(0, 1, "4");
+	f.cmd(0, "Y4");
+	f.reply({0, 0});
+	f.cmd(0, "Y5");
+	f.reply(0, 2, "INVALID PARAMETER");
+	f.cmd(5, "I PROBE");
+	f.reply(5, 2, "INVALID CHANNEL");
+	f.cmd(4, "C PEER-2");
+	f.reply({4, 0});
+	f.links[3].txComplete(true, 101);
+	f.incoming(AX25_UA, false);
+	f.cmd(255, "G");
+	f.reply({255, 1, 5, 0});
+	f.cmd(4, "G1");
+	f.reply(4, 3, "(4) CONNECTED to PEER-2");
+}
+#endif

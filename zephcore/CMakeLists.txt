@@ -34,7 +34,7 @@ list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 # GitHub release is tagged/named, and what the Mesh America catalog uses as its
 # version key. The release workflow reads this line directly — keep its form.
 set(ZEPHCORE_FIRMWARE_VERSION "0.2.7-zinkcore")
-set(ZEPHCORE_BASE_VERSION "1.19.0")
+set(ZEPHCORE_BASE_VERSION "1.19.1")
 string(REGEX REPLACE "-zinkcore$" "" _zinkcore_version "${ZEPHCORE_FIRMWARE_VERSION}")
 
 # ========== Helpers ==========
@@ -369,6 +369,11 @@ if(CONFIG_ZEPHCORE_HYBRID_REPEATER)
     string(APPEND _zinkcore_version "+hybrid")
 endif()
 add_definitions(-DFIRMWARE_VERSION="${_zc_fw_version}")
+# Advert tag (CONFIG_ZEPHCORE_ADVERT_TAG) carries minor/patch of a 1.x version.
+if(ZEPHCORE_FIRMWARE_VERSION MATCHES "^1\\.([0-9]+)\\.([0-9]+)")
+    add_definitions(-DZC_ADVERT_TAG_MINOR=${CMAKE_MATCH_1} -DZC_ADVERT_TAG_PATCH=${CMAKE_MATCH_2})
+endif()
+
 set(ZINKCORE_VERSION_DESCRIPTION "ZInkCore ${_zinkcore_version} (based on ZephCore ${ZEPHCORE_BASE_VERSION})")
 add_definitions(-DZINKCORE_VERSION_DESCRIPTION="${ZINKCORE_VERSION_DESCRIPTION}")
 
@@ -560,7 +565,7 @@ elseif(CONFIG_ZEPHCORE_RADIO_LR2021)
     adapters/radio/radio_ops_lr2021.cpp
   )
 elseif(CONFIG_ZEPHCORE_RADIO_SX127X)
-  message(STATUS "ZInkCore Radio: SX127x (Zephyr loramac-node driver)")
+  message(STATUS "ZInkCore Radio: SX127x (Zephyr LoRa Basics Modem driver)")
   target_sources(app PRIVATE
     adapters/radio/radio_ops_sx127x.cpp
   )
@@ -582,6 +587,8 @@ if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER OR CONFIG_Z
       src/main_repeater.cpp
       app/RepeaterMesh.cpp
       helpers/TwinGuard.cpp
+      helpers/FwdFilter.cpp
+      helpers/ManualFilter.cpp
     )
   elseif(CONFIG_ZEPHCORE_ROLE_FORWARDER)
     # Two RepeaterMesh sides on lora0/lora1 (app/ForwarderMesh.h).
@@ -591,6 +598,8 @@ if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER OR CONFIG_Z
       app/RepeaterMesh.cpp
       app/ForwarderMesh.cpp
       helpers/TwinGuard.cpp
+      helpers/FwdFilter.cpp
+      helpers/ManualFilter.cpp
       helpers/ForwarderPolicy.cpp
       helpers/ForwarderRules.cpp
     )
@@ -617,7 +626,6 @@ if(CONFIG_ZEPHCORE_ROLE_REPEATER OR CONFIG_ZEPHCORE_ROLE_ROOM_SERVER OR CONFIG_Z
     app/RepeaterDataStore.cpp
     helpers/ClientACL.cpp
     helpers/RegionMap.cpp
-    helpers/FwdFilter.cpp
     helpers/TransportKeyStore.cpp
     helpers/compat/SHA256.cpp
     helpers/compat/ZephyrFS.cpp

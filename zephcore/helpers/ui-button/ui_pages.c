@@ -1883,7 +1883,7 @@ static void render_status(void)
 		draw_badge(0, y, "MODE", UI_COLOR_ACTIVE);
 		mc_display_color_text(38, y, role_lc, UI_COLOR_VALUE);
 	} else {
-		ui_draw_centered(y, "REPEATER");
+		ui_draw_centered(y, role_uc);
 	}
 	y += LINE_H;
 

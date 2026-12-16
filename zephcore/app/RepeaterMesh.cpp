@@ -626,6 +626,8 @@ bool RepeaterMesh::allowPacketForward(const mesh::Packet *packet) {
       return false;
     }
   }
+  // ZEPHCORE: keep manual exclusions ahead of automatic accounting.
+  if (packet->isRouteFlood() && _shared.manual.matches(packet)) return false;
   // ZEPHCORE: the twin guard, the role's own rules, then the dead-pair filter,
   // once per distinct packet. A packet refused here leaves no record.
   uint32_t now = (uint32_t)_ms->getMillis();
@@ -639,6 +641,7 @@ bool RepeaterMesh::allowPacketForward(const mesh::Packet *packet) {
   }
   if (!roleAllowsForward(packet)) return false;
   if (packet->isRouteFlood()) {
+    if (_shared.manual.overLimit(packet, now)) return false;
     bool refused = _filter.onRequest(packet, filterNow(), _prefs.fwd_filter, self_id.pub_key[0]);
     packetLogRequest(packet, refused);
     if (refused) return false;
@@ -660,15 +663,32 @@ bool RepeaterMesh::pathHasSelf(const mesh::Packet* packet) {
 }
 
 // ZEPHCORE: ours. Counts every flood copy for the twin guard, before the seen
-// table; refuses nothing.
+// table; keep locally addressed packets even on a blocked path.
 bool RepeaterMesh::filterRecvFloodPacket(mesh::Packet* packet) {
   if (_prefs.twin_guard) {
     _shared.twins.noteReception(packet, pathHasSelf(packet), (uint32_t)_ms->getMillis());
   }
-  return false;
+  if (FwdFilter::isAddressedTo(packet, self_id.pub_key[0])) return false;
+  return _shared.manual.matches(packet);
 }
 
-// ZEPHCORE: ours. The dead-pair table in /lfs/repeater/filter, streamed record
+// ZEPHCORE: ours. The filter state as one small file, replaced atomically.
+void RepeaterMesh::loadManualFilter() {
+  char path[48];
+  uint8_t buf[ManualFilter::BLOB_MAX];
+  size_t len = 0;
+  snprintf(path, sizeof(path), "%s/filter", _store->getBasePath());
+  if (zephcore_fs_read_file(path, buf, sizeof(buf), &len)) _shared.manual.load(buf, len);
+}
+void RepeaterMesh::saveManualFilter() {
+  char path[48];
+  uint8_t buf[ManualFilter::BLOB_MAX];
+  size_t len = _shared.manual.save(buf, sizeof(buf));
+  snprintf(path, sizeof(path), "%s/filter", _store->getBasePath());
+  if (len > 0) zephcore_fs_atomic_replace(path, buf, len, "filter");
+}
+
+// ZEPHCORE: ours. The dead-pair table in /lfs/repeater/backoff, streamed record
 // by record. A file that is not a valid table is rewritten empty, once.
 static bool filter_get(uint8_t* buf, size_t len, void* ctx) {
   ssize_t n = fs_read((struct fs_file_t*)ctx, buf, len);
@@ -693,7 +713,7 @@ uint16_t RepeaterMesh::filterNow() {
 
 void RepeaterMesh::loadFilter() {
   char path[48];
-  snprintf(path, sizeof(path), "%s/filter", _store->getBasePath());
+  snprintf(path, sizeof(path), "%s/backoff", _store->getBasePath());
   struct fs_dirent entry;
   if (fs_stat(path, &entry) < 0) return;  // no file: written at the first save
 
@@ -713,7 +733,7 @@ void RepeaterMesh::loadFilter() {
 
 void RepeaterMesh::saveFilter() {
   char path[48];
-  snprintf(path, sizeof(path), "%s/filter", _store->getBasePath());
+  snprintf(path, sizeof(path), "%s/backoff", _store->getBasePath());
   FilterSaveCtx ctx = {&_filter, filterNow()};
   if (zephcore_fs_atomic_write(path, filter_writer, &ctx, "filter")) {
     _filter.markSaved();
@@ -1341,6 +1361,7 @@ void RepeaterMesh::begin(RepeaterDataStore* store) {
     }
     region_map.load(_store->getFS());
     _filter_routine_at = futureMillis(FILTER_SAVE_MS);  // ZEPHCORE
+    loadManualFilter();
     loadFilter();
     _filter_tick_at = futureMillis(FILTER_TICK_MS);
 #if IS_ENABLED(CONFIG_ZEPHCORE_PACKET_LOGGING)
@@ -1641,7 +1662,17 @@ void RepeaterMesh::handleCommand(uint32_t sender_timestamp, char* command, char*
   }
 #endif
 
-  // ZEPHCORE: `filter ...` (dead-pair filter). The switch is a pref; the
+  // ZEPHCORE: `idkfa` and, once unlocked, `filter ...`; a locked `filter`
+  // falls through and is answered like any unknown command.
+  {
+    bool changed = false;
+    if (_shared.manual.command(command, reply, CLI_REMOTE_REPLY_SIZE - hdr_used, &changed)) {
+      if (changed) saveManualFilter();
+      return;
+    }
+  }
+
+  // ZEPHCORE: `backoff ...` (dead-pair filter). The switch is a pref; the
   // table is kept and grows whether it is on or off.
   {
     FwdFilter::Cmd res = _filter.command(command, reply, CLI_REMOTE_REPLY_SIZE - hdr_used, filterNow(),

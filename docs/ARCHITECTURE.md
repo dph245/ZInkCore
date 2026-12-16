@@ -27,12 +27,12 @@
 
 ## 1. Project Overview
 
-ZInkCore is a LoRa mesh networking firmware running on Zephyr RTOS. It supports five device roles:
+ZInkCore is a LoRa mesh networking firmware running on Zephyr RTOS. It supports six device roles:
 
 - **Companion**: BLE-connected device paired with a phone app. Full contact/channel/message management.
 - **Repeater**: Autonomous headless relay node. CLI administration via authenticated mesh connections or serial UART.
 - **Room Server**: Headless store-and-forward shared message room (BBS). Reuses the repeater's ACL/region/CLI; pushes new posts to logged-in clients (per-client sync cursor + ACK).
-- **Sensor**: Headless endpoint (upstream's `simple_sensor`): telemetry, min/max/avg over recorded series, telemetry pushes to subscribed clients, and alert texts to its admins; never forwards (ADR 0017).
+- **Sensor**: Headless endpoint (upstream's `simple_sensor`): telemetry, min/max/avg over recorded series, telemetry pushes to subscribed clients, and alert texts to its admins; never forwards (ADR 0025).
 - **Observer** (ESP32): Listen-only node that publishes received LoRa packets to MQTT over WiFi.
 - **KISS modem**: Raw LoRa packets to and from a host over serial (upstream's `kiss_modem`).
 
@@ -248,9 +248,11 @@ Path_len byte:
 
 **Deduplication**: `SimpleMeshTables` maintains a circular buffer of 160 packet hashes (8 bytes each, SHA-256 truncated); ACKs are deduped through the same packet-hash path. `wasSeen()` is a pure query; call sites insert explicitly via `markSeen()` to prevent duplicate processing and retransmission.
 
-**Twin guard** (repeater and forwarder, `twin.guard`, default on; ADR 0014): the LoRa payload CRC lets some errors in the last two payload bytes through, and a changed payload is a new hash, so a damaged copy would be flooded again. `helpers/TwinGuard` keeps, for the last 16 forwarded floods, a CRC-32 of the payload up to its last 20 bytes and those 20 bytes; `RepeaterMesh::allowPacketForward()` does not forward an encrypted-type flood (REQ, RESPONSE, TXT_MSG, GRP_TXT, GRP_DATA, ANON_REQ, PATH) that has the same type, length and CRC as one forwarded in the last 60 s, differs from it in 1-24 bits within the last 20 bytes, and whose forwarded version was received at least twice on paths without this node (counted in `filterRecvFloodPacket()`, before the duplicate table). The twin is still marked seen and handled locally. About 510 bytes of RAM, repeater and forwarder builds only (they select `CONFIG_CRC`); it lives in `RepeaterShared`, so a forwarder's two sides share one guard and one count. `get twin.guard` counts refusals; packet-logging builds print a `TWIN` line for each.
+**Twin guard** (repeater and forwarder, `twin.guard`, default on; ADR 0014): the LoRa payload CRC lets some errors in the last two payload bytes through, and a changed payload is a new hash, so a damaged copy would be flooded again. `helpers/TwinGuard` keeps the last 16 forwarded flood payloads; `RepeaterMesh::allowPacketForward()` does not forward an encrypted-type flood (REQ, RESPONSE, TXT_MSG, GRP_TXT, GRP_DATA, ANON_REQ, PATH) that has the same type and length as one forwarded in the last 60 s, differs from it in 1-24 bits, and whose forwarded version was received at least twice on paths without this node (counted in `filterRecvFloodPacket()`, before the duplicate table). The twin is still marked seen and handled locally. About 3 KB of RAM, repeater and forwarder builds only; it lives in `RepeaterShared`, so a forwarder's two sides share one guard and one count. `get twin.guard` counts refusals; packet-logging builds print a `TWIN` line for each.
 
-**Dead-pair filter** (repeater and forwarder, `filter on|off`, default on; ADR 0018): automated pollers and login loops whose target never answers flood the mesh with requests. `helpers/FwdFilter` tracks flood REQ by (source byte, destination byte) and flood ANON_REQ by (4 bytes of the sender key, destination byte); `RepeaterMesh::onRecvPacket()` resets a pair on any RESPONSE, PATH or TXT_MSG from the target to the requester, flood or direct. After 8 forwarded requests with no reply over at least 2 h the pair is dead and `RepeaterMesh::allowPacketForward()` (its last check) forwards one request per 60 min and refuses the rest; requests addressed to this node are never tracked. Off keeps the bookkeeping and only stops refusing. 128 pairs of 16 B (2 KB) in `RepeaterShared`; a full table evicts one-off pairs before busy and recently dead ones; a pair unheard for 7 days is forgotten at the hourly tick. The table is kept in `/lfs/repeater/filter` (version 2, ages rather than clock times, 1,924 B at most, streamed in and out record by record), saved within 60 s of a pair dying or reviving and every 6 h otherwise; a file in any other format is rewritten empty once. `filter dead` / `filter top` list the pairs; packet-logging builds print a `DEAD` line per refusal, an `FLT ev=req` line per tracked request (hash, pair, verdict), an `FLT` line per filter event (dead, alive, answer, probe, evict, timeout) and the whole table hourly.
+**Manual filter** (repeater and forwarder). `ManualFilter` retains the v1 file at `/lfs/repeater/filter`. List rules run before deduplication except for local destinations. Forwarding rechecks the lists and the manual request limit before automatic backoff. Both radios of a forwarder share the same rules.
+
+**Dead-pair filter** (repeater and forwarder, `backoff on|off`, default off; ADR 0026): automated pollers and login loops whose target never answers flood the mesh with requests. `helpers/FwdFilter` tracks flood REQ by (source byte, destination byte) and flood ANON_REQ by (4 bytes of the sender key, destination byte); `RepeaterMesh::onRecvPacket()` resets a pair on any RESPONSE, PATH or TXT_MSG from the target to the requester, flood or direct. After 8 forwarded requests with no reply over at least 2 h the pair is dead and `RepeaterMesh::allowPacketForward()` (its last check) forwards one request per 60 min and refuses the rest; requests addressed to this node are never tracked. Off keeps the bookkeeping and only stops refusing. 128 pairs of 16 B (2 KB) in `RepeaterShared`; a full table evicts one-off pairs before busy and recently dead ones; a pair unheard for 7 days is forgotten at the hourly tick. The table is kept in `/lfs/repeater/backoff` (version 2, ages rather than clock times, 1,924 B at most, streamed in and out record by record), saved within 60 s of a pair dying or reviving and every 6 h otherwise; a file in any other format is rewritten empty once. `backoff dead` / `backoff top` list the pairs; packet-logging builds print a `DEAD` line per refusal, an `FLT ev=req` line per tracked request (hash, pair, verdict), an `FLT` line per filter event (dead, alive, answer, probe, evict, timeout) and the whole table hourly.
 
 ### 4.5 Dispatcher Scheduling
 
@@ -1058,7 +1060,7 @@ Headless store-and-forward shared message room (BBS). Clients log in with the ad
 
 ### 6.4.1 SensorMesh
 
-Upstream's `simple_sensor` (ADR 0017). `app/SensorMesh.{h,cpp}` is upstream's text and order with ZephCore changes
+Upstream's `simple_sensor` (ADR 0025). `app/SensorMesh.{h,cpp}` is upstream's text and order with ZephCore changes
 fenced; `src/main_sensor.cpp` is its application layer (`MyMesh`, where upstream has it) and hands
 `server_main_common.cpp` a `ServerRole`, so the sensor runs the server's deadline-driven loop.
 
@@ -1588,8 +1590,9 @@ Applied automatically at CMake configure time; a failed patch aborts the configu
 | 0010-uarte-pm-suspend-bounded-rxto-wait | MEDIUM | Bounds the nRF UARTE STOPRX/RXTO spin on PM suspend; unbounded upstream, wedges the mesh thread |
 | 0019-usb-cdc-acm-poll-out-flush | MEDIUM | USB CDC ACM: a full TX buffer is handed to the stack from `poll_out()`. Without it console bursts are cut at 64 bytes. (The `fifo_fill()` hang it also fixed is upstream's since 15f0ee7fcf3) |
 | 0020-sensor-ina219-suspend-power-down | LOW | INA219 PM suspend writes power-down mode (6 uA typ) instead of ADC-off (0.7 mA typ) |
-| 0021-lora-radio-hooks | **HIGH** | Hooks in upstream's shared LoRa operation handling (`lora_radio.c`) for the SX126x, LR11xx and LR20xx, and the build of `lora_radio_zc.c`: interrupt work queue per radio, exported op primitives, CAD op slot, microsecond duty-cycle periods, RX re-armed before the callback, failed receptions delivered (ADR 0016) |
-| 0022-cfb-large-font-extended-charset | LOW | Extends the 10×16 CFB font to match the ZephCore display charset when large text is enabled |
+| 0021-lora-radio-hooks | **HIGH** | Hooks in upstream's shared LoRa operation handling (`lora_radio.c`) for the SX126x, LR11xx and LR20xx, and the build of `lora_radio_zc.c`: exported op primitives, CAD interrupts to the radio, microsecond duty-cycle periods, the early RX re-arm extended to duty cycles and failed receptions, failed receptions delivered, async RX that survives a timeout (ADR 0016) |
+| 0022-lora-lbm-rx-header-crc | LOW | LoRa Basics Modem async RX drops a frame whose received header has the CRC flag off while CRC is configured on (§5.2.3) |
+| 0023-cfb-large-font-extended-charset | LOW | Extends the 10×16 CFB font to match the ZephCore display charset when large text is enabled |
 
 **One patch per file.** No upstream file is touched by more than one patch, so
 apply order is irrelevant and no patch can be anchored inside another's added

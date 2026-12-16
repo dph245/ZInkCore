@@ -158,7 +158,6 @@ config ZEPHCORE_ROLE_COMPANION
 
 config ZEPHCORE_ROLE_REPEATER
 	bool "Repeater"
-	select CRC  # twin guard (helpers/TwinGuard.cpp)
 	help
 	  LoRa mesh repeater with USB serial CLI interface.
 	  No BLE stack. Has ACL authentication, region filtering,
@@ -177,7 +176,6 @@ config ZEPHCORE_ROLE_OBSERVER
 config ZEPHCORE_ROLE_FORWARDER
 	bool "Forwarder (two radios, forwards between them, never repeats)"
 	depends on $(dt_alias_enabled,lora1)
-	select CRC  # twin guard (helpers/TwinGuard.cpp)
 	help
 	  Connects two MeshCore networks that run different radio settings,
 	  one radio each (devicetree aliases lora0 = side a, lora1 = side b).
@@ -330,7 +328,16 @@ config ZVFS_OPEN_ADD_SIZE_AX25_KISS
 	depends on ZEPHCORE_AX25_KISS_TCP
 	default 1
 
-if ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_FORWARDER
+config ZEPHCORE_ADVERT_TAG
+	bool "Mark own adverts as ZephCore in the reserved FEAT2 field"
+	default n
+	help
+	  Local, non-upstream marker: own adverts (companion, repeater,
+	  room) carry zcAdvertTag() (helpers/AdvertDataHelpers.h) in FEAT2, so mesh
+	  maps can tell ZephCore nodes and their 1.x version apart. Stock
+	  parsers skip FEAT2. Costs 2 bytes per advert.
+
+if ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_FORWARDER || ZEPHCORE_ROLE_SENSOR
 
 config ZEPHCORE_REPEATER_UPLINK
 	bool "Enable repeater WiFi+MQTT uplink"
@@ -349,6 +356,17 @@ config ZEPHCORE_HYBRID_REPEATER
 	help
 	  Add two independent MQTT sessions and the AX.25 KISS/WA8DED host
 	  to the repeater's single radio dispatcher.
+
+config ZEPHCORE_RADIACODE
+	bool "Radiacode dose-rate meter over BLE"
+	depends on (ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_SENSOR) && BT_CENTRAL && BT_GATT_CLIENT
+	select BT_GATT_AUTO_DISCOVER_CCC
+	help
+	  Reads a Radiacode scintillation meter over BLE (as central) and adds
+	  its dose rate, count rate, temperature, battery and accumulated dose
+	  to telemetry, on their own channel. `set rad on|off`, `set rad duty`,
+	  `get rad`; off until turned on. Enabled by boards/common/radiacode.conf,
+	  and by boards/common/sensor.conf on every board with Bluetooth.
 
 config ZEPHCORE_MAX_CLIENTS
 	int "Maximum ACL clients"

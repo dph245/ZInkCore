@@ -14,6 +14,11 @@ Builds are incremental in `build-tests/host` and `build-tests/sanitize`; delete 
 runs in its own process (the static packet pool is global state) with a 10 s limit, and passes only if it exits
 0 and prints `PASS <id>`. Build output is shown only on a build failure.
 
+The contact migration suite needs the pinned LittleFS sources under
+`modules/fs/littlefs` before CMake configuration. See `.github/workflows/tests.yml`
+for the revision. Verify both `build-tests/host/zephcore_fs_unit` and
+`build-tests/sanitize/zephcore_fs_unit` exist. A missing dependency skips that suite.
+
 ## Adding a case
 
 Add `TEST(function_name, "UNIT-AREA-NNN", "description")` to a `unit/*_tests.cpp` file (new files go into

@@ -22,6 +22,9 @@ extern "C" void power_diag_line(int n, char *out, size_t cap);  /* TEMPORARY: he
 #include <adapters/board/ZephyrBoard.h>
 #include <adapters/gps/ZephyrGPSManager.h>
 #include <helpers/gps_cli_text.h>
+#ifdef CONFIG_ZEPHCORE_RADIACODE
+#include <adapters/sensors/ZephyrRadiacode.h>
+#endif
 #ifdef CONFIG_ZEPHCORE_GPS_GUARD
 #include <helpers/gps_guard.h>
 #endif

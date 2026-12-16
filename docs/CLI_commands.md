@@ -170,30 +170,40 @@ Regions control which flood packets the repeater forwards. The region tree is hi
 
 ---
 
-## Request Filter (ZephCore only; repeater and forwarder)
+## Manual forwarding rules
+
+Repeaters and forwarders keep the previous v1 rules in `/lfs/repeater/filter`.
+`idkfa` enables them and `idkfa off` disables them without deleting the lists.
+While enabled, `filter` reports the settings and `filter stats` reports drops.
+Use `filter rpt` or `filter src` to list rules, `filter rpt add|del <hex>` for repeaters,
+`filter src add <hex> [dst <hex>] [from <hex>]` and `filter src del <n>` for sources.
+`filter req.limit [0..255]` gets or sets the hourly per-pair REQ limit (0 disables it).
+`filter clear` clears the manual rules independently of automatic backoff.
+
+## Automatic request backoff (repeater and forwarder)
 
 Automated tools that poll or log in to a node that never answers (it is gone, or drops the requests) keep
 flooding the whole mesh with requests. The repeater tracks flood requests (REQ) and logins (ANON_REQ) per pair of
 requester and target. When a pair has had **8 requests with no reply over at least 2 hours**, it is *dead*: the
-repeater forwards **one of its requests per hour** and refuses the rest. Any reply from the target to the requester
+repeater with backoff enabled forwards **one of its requests per hour** and refuses the rest. Any reply from the target to the requester
 (a response, a path return or a message, flooded or direct) makes the pair live again at once. A refused request
 waits at most an hour for the next forwarded one, so a target that comes back is found.
 
 Direct messages, channel messages, ACKs, path returns, adverts, direct-routed packets and requests addressed to
-this repeater are never refused. Requests are matched on what the packet shows: a request's 1-byte source and
+this repeater are never refused by automatic backoff. Requests are matched on what the packet shows: a request's 1-byte source and
 destination hashes, a login's first 4 bytes of the sender key and the destination hash.
 
 | Command | Description |
 |---------|-------------|
-| `filter` / `filter status` | `> on, pairs 43/128, dead 7, refused req:1000 anon:234, probes 56, timed out 3`: the switch, pairs tracked, dead pairs, requests and logins refused, requests of dead pairs forwarded (probes), pairs forgotten after 7 days unheard. Counters since boot, `clear stats` or `filter clear` |
-| `filter on` / `filter off` | Default **on**. Off only stops the refusals: the pairs are still tracked, and switched on again the filter acts on what it has learned. Saved in `prefs.json` |
-| `filter dead` | Dead pairs, most refused first: `> b1>80 r47 5m 3e2fc4ff>af r812 2h`: the pair (requester `>` target; a login shows 4 bytes of the sender key), its refused requests and the time since it was last heard |
-| `filter top` | Pairs by request rate, answered ones included: `> 22>67 40/h dead ec>bc 12/h 5f>80 2/h u5`. `dead`, or `u<n>`: n requests without a reply so far. The rate is an estimate that decays by half every hour; `128+/h` means at least that |
-| `filter clear` | Forgets every pair and zeroes the counters; the switch stays as it is |
+| `backoff` / `backoff status` | `> on, pairs 43/128, dead 7, refused req:1000 anon:234, probes 56, timed out 3`: the switch, pairs tracked, dead pairs, requests and logins refused, requests of dead pairs forwarded (probes), pairs forgotten after 7 days unheard. Counters since boot, `clear stats` or `backoff clear` |
+| `backoff on` / `backoff off` | Default **off**. Off only stops the refusals: the pairs are still tracked, and switched on again the filter acts on what it has learned. Saved in `prefs.json` |
+| `backoff dead` | Dead pairs, most refused first: `> b1>80 r47 5m 3e2fc4ff>af r812 2h`: the pair (requester `>` target; a login shows 4 bytes of the sender key), its refused requests and the time since it was last heard |
+| `backoff top` | Pairs by request rate, answered ones included: `> 22>67 40/h dead ec>bc 12/h 5f>80 2/h u5`. `dead`, or `u<n>`: n requests without a reply so far. The rate is an estimate that decays by half every hour; `128+/h` means at least that |
+| `backoff clear` | Forgets every pair and zeroes the counters; the switch stays as it is |
 
 A list that does not fit a remote reply ends in `+`. 128 pairs are tracked; when the table is full, a one-off pair
 makes room before a busy or dead one. A pair not heard for 7 days is forgotten. The table is kept in
-`/lfs/repeater/filter`, so a repeater that restarts (a solar node in winter) keeps what it learned; time switched
+`/lfs/repeater/backoff`, so a repeater that restarts (a solar node in winter) keeps what it learned; time switched
 off does not count. Packet-logging builds print a `DEAD` line for each refused request and `FLT` lines for every tracked request, every change of a pair and, hourly, the whole table.
 
 ---
@@ -250,7 +260,7 @@ off does not count. Packet-logging builds print a `DEAD` line for each refused r
 | `gps advert share` | Include live GPS location in advertisements |
 | `gps advert prefs` | Include stored lat/lon from prefs in advertisements. `get advert.loc` / `set advert.loc` are the same setting under upstream's newer name |
 | `set gps duty <sec>` | *(ZInkCore only)* The setting upstream calls `gps period` (seconds only, does not turn the GPS on). GPS duty interval (standby seconds between fixes). `0` = always-on (continuous; streams fresh fixes, can download a full almanac). Floor 10s, cap 604800 (1 week). Persists to flash, applied live. |
-| `set gps duty default` | *(ZInkCore only)* Reset GPS duty to the role default (repeater/room 48h, companion 300s) |
+| `set gps duty default` | *(ZInkCore only)* Reset GPS duty to the role default (repeater/room/sensor 48h, companion 300s) |
 | `set gps standby <sec>` | *(ZInkCore only)* Every board. Duty intervals up to `<sec>` keep the GPS module's state between fixes (a fix in seconds on wake); longer intervals power it off fully (cold start, minutes, but no draw in between) and give each wake the long acquire window (`gps firstfix`, 300 s by default, on a companion instead of 120 s; servers always use 300 s after their first window). `0` = always power off fully. Default 3600. Cap 604800. Persists to flash; applies at the next standby. What "keeps its state" means depends on the board: backup sleep with the RTC supply kept (T1000-E, MeshTracker X1), the module's standby pin with the supply kept (SenseCAP Solar). A board with a single way to switch its GPS off (a bare supply switch, a bare standby pin such as the Wio Tracker L1, or the UART sleep command) does the same on both sides of the limit. |
 | `set gps standby default` | *(ZInkCore only)* Reset the standby threshold to 3600 s |
 | `set gps diag <0\|1\|on\|off>` | *(ZInkCore only)* Arm GPS module-configuration diagnostics (see below). Not persisted — clears on reboot |

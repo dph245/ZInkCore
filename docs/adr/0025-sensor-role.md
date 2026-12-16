@@ -1,4 +1,4 @@
-# ADR 0017 — Sensor role: upstream's simple_sensor, upstream-shaped, an endpoint
+# ADR 0025 — Sensor role: upstream's simple_sensor, upstream-shaped, an endpoint
 
 Status: accepted (2026-12-14); implemented on `dev`, uncommitted at the time of writing
 

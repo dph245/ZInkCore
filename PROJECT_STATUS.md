@@ -7,6 +7,56 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – ZephCore 1.19.1, Meilensteine 1 und 2
+
+Lokaler Branch `codex/zephcore-1191-integration`. Ausgangspunkt `f003fbab`,
+gemeinsame Basis `0076c921`, Ziel `e6da09fa`. Der Rebase verwendet die
+35 Commits des bereits aktualisierten ZInkCore-Zweigs bis `0df1e853`
+und alle 43 Folgecommits nach `9d09bce`. Der Promotion-Merge hat denselben
+Dateibaum wie `0df1e853`. Die älteren, bereits ersetzten Integrationsreihen
+wurden nicht nochmals abgespielt. 28 gemeinsam geänderte Dateien, davon
+14 mit Textkonflikten in der Dreiwegeprüfung.
+
+Die Geräteversion bleibt bis zur Release-Entscheidung bei 0.2.7-zinkcore,
+die Basisversion ist 1.19.1. Bestehende Kontaktgrenzen sind unverändert,
+auch Heltec V3 120, Wireless Tracker 110, XIAO ESP32-C6 und T-LoRa C6 je 280.
+Die neuen Chunk-Dateien sind für ältere Firmware nicht lesbar. Kontakte
+vor einem späteren Gerätetest exportieren.
+
+Manuelle Regeln behalten CLI und Dateiformat. Automatische Drosselung
+lernt separat und greift erst nach `backoff on` ein (ADR 0026).
+Der Twin Guard vergleicht weiterhin die gesamte Payload (ADR 0014).
+AX.25-UART, Timer und Radiacode belegen Bits 9, 10 und 11.
+Die vier Kombinationen der beiden Optionen wurden anhand der tatsächlichen
+Ereignismasken mit dem Host-Compiler geprüft.
+
+- `python3 tests/run.py run` und `python3 tests/run.py run --sanitize`
+  bestanden je 430/430 einschließlich 8 LittleFS-Fällen. ASan, UBSan und
+  LeakSanitizer aktiv. Alle 377 bisherigen Standardfälle sind enthalten.
+- Zusätzliche Host-Builds mit `-DCMAKE_CXX_FLAGS=-DCONFIG_ZEPHCORE_HYBRID_REPEATER=1`
+  bestanden je 427/427 passende Fälle mit und ohne Sanitizer. Dazu gehören
+  `UNIT-AX25-SEGMENT-029`, `UNIT-PJSON-012` und `UNIT-WA8DED-HYBRID-001`.
+  Der neue Fall prüft Kanal 4, die Abweisung von Kanal 5 und Extended Poll.
+- Die ungefilterte Hybrid-Diagnose vor Ergänzung des neuen Kanaltests ergab
+  426/432 gegenüber 373/379 auf `f003fbab`. Dieselben sechs Standardfälle
+  setzen acht Links oder 48 Poolplätze voraus. `UNIT-AX25-LINK-009` greift
+  im Test auf `bank[7]` bei vier Einträgen zu (UBSan). Auch
+  `UNIT-AX25-DATA-012`, `UNIT-AX25-SEGMENT-020`, `REVIEW-AX25-21-30-003`,
+  `UNIT-WA8DED-009` und `UNIT-WA8DED-016` gehören nur zum Standardlauf.
+  Ihre festen Erwartungen bleiben unverändert. Im Hybridlauf wurden die
+  übrigen IDs einzeln mit `tests/run.py:run_case` ausgeführt.
+- 48 Board-Manifeste ohne Fehler. Im isolierten west-Workspace wurden
+  Zephyr `e642f183` und LittleFS `e9a8638f` geprüft. Alle 13 Zephyr-Patches
+  wurden per Projekt-CMake angewendet, beim zweiten Durchlauf wiedererkannt
+  und rückwärts mit `git apply --reverse --check` geprüft. CFB ist inhaltlich
+  identisch und trägt Nummer 0023.
+- UART, BLE und TCP wurden auf unveränderte KISS-Verdrahtung und
+  Profilbedingungen geprüft. Hosttests verwenden simulierte Streams.
+  Keine Gerätebuilds, keine echten Verbindungen, keine Funk- oder Paneltests.
+  Die folgenden Linkerwerte gelten nur für den vorherigen Stand.
+  Besonders kritisch sind die vier ESP32-Kontaktgrenzen und die bisherige
+  Reserve von 2744 B beim Hybrid wegen der zusätzlichen Paartabelle.
+
 ## Gemeinsame Codebasis für ZInkCore und ZInkPacket
 
 Der lokale Integrationsbranch `codex/zinkcore-027-integration` setzt die

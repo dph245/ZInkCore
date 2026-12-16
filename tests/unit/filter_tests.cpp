@@ -39,7 +39,7 @@ static FwdFilter::Cmd run(FwdFilter& f, const char* line, char* r, uint16_t now 
     return f.command(line, r, 161, now, on);
 }
 
-TEST(filter_dead_rule, "UNIT-FILTER-001", "A pair is dead after 8 unanswered requests over 2 h; one per hour passes") {
+TEST(backoff_dead_rule, "UNIT-BACKOFF-001", "A pair is dead after 8 unanswered requests over 2 h; one per hour passes") {
     FwdFilter f;
     Packet p = req(0x80, 0xB1);
     uint16_t t = 0;
@@ -66,7 +66,7 @@ TEST(filter_dead_rule, "UNIT-FILTER-001", "A pair is dead after 8 unanswered req
     CHECK(h.onRequest(&p, t, true, SELF));
 }
 
-TEST(filter_reply, "UNIT-FILTER-002", "Any reply from the target revives the pair; ANON pairs keyed by sender key") {
+TEST(backoff_reply, "UNIT-BACKOFF-002", "Any reply from the target revives the pair; ANON pairs keyed by sender key") {
     FwdFilter f;
     Packet p = req(0x80, 0xB1);
     uint16_t t = 0;
@@ -102,7 +102,7 @@ TEST(filter_reply, "UNIT-FILTER-002", "Any reply from the target revives the pai
     CHECK(g.numDead() == 0);
 }
 
-TEST(filter_untracked, "UNIT-FILTER-003", "Only flood REQ and ANON_REQ to others are tracked") {
+TEST(backoff_untracked, "UNIT-BACKOFF-003", "Only flood REQ and ANON_REQ to others are tracked") {
     FwdFilter f;
     uint16_t t = 0;
     Packet mine = req(SELF, 0xB1);
@@ -121,7 +121,7 @@ TEST(filter_untracked, "UNIT-FILTER-003", "Only flood REQ and ANON_REQ to others
     CHECK(f.numUsed() == 1); CHECK(f.lastSlot() && f.lastSlot()->dst == 0x80);
 }
 
-TEST(filter_eviction, "UNIT-FILTER-004", "Full table: one-off pairs go first, busy and recently dead pairs stay") {
+TEST(backoff_eviction, "UNIT-BACKOFF-004", "Full table: one-off pairs go first, busy and recently dead pairs stay") {
     FwdFilter f;
     uint16_t t = 0;
     Packet dead = req(0x80, 0xB1);
@@ -163,7 +163,7 @@ TEST(filter_eviction, "UNIT-FILTER-004", "Full table: one-off pairs go first, bu
     }
 }
 
-TEST(filter_hourly, "UNIT-FILTER-005", "Hourly: rates halve, pairs unheard for 7 days are forgotten, the clock wraps") {
+TEST(backoff_hourly, "UNIT-BACKOFF-005", "Hourly: rates halve, pairs unheard for 7 days are forgotten, the clock wraps") {
     FwdFilter f;
     Packet p = req(0x80, 0xB1);
     uint16_t t = 0xFF00;                            // across the 16-bit wrap
@@ -198,7 +198,7 @@ static bool memGet(uint8_t* buf, size_t len, void* ctx) {
     memcpy(buf, &m->b[m->pos], len); m->pos += len; return true;
 }
 
-TEST(filter_persist, "UNIT-FILTER-006", "Save and load keep pairs and their ages; anything else loads empty") {
+TEST(backoff_persist, "UNIT-BACKOFF-006", "Save and load keep pairs and their ages; anything else loads empty") {
     FwdFilter f;
     uint16_t t = 100;
     Packet p = req(0x80, 0xB1);
@@ -215,7 +215,7 @@ TEST(filter_persist, "UNIT-FILTER-006", "Save and load keep pairs and their ages
     CHECK(g.numUsed() == 2 && g.numDead() == 1);
     CHECK(!g.dirty());
     char r1[161], r2[161];
-    run(f, "filter dead", r1, t); run(g, "filter dead", r2, 3);
+    run(f, "backoff dead", r1, t); run(g, "backoff dead", r2, 3);
     CHECK(strcmp(r1, r2) == 0);
     CHECK(g.onRequest(&p, 3, true, SELF));          // still inside the hold
     // The largest table fits the stated maximum.
@@ -246,20 +246,20 @@ TEST(filter_persist, "UNIT-FILTER-006", "Save and load keep pairs and their ages
     }
 }
 
-TEST(filter_commands, "UNIT-FILTER-007", "filter status, on, off, dead, top and clear") {
+TEST(backoff_commands, "UNIT-BACKOFF-007", "backoff status, on, off, dead, top and clear") {
     FwdFilter f;
     char r[161];
     CHECK(run(f, "get filter", r) == FwdFilter::CMD_NOT_OURS);
-    CHECK(run(f, "filters", r) == FwdFilter::CMD_NOT_OURS);
-    CHECK(run(f, "filter", r) == FwdFilter::CMD_DONE);
+    CHECK(run(f, "backoffs", r) == FwdFilter::CMD_NOT_OURS);
+    CHECK(run(f, "backoff", r) == FwdFilter::CMD_DONE);
     CHECK(strcmp(r, "> on, pairs 0/128, dead 0, refused req:0 anon:0, probes 0, timed out 0") == 0);
-    CHECK(run(f, "filter status", r, 0, false) == FwdFilter::CMD_DONE); CHECK(strncmp(r, "> off,", 6) == 0);
-    CHECK(run(f, "filter on", r) == FwdFilter::CMD_ON);
-    CHECK(run(f, "filter off ", r) == FwdFilter::CMD_OFF);
-    CHECK(run(f, "filter dead", r) == FwdFilter::CMD_DONE); CHECK(strcmp(r, "> (none)") == 0);
-    CHECK(run(f, "filter top", r) == FwdFilter::CMD_DONE); CHECK(strcmp(r, "> (none)") == 0);
-    CHECK(run(f, "filter rpt add dead", r) == FwdFilter::CMD_DONE);
-    CHECK(strcmp(r, "Err - filter [on|off|status|dead|top|clear]") == 0);
+    CHECK(run(f, "backoff status", r, 0, false) == FwdFilter::CMD_DONE); CHECK(strncmp(r, "> off,", 6) == 0);
+    CHECK(run(f, "backoff on", r) == FwdFilter::CMD_ON);
+    CHECK(run(f, "backoff off ", r) == FwdFilter::CMD_OFF);
+    CHECK(run(f, "backoff dead", r) == FwdFilter::CMD_DONE); CHECK(strcmp(r, "> (none)") == 0);
+    CHECK(run(f, "backoff top", r) == FwdFilter::CMD_DONE); CHECK(strcmp(r, "> (none)") == 0);
+    CHECK(run(f, "backoff rpt add dead", r) == FwdFilter::CMD_DONE);
+    CHECK(strcmp(r, "Err - backoff [on|off|status|dead|top|clear]") == 0);
 
     uint16_t t = 0;
     Packet p = req(0x80, 0xB1);
@@ -268,11 +268,11 @@ TEST(filter_commands, "UNIT-FILTER-007", "filter status, on, off, dead, top and 
     Packet a = anon(0xAF, 0x3E2FC4FF);
     uint16_t u = 0;
     burst(f, a, u, 3, 1);
-    run(f, "filter dead", r, (uint16_t)(t + 5));
+    run(f, "backoff dead", r, (uint16_t)(t + 5));
     CHECK(strcmp(r, "> b1>80 r3 5m") == 0);
-    run(f, "filter top", r);
+    run(f, "backoff top", r);
     CHECK(strcmp(r, "> b1>80 6/h dead 3e2fc4ff>af 2/h u3") == 0);
-    run(f, "filter", r);
+    run(f, "backoff", r);
     CHECK(strcmp(r, "> on, pairs 2/128, dead 1, refused req:3 anon:0, probes 0, timed out 0") == 0);
 
     // A long list stops at the reply size with '+'.
@@ -281,10 +281,10 @@ TEST(filter_commands, "UNIT-FILTER-007", "filter status, on, off, dead, top and 
         uint16_t v = 0;
         burst(f, q, v, 10, 15);
     }
-    run(f, "filter dead", r, t);
+    run(f, "backoff dead", r, t);
     CHECK(strlen(r) < 161); CHECK(r[strlen(r) - 1] == '+');
 
-    CHECK(run(f, "filter clear", r) == FwdFilter::CMD_CLEARED);
+    CHECK(run(f, "backoff clear", r) == FwdFilter::CMD_CLEARED);
     CHECK(f.numUsed() == 0 && f.refusedReq() == 0);
     f.clearCounters();
     CHECK(f.probes() == 0);
@@ -297,7 +297,7 @@ static void recordEvent(FwdFilter::Event ev, const FwdFilter::Slot& s, uint16_t,
     g_events += std::string(FwdFilter::eventName(ev)) + ":" + pair + ":" + std::to_string(s.streak) + " ";
 }
 
-TEST(filter_events, "UNIT-FILTER-008", "The event hook sees deaths, probes, answers, revivals, evictions and timeouts") {
+TEST(backoff_events, "UNIT-BACKOFF-008", "The event hook sees deaths, probes, answers, revivals, evictions and timeouts") {
     FwdFilter f;
     g_events.clear();
     f.setEventHook(recordEvent, nullptr);

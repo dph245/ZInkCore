@@ -390,8 +390,8 @@ void FwdFilter::listTop(char* reply, size_t cap) const
 FwdFilter::Cmd FwdFilter::command(const char* line, char* reply, size_t cap, uint16_t now, bool enabled)
 {
 	while (*line == ' ') line++;
-	if (strncmp(line, "filter", 6) != 0 || (line[6] != 0 && line[6] != ' ')) return CMD_NOT_OURS;
-	const char* arg = line + 6;
+	if (strncmp(line, "backoff", 7) != 0 || (line[7] != 0 && line[7] != ' ')) return CMD_NOT_OURS;
+	const char* arg = line + 7;
 	while (*arg == ' ') arg++;
 	size_t n = strlen(arg);
 	while (n > 0 && arg[n - 1] == ' ') n--;
@@ -403,11 +403,11 @@ FwdFilter::Cmd FwdFilter::command(const char* line, char* reply, size_t cap, uin
 		return CMD_DONE;
 	}
 	if (n == 2 && strncmp(arg, "on", 2) == 0) {
-		snprintf(reply, cap, "OK - filter on");
+		snprintf(reply, cap, "OK - backoff on");
 		return CMD_ON;
 	}
 	if (n == 3 && strncmp(arg, "off", 3) == 0) {
-		snprintf(reply, cap, "OK - filter off");
+		snprintf(reply, cap, "OK - backoff off");
 		return CMD_OFF;
 	}
 	if (n == 4 && strncmp(arg, "dead", 4) == 0) {
@@ -423,6 +423,6 @@ FwdFilter::Cmd FwdFilter::command(const char* line, char* reply, size_t cap, uin
 		snprintf(reply, cap, "OK");
 		return CMD_CLEARED;
 	}
-	snprintf(reply, cap, "Err - filter [on|off|status|dead|top|clear]");
+	snprintf(reply, cap, "Err - backoff [on|off|status|dead|top|clear]");
 	return CMD_DONE;
 }
