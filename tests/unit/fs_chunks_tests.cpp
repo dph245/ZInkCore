@@ -7,6 +7,7 @@
 #include <zephyr/fs/fs.h>
 
 #include <array>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -301,4 +302,140 @@ TEST(chunks_shrink, "UNIT-CHUNK-008", "A shorter list removes the chunks past it
 	CHECK(save(List{}));
 	CHECK(!exists(chunk(0)));
 	CHECK(load().empty());
+}
+
+TEST(chunks_downgrade_cut, "REVIEW-CHUNK-001", "Interrupted cleanup after downgrade must not restore stale contacts") {
+	makeVolume();
+	CHECK(save(makeList(81, 1)));
+	const List current = makeList(10, 2);
+	writeList(BASE, current);
+	const auto image = snapshot();
+	const long start = host_fs_ops();
+	CHECK(zephcore_chunks_migrate(BASE, REC));
+	const long total = host_fs_ops() - start;
+	for (long cut = 0; cut <= total; ++cut) {
+		restore(image);
+		host_fs_cut_after(cut);
+		zephcore_chunks_migrate(BASE, REC);
+		host_fs_remount();
+		CHECK(zephcore_chunks_migrate(BASE, REC));
+		host_fs_remount();
+		const auto got = load();
+		if (got != current) fprintf(stderr, "cut=%ld/%ld records=%zu\n", cut, total, got.size());
+		CHECK(got == current);
+	}
+}
+
+TEST(chunks_shrink_cut, "REVIEW-CHUNK-002", "Removing contacts after interrupted shrink removes every old chunk") {
+	makeVolume();
+	CHECK(save(makeList(81)));
+	const auto image = snapshot();
+	const List shorter = makeList(10);
+	const long start = host_fs_ops();
+	CHECK(save(shorter));
+	const long total = host_fs_ops() - start;
+	for (long cut = 0; cut <= total; ++cut) {
+		restore(image);
+		host_fs_cut_after(cut);
+		save(shorter);
+		host_fs_remount();
+		CHECK(save(List{}));
+		host_fs_remount();
+		CHECK(load().empty());
+		for (unsigned i = 0; i < 3; ++i) {
+			if (exists(chunk(i))) fprintf(stderr, "cut=%ld/%ld stale=%u\n", cut, total, i);
+			CHECK(!exists(chunk(i)));
+		}
+	}
+}
+
+TEST(chunks_limits, "UNIT-CHUNK-009", "Contact limits and block boundaries survive migration, edits and repeat boots") {
+	constexpr size_t k = HOST_FS_BLOCK_SIZE / REC;
+	for (unsigned n : {0u, 1u, 12u, 25u, 26u, 27u, 50u, 54u, 110u, 120u, 140u, 280u, 300u, 350u, 450u, 510u}) {
+		makeVolume();
+		List expected = makeList(n);
+		writeList(BASE, expected);
+		host_fs_remount();
+		CHECK(zephcore_chunks_migrate(BASE, REC));
+		host_fs_remount();
+		CHECK(!exists(BASE) && !exists(MARKER));
+		CHECK(load() == expected);
+		const unsigned chunks = (n + k - 1) / k;
+		for (unsigned i = 0; i < chunks; ++i) {
+			const auto records = i + 1 == chunks ? n - i * k : k;
+			CHECK(sizeOf(chunk(i)) == records * REC);
+		}
+		CHECK(!exists(chunk(chunks)));
+		if (n > 0) expected.back() = makeRec(n - 1, 1);
+		CHECK(save(expected));
+		host_fs_remount();
+		const auto before = host_fs_ops();
+		CHECK(zephcore_chunks_migrate(BASE, REC));
+		CHECK(load() == expected);
+		CHECK(save(expected));
+		CHECK(host_fs_ops() == before);
+	}
+}
+
+TEST(chunks_partial_tail, "UNIT-CHUNK-010", "Incomplete trailing bytes never produce a contact or mask the next chunk") {
+	makeVolume();
+	const auto records = makeList(56);
+	const auto *bytes = reinterpret_cast<const uint8_t *>(records.data());
+	CHECK(writeBytes(BASE, bytes, 55 * REC + REC - 1));
+	CHECK(zephcore_chunks_migrate(BASE, REC));
+	host_fs_remount();
+	CHECK(load() == makeList(55));
+	CHECK(fs_unlink(chunk(1).c_str()) == 0);
+	CHECK(writeBytes(chunk(1).c_str(), bytes + 26 * REC, 26 * REC - 1));
+	host_fs_remount();
+	List expected = makeList(55);
+	expected.erase(expected.begin() + 51);
+	CHECK(load() == expected);
+	CHECK(save(records));
+	host_fs_remount();
+	CHECK(load() == records);
+}
+
+TEST(chunks_skip_transients, "UNIT-CHUNK-011", "A replayed source cursor skips transient entries across chunk boundaries") {
+	makeVolume();
+	List source = makeList(120);
+	auto next = [](void *ctx, uint32_t *pos, uint8_t *rec) {
+		while (nextRec(ctx, pos, rec)) {
+			if (idOf(rec) % 3 != 0) return true;
+		}
+		return false;
+	};
+	List expected;
+	for (unsigned i = 0; i < source.size(); ++i) {
+		if (i % 3 != 0) expected.push_back(source[i]);
+	}
+	uint32_t count;
+	CHECK(zephcore_chunks_save(BASE, REC, next, &source, &count));
+	CHECK(count == expected.size());
+	host_fs_remount();
+	CHECK(load() == expected);
+	source[41] = makeRec(41, 2);
+	expected[27] = source[41];
+	CHECK(zephcore_chunks_save(BASE, REC, next, &source, &count));
+	CHECK(count == expected.size());
+	host_fs_remount();
+	CHECK(load() == expected);
+}
+
+TEST(chunks_stop, "UNIT-CHUNK-012", "A full sink stops at its limit before and after migration without rewriting storage") {
+	makeVolume();
+	const auto records = makeList(350);
+	writeList(BASE, records);
+	auto accept = [](void *ctx, const uint8_t *rec) {
+		keepAll(ctx, rec);
+		return static_cast<List *>(ctx)->size() < 110;
+	};
+	for (int pass = 0; pass < 2; ++pass) {
+		if (pass) CHECK(zephcore_chunks_migrate(BASE, REC));
+		List got;
+		CHECK(zephcore_chunks_load(BASE, REC, accept, &got) == 110);
+		CHECK(got == makeList(110));
+		host_fs_remount();
+		CHECK(load() == records);
+	}
 }

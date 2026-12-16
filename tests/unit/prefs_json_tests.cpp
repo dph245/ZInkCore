@@ -321,3 +321,36 @@ TEST(pjson_hybrid, "UNIT-PJSON-012", "Hybrid settings round-trip and pre-hybrid 
     CHECK(loaded.ax25_digi_intelligent == 1);
 }
 #endif
+
+TEST(pjson_independent_filters, "UNIT-PJSON-014", "Legacy transmit backoff and twin settings do not enable request filtering") {
+    NodePrefs p = defaults();
+    MemStream old(R"({zc:{backoff:0.5,twin:1}})");
+    CHECK(serverPrefsFromJson(p, old));
+    CHECK(p.backoff_multiplier == 0.5f && p.twin_guard == 1 && p.fwd_filter == 0);
+    for (int enabled : {1, 0}) {
+        p.fwd_filter = enabled;
+        MemStream saved;
+        CHECK(serverPrefsToJson(p, saved));
+        NodePrefs reboot = defaults();
+        CHECK(serverPrefsFromJson(reboot, saved));
+        CHECK(reboot.backoff_multiplier == 0.5f && reboot.twin_guard == 1);
+        CHECK(reboot.fwd_filter == enabled);
+    }
+}
+
+#ifdef CONFIG_ZEPHCORE_HYBRID_REPEATER
+TEST(pjson_broker_order, "UNIT-PJSON-015", "An enabled mqtt2 preceding disabled mqtt1 cannot activate the hybrid uplink") {
+    NodePrefs p = defaults();
+    MemStream old(R"({mqtt2:{en:1,host:"retired.invalid"},mqtt1:{en:0,host:"primary.invalid"},zc:{fwd_filter:1,twin:1},digi_seg:1})");
+    CHECK(serverPrefsFromJson(p, old));
+    MemStream saved;
+    CHECK(serverPrefsToJson(p, saved));
+    CHECK(saved.data.find("mqtt2") == std::string::npos);
+    CHECK(saved.data.find("retired.invalid") == std::string::npos);
+    NodePrefs reboot = defaults();
+    CHECK(serverPrefsFromJson(reboot, saved));
+    CHECK(reboot.hybrid_mqtt.broker.enabled == 0);
+    CHECK(std::string(reboot.hybrid_mqtt.broker.host) == "primary.invalid");
+    CHECK(reboot.fwd_filter == 1 && reboot.twin_guard == 1 && reboot.ax25_digi_intelligent == 1);
+}
+#endif

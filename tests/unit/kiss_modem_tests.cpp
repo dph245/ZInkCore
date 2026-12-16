@@ -505,3 +505,20 @@ TEST(ax25_kiss_streams, "UNIT-KISS-AX25-002", "Independent KISS streams isolate 
     f.complete();
     f.dispatcher.loop();
 }
+
+TEST(ax25_kiss_max_escape, "UNIT-KISS-AX25-003", "Worst-case escaping of a full AX.25 body is all-or-nothing") {
+    test_support::Fixture f;
+    f.begin();
+    HostStream stream;
+    Ax25Kiss kiss(stream, f.dispatcher);
+    std::vector<uint8_t> body(AX25_MAX_FRAME_SIZE - 2, KISS_FEND);
+    for (size_t i = 1; i < body.size(); i += 2) body[i] = KISS_FESC;
+    const auto wire = escaped(KISS_CMD_DATA, body);
+    CHECK(wire.size() == 509);
+    stream.room = wire.size() - 1;
+    kiss.onPacket(body.data(), body.size());
+    CHECK(stream.out.empty());
+    stream.room = wire.size();
+    kiss.onPacket(body.data(), body.size());
+    CHECK(stream.out == wire);
+}

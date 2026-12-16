@@ -7,6 +7,15 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – Meilenstein 4a, Hosttests und Review
+
+[Prüfbericht](docs/ZEPHCORE_1191_REVIEW.md) zum Firmwarestand `d0ae88f`.
+Standard und Hybrid jeweils 436/438 regulär und mit Sanitizern.
+Zwei neue Tests reproduzieren eine unvollständige Bereinigung von
+Kontaktdateien nach unterbrochenen Löschvorgängen. Nach einem Downgrade
+können alte Kontakte wieder erscheinen. Die Firmware ist unverändert.
+Korrektur und erneute Prüfung vor der Geräteabnahme empfohlen.
+
 ## 16. Dezember 2026 – Meilenstein 3, Gerätebuilds
 
 [Linkerwerte und Prüfgrenzen](docs/ZEPHCORE_1191_BUILDS.md) für 14

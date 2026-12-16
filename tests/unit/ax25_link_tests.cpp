@@ -843,3 +843,36 @@ TEST(ax25_adaptive_t1_only, "UNIT-AX25-LINK-016", "T1-only policy leaves manual 
 	f.receive(supervisory(AX25_RNR, 1, true), 32400);
 	CHECK(f.maxFrame() == 2 && f.txOutstanding() == 1);
 }
+
+#ifdef CONFIG_ZEPHCORE_HYBRID_REPEATER
+TEST(ax25_hybrid_reuse, "UNIT-AX25-LINK-HYBRID-001", "Four live hybrid links refuse a fifth peer until the last slot is released") {
+	CHECK(AX25_LINK_CONTEXTS == 4);
+	Ax25Links bank(txPool, [](uint8_t, const ax25_frame &frame, bool, uint32_t) {
+		outgoing.push_back(frame);
+		return true;
+	}, [](uint8_t, bool) { return true; });
+	CHECK(bank.configure(local));
+	ax25_address source = peer;
+	for (unsigned i = 0; i < 4; ++i) {
+		source.ssid = i + 1;
+		bank.receive(inbound(AX25_SABM, true, true, source), 10 + i);
+		CHECK(bank[i].state() == State::Accepting);
+		bank[i].txComplete(true, 20 + i);
+	}
+	bank.receive(inbound(AX25_SABM, true, true, other), 30);
+	CHECK(outgoing.size() == 5);
+	checkReply(AX25_DM, true, other.ssid);
+	CHECK(bank[3].peerAddress().ssid == 4);
+	bank.receive(inbound(AX25_DISC, true, true, source), 31);
+	CHECK(bank[3].state() == State::Releasing);
+	bank[3].txComplete(true, 32);
+	bank.receive(inbound(AX25_SABM, true, true, other), 33);
+	CHECK(bank[3].state() == State::Accepting);
+	bank[3].txComplete(true, 34);
+	CHECK(bank[3].state() == State::Up);
+	CHECK(bank[3].peerAddress().callsign[0] == 'O');
+	for (unsigned i = 0; i < 3; ++i) {
+		CHECK(bank[i].state() == State::Up && bank[i].peerAddress().ssid == i + 1);
+	}
+}
+#endif
