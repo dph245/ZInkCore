@@ -5,6 +5,8 @@ gehört auf den ThinkNode. Die separate T1000-E-Datei ist für den zweiten
 Gerätetyp vorgesehen. Beide sind MeshCore-BLE-Companions ohne AX.25,
 KISS und WA8DED. Der M1-Test und das M1-Paket verwenden identische Bytes.
 
+[Praxistest vom 16.12.2026 im bsmesh](ZINKCORE_4B1_ACK_BSMESH.md) · Mehrere ACK-Pfade beobachtet. Zuordnung zur DM und vollständige Funkabnahme offen.
+
 ## Vor dem Test
 
 - [ ] Gerät und bisherige Companion-Version, öffentlichen Schlüssel,

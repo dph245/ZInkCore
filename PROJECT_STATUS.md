@@ -7,6 +7,12 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – 4b.1 im Feld und Referenz für MeshCoreDigitalTwin
+
+[Praxistest M1 → T1000-E](docs/ZINKCORE_4B1_ACK_BSMESH.md) mit sieben OnAir-Rohframes.
+Sechs Empfänge eines übereinstimmenden TC_FLOOD ACK bis vier Hops und ein zeitlich
+passender DIRECT PATH. Der ACK-Fallback ist plausibel, die Korrelation zur DM bleibt offen.
+
 ## 16. Dezember 2026 – Meilenstein 4b.3 vorbereitet
 
 [Companion-KISS-Testplan und Buildnachweis](docs/ZINKCORE_4B3_KISS.md).
