@@ -7,6 +7,14 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – Meilenstein 4b.1 vorbereitet
+
+[Prüfplan und UF2-Nachweis](docs/ZINKCORE_4B1_M1.md) für ThinkNode M1
+und zusätzliches T1000-E-Testpaket. Beide Standard-Companions basieren auf
+`84a81c0` und tragen im Build die Kennung `0.2.8-test-zinkcore`.
+Die Testpakete liegen lokal in `firmware/0.2.8-test-zinkcore/`.
+Geräteabnahme einschließlich Kontaktmigration steht aus.
+
 ## 16. Dezember 2026 – Meilenstein 4a.1, Kontaktbereinigung
 
 Beide Fehler aus 4a sind behoben. Die Bereinigung erfasst Lücken und
