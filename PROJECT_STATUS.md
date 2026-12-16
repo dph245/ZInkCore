@@ -7,6 +7,13 @@ liegen in `firmware/`. Die Änderungen stehen in den
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 
+## 16. Dezember 2026 – Meilenstein 4b.2 vorbereitet
+
+[Heltec V3 Hybrid – Prüfplan und Buildnachweis](docs/ZINKCORE_4B2_HELTEC_V3.md).
+Reguläres Update, kombiniertes Image und Diagnose-Update auf Basis von
+`e7150a3` liegen lokal unter `firmware/0.2.8-test-zinkcore/heltec-v3-hybrid/`.
+Hardwareprüfung und MQTT-Abnahme am VPS stehen aus.
+
 ## 16. Dezember 2026 – Meilenstein 4b.1 vorbereitet
 
 [Prüfplan und UF2-Nachweis](docs/ZINKCORE_4B1_M1.md) für ThinkNode M1
