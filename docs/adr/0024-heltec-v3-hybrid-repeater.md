@@ -17,3 +17,8 @@ This sizing applies to the separate hybrid image.
 The hybrid repeater exposes the same MQTT and Wi-Fi configuration commands on USB-UART
 and to authenticated MeshCore administrators. Both paths use the same settings handler.
 Password reads return only whether a value is configured.
+
+Remote administrators can inspect AX.25 state and adjust digipeating and adaptation while
+the UART serves a host. The hybrid shares validation, busy checks and mode persistence with
+the local CLI. UART ownership, local endpoint selection, connection control and payload I/O
+stay with the local operator. Other roles keep their existing command permissions.

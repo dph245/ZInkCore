@@ -1,9 +1,13 @@
 # ZInkCore – Projektübergabe
 
-Stand 5. Dezember 2026. `0.2.6-zinkcore` ist auf GitHub veröffentlicht
-und basiert auf ZephCore 1.18.3. Die sechs lokalen Geräte- und Rollenbuilds
-liegen in `firmware/`. Die Änderungen stehen in den
-[Release Notes](releasenotes/RELEASE_NOTES_0.2.6-zinkcore.md).
+## 20. Dezember 2026 – Teststand 0.2.8-t3
+
+Die gemeinsame Entwicklungslinie auf ZephCore 1.19.1 liegt auf `dev`.
+AP2 ist abgenommen. Die [vier Testprofile](docs/ZINKCORE_T3.md) enthalten den
+aktuellen Firmwarestand mit [AX.25 Remote Admin](docs/CLI_commands.md#hybrid-ax25-remote-admin)
+für den Hybrid-Repeater. Die Geräteabnahme steht aus. AP3 setzt die erfolgreiche
+Repeater-Abnahme und die ausdrückliche Freigabe des Nutzers voraus.
+
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
 bisherigen Ressourcenmessungen stehen in [docs/THINKNODE_M1_EINK.md](docs/THINKNODE_M1_EINK.md).
 

@@ -377,6 +377,10 @@ public:
   void clearStats() override;
 
   // ZEPHCORE: virtual, so the forwarder routes per-side keys to a side.
+#if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
+  // ZEPHCORE: supplied by the hybrid composition root.
+  bool (*remoteAx25Command)(const char*, char*, size_t) = nullptr;
+#endif
   virtual void handleCommand(uint32_t sender_timestamp, char* command, char* reply);
   void loop();
 

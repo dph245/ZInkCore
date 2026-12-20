@@ -1654,6 +1654,12 @@ void RepeaterMesh::handleCommand(uint32_t sender_timestamp, char* command, char*
    * Set unconditionally: a stale value would shrink the next reply. */
   _cli.setReplyHeaderUsed(hdr_used);
 
+#if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
+  // ZEPHCORE: remote admin only, after consuming the optional reply prefix.
+  if (sender_timestamp && remoteAx25Command &&
+      remoteAx25Command(command, reply, CLI_REMOTE_REPLY_SIZE - hdr_used)) return;
+#endif
+
 #if IS_ENABLED(CONFIG_ZEPHCORE_REPEATER_UPLINK) && IS_ENABLED(CONFIG_MQTT_LIB)
   const size_t uplink_reply_size = sender_timestamp == 0
       ? CLI_REPLY_SIZE : CLI_REMOTE_REPLY_SIZE - hdr_used;

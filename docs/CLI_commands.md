@@ -490,7 +490,7 @@ These commands are available in builds with AX.25 radio support.
 | `set ax25.digi CALL[-SSID]` | Enables explicit VIA forwarding for this uppercase callsign. An omitted SSID means 0. |
 | `set ax25.digi off` | Disables forwarding. This is the default. |
 
-Use the local CLI. The setting is saved immediately in `prefs.json` and
+Use the local CLI or, on the [Hybrid Repeater](#heltec-v3-hybrid-repeater), Remote Admin. The setting is saved immediately in `prefs.json` and
 applies to valid AX.25 I, S and U frames with the configured callsign and SSID as their
 first unused VIA address. On Forwarders use `ax25.digi.a` and `ax25.digi.b`.
 
@@ -863,6 +863,22 @@ and apply after `reboot`.
 | `get mqtt1.username` | `set mqtt1.username <user>` | Optional broker username |
 | `get mqtt1.password` | `set mqtt1.password <password>` | Optional broker password. Read shows `(set)` or `(empty)` |
 | `get mqtt1.raw` | `set mqtt1.raw <on\|off>` | Additional raw packet stream |
+
+### Hybrid AX.25 Remote Admin
+
+An admin can query `get ax25.digi`, its `.mode`, `.idle`, `.maxframe`, `.adaptive`,
+`.links`, `.link [pair]` and `.stats [pair]` fields, plus `get ax25.adaptive`,
+`get ax25.txpool`, `get ax25.uart`, `get ax25.link [slot]` and `get ax25.data [slot]`.
+Pairs and slots range from 1 to 4 and default to 1. Remote statistics abbreviate
+pending, busy, sent, repeated, received, duplicates, acknowledged and MAXFRAME
+as `p b tx rep rx dup ack mf`. RTT and T1 use milliseconds.
+
+Use the [digipeating syntax](#ax25-digipeating) for `set ax25.digi` and
+`set ax25.digi.mode`. Both apply immediately and persist. Active segmented
+links block callsign changes and mode switches. Changes to `ax25.digi.idle`,
+`ax25.digi.maxframe`, `ax25.digi.adaptive` and `ax25.adaptive` last until reboot.
+The same busy checks apply locally and remotely. UART switching, host handoff,
+`set ax25.local`, connecting, disconnecting, reading payloads and sending remain local.
 
 Use the [Hybrid profile guide](HELTEC_V3_HYBRID.md) for a single-broker configuration example.
 The UART starts in the CLI at 115200 baud (8N1, no flow control). Use `set ax25.uart` and

@@ -974,8 +974,8 @@ bool CommonCLI::handleRadioCmd(uint32_t sender_timestamp, const char* command, c
 	if (memcmp(command, "get ", 4) == 0) {
 		const char* config = &command[4];
 #if defined(CONFIG_ZEPHCORE_AX25)
-		if (sender_timestamp == 0 && strcmp(config, "ax25.digi") == 0) {
-			snprintf(reply, CLI_REPLY_SIZE, "> %s", _prefs->ax25_digi_call[0] ? _prefs->ax25_digi_call : "off");
+		if ((sender_timestamp == 0 || IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER)) && strcmp(config, "ax25.digi") == 0) {
+			snprintf(reply, replyCap(sender_timestamp), "> %s", _prefs->ax25_digi_call[0] ? _prefs->ax25_digi_call : "off");
 			return true;
 		}
 #endif
@@ -1046,7 +1046,7 @@ bool CommonCLI::handleRadioCmd(uint32_t sender_timestamp, const char* command, c
 	if (memcmp(command, "set ", 4) == 0) {
 		const char* config = &command[4];
 #if defined(CONFIG_ZEPHCORE_AX25)
-		if (sender_timestamp == 0 && strncmp(config, "ax25.digi ", 10) == 0) {
+		if ((sender_timestamp == 0 || IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER)) && strncmp(config, "ax25.digi ", 10) == 0) {
 			const char *arg = config + 10;
 			ax25_address address{};
 			if (strcmp(arg, "off") == 0) {

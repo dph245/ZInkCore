@@ -12,7 +12,7 @@ def insert_once(text, anchor, replacement):
 
 def instrument(source):
     dispatcher = source / "src/Dispatcher.cpp"
-    companion = source / "src/main_companion.cpp"
+    companion = source / "src/ax25_role.inc"
     dispatcher_text = dispatcher.read_text()
     companion_text = companion.read_text()
     if "ax25BenchReport" in dispatcher_text or "ax25BenchReport" in companion_text:
@@ -104,7 +104,7 @@ void ax25BenchReport(char *reply, size_t length, unsigned total, bool idle, bool
                                   "    if (!extended && ax25BenchDrop(frame)) return true;\n"
                                   "    const bool segmented = ax25_digi_rx")
 
-    handler = "static bool ax25_link_cli(const char *line, char *reply)\n{"
+    handler = "static bool ax25_link_cli(const char *line, char *reply, size_t cap, bool remote)\n{"
     companion_text = insert_once(companion_text, handler, """namespace mesh {
 void ax25BenchReset();
 void ax25BenchArm(char kind, bool marked, unsigned count);

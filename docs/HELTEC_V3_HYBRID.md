@@ -54,6 +54,8 @@ Funktionale Referenz ist MeshCore-Gessaman `2cd3241288b90f2b5a0a93c187aa7a0759b4
 
 ## AX.25
 
+Nach dem Admin-Login funktionieren [AX.25-Abfragen und Digi-Einstellungen](CLI_commands.md#hybrid-ax25-remote-admin) auch über MeshCore, selbst bei belegtem UART. Zum Test zuerst `get ax25.digi.links` und `get ax25.digi.mode` abfragen. Bei inaktiven Paaren den Modus wechseln, die Antwort mit `get ax25.digi.mode` prüfen und den ursprünglichen Modus wiederherstellen. UART-Umschaltung, lokale Adresse und Nutzdaten bleiben lokal.
+
 `set ax25.digi CALL[-SSID]` aktiviert Digipeating für die eigene Via-Adresse. `set ax25.digi off` schaltet es ab. Transparentes Digipeating ist die Voreinstellung. `set ax25.digi.mode intelligent` aktiviert segmentierte Modulo-8-Verbindungen. Digipeater-Adresse und Modus werden gespeichert. Das Profil bietet bis zu vier segmentierte Paare, vier lokale WA8DED-Kanäle und einen gemeinsamen AX.25-TX-Pool mit 24 Einträgen. Der Digi-Betrieb läuft auch bei aktiver Konfigurations-CLI.
 
 Für den Hostbetrieb `set ax25.uart kiss` oder `set ax25.uart wa8ded` wählen. Danach `start ax25` senden und `OK - AX25 host active` abwarten. Das Terminal schließen und den AX.25-Host mit demselben Port verbinden. WLAN, MQTT und beide Funkprotokolle laufen während der UART-Übergabe weiter. MeshCore-Remote-Admin bleibt auch im Hostmodus nutzbar.

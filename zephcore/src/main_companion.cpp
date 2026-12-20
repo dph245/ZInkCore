@@ -86,7 +86,7 @@ BUILD_ASSERT(CONFIG_ZEPHCORE_AX25_KISS_TCP_PORT != CONFIG_ZEPHCORE_TCP_PORT,
 #include <app/Ax25Link.h>
 #include <app/Ax25Digi.h>
 static void process_ax25_timer();
-static bool ax25_link_cli(const char *line, char *reply);
+static bool ax25_link_cli(const char *line, char *reply, size_t cap, bool remote);
 #endif
 #if IS_ENABLED(CONFIG_ZEPHCORE_WA8DED)
 #include <app/Wa8dedHost.h>
@@ -897,7 +897,7 @@ static void companion_cli_exec(const char *line, uint32_t sender_timestamp,
 {
 	reply[0] = '\0';
 #if IS_ENABLED(CONFIG_ZEPHCORE_AX25_LINK)
-	if (sender_timestamp == 0 && ax25_link_cli(line, reply)) return;
+	if (sender_timestamp == 0 && ax25_link_cli(line, reply, CLI_REPLY_SIZE, false)) return;
 #endif
 #if IS_ENABLED(CONFIG_ZEPHCORE_AX25_KISS_BLE)
 	if (sender_timestamp == 0 && strcmp(line, "get kiss.ble.stats") == 0) {

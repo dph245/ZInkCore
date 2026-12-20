@@ -18,6 +18,15 @@ execute_process(COMMAND "${Python3_EXECUTABLE}"
   "${SX126X_ZC}" "${CMAKE_CURRENT_BINARY_DIR}/sx126x_zc.inc"
   "${LBM_PATCH}" "${CMAKE_CURRENT_BINARY_DIR}/lbm_crc.inc"
   COMMAND_ERROR_IS_FATAL ANY)
+# Compile the production AX.25 command handler with host link banks and fake I/O.
+set(AX25_ROLE "${PRODUCTION}/src/ax25_role.inc")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${AX25_ROLE}")
+file(READ "${AX25_ROLE}" ax25_role)
+string(FIND "${ax25_role}" "static int ax25_hex_digit" cli_start)
+string(FIND "${ax25_role}" "#endif" cli_end REVERSE)
+math(EXPR cli_len "${cli_end} - ${cli_start}")
+string(SUBSTRING "${ax25_role}" ${cli_start} ${cli_len} ax25_cli)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ax25_cli.inc" "${ax25_cli}")
 add_executable(zephcore_unit
   unit/main.cpp
   unit/packet_tests.cpp
@@ -61,6 +70,7 @@ add_executable(zephcore_unit
   unit/kiss_modem_tests.cpp
   unit/companion_serial_tests.cpp
   unit/route_hold_tests.cpp
+  unit/ax25_cli_tests.cpp
   unit/ax25_link_tests.cpp
   unit/ax25_digi_tests.cpp
   ${PRODUCTION}/app/Ax25Link.cpp

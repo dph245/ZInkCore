@@ -205,8 +205,10 @@ static int ax25_hex_digit(char c)
 	return -1;
 }
 
-static bool ax25_link_cli(const char *line, char *reply)
+static bool ax25_link_cli(const char *line, char *reply, size_t cap, bool remote)
 {
+	if (remote && strncmp(line, "get ax25.", 9) && strncmp(line, "set ax25.digi", 13) &&
+	    strncmp(line, "set ax25.adaptive ", 18)) return false;
 #if IS_ENABLED(CONFIG_ZEPHCORE_WA8DED)
 	if (ax25_uart_cli(line, reply)) return true;
 #endif
@@ -217,7 +219,7 @@ static bool ax25_link_cli(const char *line, char *reply)
 		const char *get = digi ? "get ax25.digi.adaptive" : "get ax25.adaptive";
 		const char *set = digi ? "set ax25.digi.adaptive " : "set ax25.adaptive ";
 		if (!strcmp(line, get)) {
-			snprintf(reply, CLI_REPLY_SIZE, "> %s", modes[unsigned(digi ? ax25_digi.adaptation() : ax25_links.adaptation())]);
+			snprintf(reply, cap, "> %s", modes[unsigned(digi ? ax25_digi.adaptation() : ax25_links.adaptation())]);
 			return true;
 		}
 		const auto length = strlen(set);
@@ -233,11 +235,11 @@ static bool ax25_link_cli(const char *line, char *reply)
 			}
 			return true;
 		}
-		snprintf(reply, CLI_REPLY_SIZE, "Usage: %soff|t1|maxframe|both", set);
+		snprintf(reply, cap, "Usage: %soff|t1|maxframe|both", set);
 		return true;
 	}
 	if (strcmp(line, "get ax25.txpool") == 0) {
-		snprintf(reply, CLI_REPLY_SIZE, "used=%u capacity=%u shared=%u shared_capacity=%u",
+		snprintf(reply, cap, "used=%u capacity=%u shared=%u shared_capacity=%u",
 			 ax25_tx_pool.used(), Ax25TxPool::Capacity, ax25_tx_pool.sharedUsed(), Ax25TxPool::SharedCapacity);
 		return true;
 	}
@@ -247,12 +249,12 @@ static bool ax25_link_cli(const char *line, char *reply)
 	}
 	if (strcmp(line, "get ax25.digi.idle") == 0) {
 		const auto seconds = ax25_digi.getT3Interval() / 1000;
-		if (seconds) snprintf(reply, CLI_REPLY_SIZE, "> %u", (unsigned)seconds);
+		if (seconds) snprintf(reply, cap, "> %u", (unsigned)seconds);
 		else strcpy(reply, "> off");
 		return true;
 	}
 	if (strcmp(line, "get ax25.digi.maxframe") == 0) {
-		snprintf(reply, CLI_REPLY_SIZE, "> %u", unsigned(ax25_digi.maxFrame()));
+		snprintf(reply, cap, "> %u", unsigned(ax25_digi.maxFrame()));
 		return true;
 	}
 	constexpr char setDigiMaxFrame[] = "set ax25.digi.maxframe ";
@@ -284,7 +286,7 @@ static bool ax25_link_cli(const char *line, char *reply)
 		return true;
 	}
 	if (strcmp(line, "get ax25.digi.links") == 0) {
-		snprintf(reply, CLI_REPLY_SIZE, "active=%u capacity=%u buffers=%u",
+		snprintf(reply, cap, "active=%u capacity=%u buffers=%u",
 			 ax25_digi.active(), (unsigned)AX25_DIGI_CONTEXTS, ax25_digi.buffered());
 		return true;
 	}
@@ -298,7 +300,7 @@ static bool ax25_link_cli(const char *line, char *reply)
 		if (*arg) {
 			++arg;
 			if (*arg < '1' || *arg > '0' + AX25_DIGI_CONTEXTS || arg[1]) {
-				snprintf(reply, CLI_REPLY_SIZE, "Usage: %s [1-%u]", getDigi, unsigned(AX25_DIGI_CONTEXTS));
+				snprintf(reply, cap, "Usage: %s [1-%u]", getDigi, unsigned(AX25_DIGI_CONTEXTS));
 				return true;
 			}
 			slot = *arg - '1';
@@ -308,7 +310,8 @@ static bool ax25_link_cli(const char *line, char *reply)
 		if (digiStats) {
 			const auto &up = pair.up();
 			const auto &down = pair.down();
-			snprintf(reply, CLI_REPLY_SIZE,
+			snprintf(reply, cap, remote ?
+				 "up rtt=%u t1=%u mf=%u ack=%u rep=%u down rtt=%u t1=%u mf=%u ack=%u rep=%u" :
 				 "up_rtt_ms=%u up_t1_ms=%u up_maxframe=%u up_acked=%u up_repeated=%u "
 				 "down_rtt_ms=%u down_t1_ms=%u down_maxframe=%u down_acked=%u down_repeated=%u",
 				 unsigned(up.smoothedRttMs()), unsigned(up.dataT1Ms()), unsigned(up.maxFrame()),
@@ -319,7 +322,7 @@ static bool ax25_link_cli(const char *line, char *reply)
 		}
 		const auto &from = pair.down().localAddress();
 		const auto &to = pair.up().localAddress();
-		snprintf(reply, CLI_REPLY_SIZE, "active=%u up=%s down=%s attempts=%u from=%.*s-%u to=%.*s-%u buffers=%u",
+		snprintf(reply, cap, "active=%u up=%s down=%s attempts=%u from=%.*s-%u to=%.*s-%u buffers=%u",
 			 (unsigned)pair.active(), states[(unsigned)pair.up().state()],
 			 states[(unsigned)pair.down().state()], pair.down().attempts(),
 			 (int)from.callsign_length, from.callsign, (unsigned)from.ssid,
@@ -377,7 +380,8 @@ static bool ax25_link_cli(const char *line, char *reply)
 	auto &ax25_link = ax25_links[slot];
 	constexpr size_t cliDataBytes = 60;
 	if (command == Command::Data) {
-		snprintf(reply, CLI_REPLY_SIZE,
+		snprintf(reply, cap, remote ?
+			 "vs=%u va=%u vr=%u p=%u b=%u tx=%u rep=%u rx=%u dup=%u ack=%u rtt=%u t1=%u mf=%u" :
 			 "vs=%u va=%u vr=%u pending=%u busy=%u sent=%u repeated=%u received=%u duplicates=%u "
 			 "acked=%u rtt_ms=%u t1_ms=%u maxframe=%u",
 			 ax25_link.txSequence(), ax25_link.txAcknowledged(), ax25_link.rxSequence(),
@@ -434,7 +438,7 @@ static bool ax25_link_cli(const char *line, char *reply)
 		static const char *const results[] = {"none", "connected", "released", "refused", "timeout", "tx-failed", "reset"};
 		const auto &local = ax25_links.localAddress();
 		const auto &peer = ax25_link.peerAddress();
-		snprintf(reply, CLI_REPLY_SIZE,
+		snprintf(reply, cap,
 			 "mode=link local=%.*s-%u peer=%.*s-%u state=%s pending=%u attempts=%u t1_ms=%u result=%s",
 			 (int)local.callsign_length, local.callsign, (unsigned)local.ssid,
 			 (int)peer.callsign_length, peer.callsign, (unsigned)peer.ssid,

@@ -1027,7 +1027,10 @@ Autonomous operation features:
   handoff and AX.25 timers. UART starts in the existing repeater CLI on every boot. `start ax25`
   transfers ownership until reset without writing a UART mode to prefs. One MQTT worker owns the `mqtt1`
   session and a three-message queue. Distribution to additional brokers happens off-device. The MQTT and Wi-Fi commands share one handler for USB-UART and
-  authenticated MeshCore Remote Admin. Replies respect the capacity of the transport. See the
+  authenticated MeshCore Remote Admin. The hybrid also routes admin AX.25 queries and relay
+  settings through the local link handler after consuming the optional three-byte prefix.
+  The common radio CLI handles the callsign. Remote statistics use short labels within the
+  161-byte reply including prefix and terminator. Host control and payload I/O stay local. See the
   [profile guide](HELTEC_V3_HYBRID.md) for the topic contract and resource limits.
 
 ### 6.3.1 ForwarderMesh

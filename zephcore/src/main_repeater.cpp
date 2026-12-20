@@ -52,13 +52,10 @@ bool hybrid_start_ax25(const struct device *dev)
 	return true;
 }
 
-static bool hybrid_ax25_cli(char *line, char *reply)
+static bool hybrid_ax25_cli(const char *line, char *reply, size_t cap, bool remote)
 {
-	while (*line == ' ') ++line;
-	if (strlen(line) > 4 && line[2] == '|') line += 3;
-
 	const bool was_intelligent = ax25_digi_intelligent;
-	if (!ax25_link_cli(line, reply)) return false;
+	if (!ax25_link_cli(line, reply, cap, remote)) return false;
 	if (was_intelligent != ax25_digi_intelligent) {
 		auto &prefs = *repeater_mesh.getNodePrefs();
 		prefs.ax25_digi_intelligent = ax25_digi_intelligent;
@@ -101,6 +98,9 @@ static const ServerRole repeater_role = {
 		repeater_mesh.begin(store);
 #if IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER)
 		hybrid_store = store;
+		repeater_mesh.remoteAx25Command = [](const char *line, char *reply, size_t cap) {
+			return hybrid_ax25_cli(line, reply, cap, true);
+		};
 		ax25_digi_intelligent = ax25_prefs.ax25_digi_intelligent;
 		ax25_mesh.setAx25DigiRx(ax25_digi_intelligent ? receive_ax25_digi : nullptr);
 #endif
@@ -113,7 +113,10 @@ static const ServerRole repeater_role = {
 	},
 	.handle_command = [](char *command, char *reply) {
 #if IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER)
-		if (hybrid_ax25_cli(command, reply)) return;
+		const char *line = command;
+		while (*line == ' ') ++line;
+		if (strlen(line) > 4 && line[2] == '|') line += 3;
+		if (hybrid_ax25_cli(line, reply, CLI_REPLY_SIZE, false)) return;
 #endif
 		repeater_mesh.handleCommand(0, command, reply);
 	},
