@@ -13,7 +13,9 @@ liegen außerhalb von Git. Das frühere Dreierpaket enthält keinen Heltec Compa
 | Heltec V3 Hybrid-Repeater | MeshCore, AX.25, WLAN, MQTT1, CP2102 | – | 957172 | 362624 / 18048 |
 
 Alle Companions haben 40 Kanäle und 256 Offline-Nachrichten. Die Werte stammen
-aus dem Anwendungslinker. Laufzeitspitzen und Hardwarebetrieb sind offen.
+aus dem Anwendungslinker. Laufzeitspitzen und die vollständige Geräteabnahme bleiben offen.
+Die [qualitative HF-Teilabnahme des Hybrid-Repeaters](ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-21-dezember-2026)
+ist keinem konkreten t3-Image zugeordnet.
 
 ## Auswahl und Abnahme
 

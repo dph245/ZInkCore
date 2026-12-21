@@ -1,11 +1,24 @@
 # ZInkCore – Projektübergabe
 
+## 21. Dezember 2026 – Heltec V3 Hybrid im realen HF-Betrieb
+
+Zwei Hybrid-Repeater mit gleichzeitig aktivem MeshCore und AX.25 haben
+drei Prüfpunkte **qualitativ auf Hardware bestätigt**. Der SABM+-Frame lief
+über WF1DIG und WF2DIG. AX.25-Aufträge warteten bei laufendem MeshCore-Verkehr
+und kamen zwischen MeshCore-Sendungen zum Zug. Die beobachteten MeshCore-Observer
+zeigten keine AX.25-Fehlinterpretationen, insbesondere keine verstümmelten
+RAW-DIRECT-Frames.
+
+Für Audits gelten die [HF-Befunde und Prüfgrenzen in 4b.2](docs/ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-21-dezember-2026).
+Quantitative Messungen, Langzeittests und vollständige AX.25-Verbindungstests
+bleiben offen. Keine Produktivfreigabe. AP3 bleibt gesperrt.
+
 ## 20. Dezember 2026 – Teststand 0.2.8-t3
 
 Die gemeinsame Entwicklungslinie auf ZephCore 1.19.1 liegt auf `dev`.
 AP2 ist abgenommen. Die [vier Testprofile](docs/ZINKCORE_T3.md) enthalten den
 aktuellen Firmwarestand mit [AX.25 Remote Admin](docs/CLI_commands.md#hybrid-ax25-remote-admin)
-für den Hybrid-Repeater. Die Geräteabnahme steht aus. AP3 setzt die erfolgreiche
+für den Hybrid-Repeater. Die vollständige Geräteabnahme bleibt offen. AP3 setzt die erfolgreiche
 Repeater-Abnahme und die ausdrückliche Freigabe des Nutzers voraus.
 
 Dauerhafte Regeln stehen in [AGENTS.md](AGENTS.md). Bedienung, Implementierung und die
@@ -29,7 +42,7 @@ Alle drei Profile behalten die bisherigen Kapazitäten. Geräteabnahme offen.
 [Heltec V3 Hybrid – Prüfplan und Buildnachweis](docs/ZINKCORE_4B2_HELTEC_V3.md).
 Reguläres Update, kombiniertes Image und Diagnose-Update auf Basis von
 `e7150a3` liegen lokal unter `firmware/0.2.8-test-zinkcore/heltec-v3-hybrid/`.
-Hardwareprüfung und MQTT-Abnahme am VPS stehen aus.
+HF-Teilabnahme am 21. Dezember dokumentiert. MQTT-Abnahme am VPS weiterhin offen.
 
 ## 16. Dezember 2026 – Meilenstein 4b.1 vorbereitet
 

@@ -1,6 +1,6 @@
 # 4b.2 – Heltec WiFi LoRa 32 V3 Hybrid-Repeater
 
-Teststand 16. Dezember 2026, ESP32-S3 mit 8 MiB und SX1262. Geräteabnahme offen.
+Teststand 16. Dezember 2026, ESP32-S3 mit 8 MiB und SX1262. HF-Teilabnahme am 21. Dezember 2026.
 MeshCore-Repeater mit AX.25, MQTT und USB-UART. Kein Companion.
 Quellstand `e7150a3` auf `codex/zephcore-1191-integration`. Im Buildexport
 wurde nur die Basiskennung auf `0.2.8-test-zinkcore` gesetzt. Beide Varianten
@@ -37,6 +37,35 @@ PORT ist durch den tatsächlichen Gerätepfad zu ersetzen.
 ```sh
 python3 -m esptool --chip esp32s3 --port PORT write-flash 0x10000 ZInkCore-0.2.8-test-Heltec-V3-Hybrid-update-0x10000.bin
 ```
+
+## HF-Befunde vom 21. Dezember 2026
+
+Laut Betreiberbeobachtung liefen zwei Heltec V3 Hybrid-Repeater mit MeshCore
+und AX.25 gleichzeitig im realen Funknetz. Während des Tests lief regulärer
+MeshCore-Netzverkehr. Die genaue Firmwareversion und der Digi-Modus der
+beiden Geräte wurden für diesen Bericht nicht angegeben.
+
+Die folgenden drei Prüfpunkte sind im beobachteten Umfang **praktisch
+hardwarevalidiert (qualitativ)** und in Folgeaudits als solche zu führen.
+
+| Prüfpunkt | Beobachtung |
+| --- | --- |
+| AX.25-Digipeating über zwei Zwischenstationen | Beide Digipeater leiteten den Frame weiter. Beobachtete Ausgabe im Wortlaut `WF1TST to WF4TST via WF1DIG WF2DIG* ctl SABM+` |
+| Protokollübergreifendes TX-Scheduling | Bei laufendem MeshCore-Verkehr warteten AX.25-Sendeaufträge. Der Radio Scheduler platzierte die AX.25-Sendungen zwischen MeshCore-Sendungen. |
+| RX-Protokolltrennung | In den beobachteten MeshCore-Observern erschien kein AX.25-Frame als fehlinterpretiertes MeshCore-Paket. Insbesondere waren keine durch AX.25 verursachten verstümmelten RAW-DIRECT-Frames zu sehen. |
+
+**Offener Umfang für Schritt 5 und die weitere Abnahme**
+
+- Quantitative Messungen zu Wartezeiten, CAD, Wiederholungen und gemeinsamer
+  Airtime sowie der Abgleich mit einer unabhängigen Funkaufzeichnung stehen aus.
+- Langzeittests stehen aus. Die RX-Beobachtung gilt für die beteiligten
+  Observer während des beobachteten Verkehrs.
+- Vollständige AX.25-Verbindungstests mit Aufbau, Datenaustausch und Abbau
+  sowie die getrennte Prüfung beider Digi-Modi bleiben offen. Der beobachtete
+  SABM+-Frame belegt die Weiterleitung des Verbindungswunsches.
+
+Die übrigen Abnahmeschritte bleiben separat zu bewerten. Aus diesen
+Beobachtungen folgt keine Produktivfreigabe.
 
 ## Abnahmeprotokoll
 
