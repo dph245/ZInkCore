@@ -42,6 +42,7 @@ static int64_t last_cmd_time;
  */
 static lr11xx_hal_status_t wait_on_busy(struct lr11xx_hal_context *ctx)
 {
+	ctx->busy_timeout = false;
 	if (!gpio_pin_get_dt(&ctx->busy)) {
 		return LR11XX_HAL_STATUS_OK;
 	}
@@ -58,6 +59,7 @@ static lr11xx_hal_status_t wait_on_busy(struct lr11xx_hal_context *ctx)
 	gpio_pin_interrupt_configure_dt(&ctx->busy, GPIO_INT_DISABLE);
 
 	if (ret == -EAGAIN) {
+		ctx->busy_timeout = true;
 		LOG_ERR("BUSY timeout! last_op=0x%04x sent_at=%lld (%lld ms ago) DIO1=%d",
 			last_opcode, last_cmd_time,
 			k_uptime_get() - last_cmd_time,
@@ -160,9 +162,9 @@ void lr11xx_hal_set_dio1_callback(struct lr11xx_hal_context *ctx,
 	dio1_user_data = user_data;
 }
 
-void lr11xx_hal_enable_dio1_irq(struct lr11xx_hal_context *ctx)
+int lr11xx_hal_enable_dio1_irq(struct lr11xx_hal_context *ctx)
 {
-	gpio_pin_interrupt_configure_dt(&ctx->dio1, GPIO_INT_EDGE_RISING);
+	return gpio_pin_interrupt_configure_dt(&ctx->dio1, GPIO_INT_EDGE_RISING);
 }
 
 void lr11xx_hal_disable_dio1_irq(struct lr11xx_hal_context *ctx)

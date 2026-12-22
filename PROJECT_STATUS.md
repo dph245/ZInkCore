@@ -1,5 +1,22 @@
 # ZInkCore – Projektübergabe
 
+## 22. Dezember 2026 – 0.2.8-t4, LR11xx RX-Duty
+
+P1, P2.1 und P2.2 aus t3d4 sind ohne temporäre Diagnose übernommen.
+Der T1000-E lieferte mit t3d4 in 32 519 s bei 62,5 kHz Bandbreite und SF8
+1908 gültige Bursts, eine Bestätigung und keinen zu niedrigen Endwert.
+PocketMonitor zeigte rund −106 dBm. Alle drei Wiederherstellungen gelangen,
+Paketempfang und Companion-Bedienung funktionierten am Morgen.
+Die Ursache des BUSY-Hängers bleibt offen. Einzelne Pausen bis rund 3,37 s
+wurden weiterhin beobachtet.
+
+t4 auf Basis von `5f204a2e` mit ZephCore 1.19.1. Companion-Builds für
+T1000-E (BLE-KISS), ThinkNode M3, M9 und M1 erfolgreich. 431 Hosttests
+regulär und mit ASan/UBSan bestanden, Leckprüfung unter ptrace deaktiviert.
+T1000-E mit 414368 B Flash und 240344 B statischem RAM (+708/+64 B zu t3).
+Lokale Testdateien unter `firmware/0.2.8-t4/`. Hardwareabnahme von t4
+einschließlich mehrtägigem RX-Duty-Test steht aus. AP3 bleibt gesperrt.
+
 ## 21. Dezember 2026 – Heltec V3 Hybrid im realen HF-Betrieb
 
 Zwei Hybrid-Repeater mit gleichzeitig aktivem MeshCore und AX.25 haben

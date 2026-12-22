@@ -3,6 +3,11 @@
 Standard ZInkCore images use MeshCore. ZInkPacket profiles enable the
 AX.25 radio path from the same source tree.
 
+## LR11xx RX duty cycle (t4)
+
+- The RSSI sampler allows the receiver to settle after leaving duty cycling. This restores noise-floor measurements and adaptive CAD probes on the T1000-E.
+- A BUSY timeout during duty-cycle sampling or IRQ processing triggers a bounded recovery. A single timeout can still delay a Companion command by several seconds. The RX duty-cycle default and LBT policy are unchanged.
+
 ## ZephCore 1.19.1 integration
 
 - Companions migrate contacts to block-sized files on first boot. Export contacts before upgrading.

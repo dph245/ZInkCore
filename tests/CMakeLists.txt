@@ -4,6 +4,13 @@ project(zephcore_host_tests LANGUAGES C CXX)
 option(ZEPHCORE_TEST_SANITIZERS "Enable host address/undefined behavior sanitizers" OFF)
 set(PRODUCTION "${CMAKE_CURRENT_LIST_DIR}/../zephcore")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(LR11XX_DRIVER "${PRODUCTION}/patches/zephyr-new/drivers/lora/lr11xx/lr11xx_lora.c")
+set(LR11XX_HAL "${PRODUCTION}/patches/zephyr-new/drivers/lora/lr11xx/lr11xx_hal_zephyr.c")
+set(LR11XX_EXTRACT "${CMAKE_CURRENT_LIST_DIR}/support/extract_lr11xx.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LR11XX_DRIVER}" "${LR11XX_HAL}" "${LR11XX_EXTRACT}")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${LR11XX_EXTRACT}"
+  "${LR11XX_DRIVER}" "${CMAKE_CURRENT_BINARY_DIR}/lr11xx_rx.inc" "${LR11XX_HAL}"
+  COMMAND_ERROR_IS_FATAL ANY)
 set(SX126X_PATCH "${PRODUCTION}/patches/zephyr/0003-lora-sx126x-native.patch")
 set(LORA_RADIO_ZC "${PRODUCTION}/patches/zephyr-new/drivers/lora/native/common/lora_radio_zc.c")
 set(SX126X_ZC "${PRODUCTION}/patches/zephyr-new/drivers/lora/native/sx126x/sx126x_zc.c")
@@ -52,6 +59,8 @@ add_executable(zephcore_unit
   unit/helper_tests.cpp
   unit/radio_tests.cpp
   unit/sx126x_heltec_tests.cpp
+  unit/lr11xx_rx_tests.cpp
+  support/lr11xx_rx.c
   unit/sx126x_rx_gate_tests.cpp
   unit/sx126x_zc_tests.cpp
   unit/lbm_crc_tests.cpp

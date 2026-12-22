@@ -9,12 +9,15 @@
 #define LR11XX_LORA_H
 
 #include <zephyr/device.h>
+#include <zephyr/sys/atomic.h>
 #include <stdint.h>
 #include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+void lr11xx_bind_rx_active(const struct device *dev, atomic_t *active);
 
 /* Instantaneous RSSI in dBm, or -128 if the read was refused. */
 int16_t lr11xx_get_rssi_inst(const struct device *dev);

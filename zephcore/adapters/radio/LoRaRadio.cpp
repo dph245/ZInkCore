@@ -540,6 +540,9 @@ void LoRaRadio::configureTx() { configure(true); }
 
 void LoRaRadio::begin()
 {
+	if (_dev && _ops.bind_rx_active) {
+		_ops.bind_rx_active(_dev, &_in_recv_mode);
+	}
 	if (_prefs == nullptr) {
 		LOG_ERR("radio begin() without setPrefs()");
 		return;

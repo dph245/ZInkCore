@@ -9,6 +9,7 @@
 #pragma once
 
 #include <zephyr/device.h>
+#include <zephyr/sys/atomic.h>
 #include <stdint.h>
 
 namespace mesh {
@@ -16,6 +17,8 @@ namespace mesh {
 struct LoRaRadioOps {
 	/* SX127x: no SF5, the older SF5/6 frame format, no driver LBT. */
 	bool sx127x;
+	/* Clear the adapter's RX indication if driver-owned recovery ends RX. */
+	void (*bind_rx_active)(const struct device *, atomic_t *);
 
 	/* Instantaneous RSSI in dBm. NULL: no readout, -80 is reported. */
 	int16_t (*rssi_inst)(const struct device *dev);

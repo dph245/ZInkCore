@@ -44,6 +44,7 @@ struct lr11xx_hal_context {
 	uint32_t tcxo_startup_us;   /* TCXO startup time; passed to SetTcxoMode timeout */
 
 	volatile bool radio_is_sleeping;
+	bool busy_timeout;
 };
 
 /**
@@ -64,7 +65,7 @@ typedef void (*lr11xx_dio1_callback_t)(void *user_data);
 void lr11xx_hal_set_dio1_callback(struct lr11xx_hal_context *ctx,
 				   lr11xx_dio1_callback_t cb, void *user_data);
 
-void lr11xx_hal_enable_dio1_irq(struct lr11xx_hal_context *ctx);
+int lr11xx_hal_enable_dio1_irq(struct lr11xx_hal_context *ctx);
 void lr11xx_hal_disable_dio1_irq(struct lr11xx_hal_context *ctx);
 
 #ifdef __cplusplus
