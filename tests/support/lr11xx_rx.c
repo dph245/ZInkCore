@@ -12,8 +12,9 @@
 #define LR11XX_SYSTEM_IRQ_PREAMBLE_DETECTED 8
 #define LR11XX_SYSTEM_IRQ_CMD_ERROR 16
 #define LR11XX_SYSTEM_STANDBY_CFG_RC 0
-#define LR11XX_SYSTEM_CMD_STATUS_OK 0
-#define LR11XX_SYSTEM_CMD_STATUS_DATA 1
+#define LR11XX_STATUS_ERROR 1
+#define LR11XX_SYSTEM_CHIP_MODE_STBY_RC 2
+#define WAIT_FOR(condition, duration, delay) (condition)
 #define LR11XX_RADIO_RX_DUTY_CYCLE_MODE_RX 0
 #define LORA_RADIO_OP_RX_DUTY_CYCLE 6
 #define LORA_RADIO_OP_RX 5
@@ -44,8 +45,8 @@ typedef struct {
 typedef unsigned lr11xx_system_irq_mask_t;
 typedef int lr11xx_status_t, atomic_t, atomic_val_t;
 typedef struct {
-	int command_status;
-} lr11xx_system_stat1_t;
+	int chip_mode;
+} lr11xx_system_stat2_t;
 struct lr11xx_config {
 	int unused;
 };
@@ -54,7 +55,7 @@ struct device {
 	const struct lr11xx_config *config;
 };
 struct lr11xx_hal_context {
-	bool busy_timeout;
+	bool busy_timeout, waking, radio_is_sleeping;
 };
 struct lr11xx_data {
 	struct {
@@ -96,7 +97,9 @@ static int read_irq(unsigned *p)
 #define lr11xx_system_get_irq_status(c, p) read_irq(p)
 #define lr11xx_system_clear_irq_status(c, m) ((void)(c), bus())
 #define lr11xx_system_set_standby(c, m) bus()
-#define lr11xx_system_get_status(c, a, b, d) bus()
+static int lost, mode_reads;
+#define lr11xx_system_get_status(c, a, b, d) \
+	(mode_reads++, (b)->chip_mode = lost > 0 ? (lost--, 5) : LR11XX_SYSTEM_CHIP_MODE_STBY_RC, bus())
 #define lr11xx_radio_set_rx_with_timeout_in_rtc_step(c, m) bus()
 #define lr11xx_radio_get_rssi_inst(c, p) (*(p) = -107, bus())
 #define lr11xx_preamble_grace_ms(d) 100
@@ -149,7 +152,9 @@ static void lora_radio_rx_restart(const struct device *dev);
 typedef int lr11xx_hal_status_t;
 #define LR11XX_HAL_STATUS_ERROR 1
 #define k_sem_reset(p) ((void)0)
-#define k_sem_take(p, t) (sem_result)
+#define K_MSEC(t) (t)
+#define k_sem_take(p, t) (wait_ms = (t), sem_result)
+static int wait_ms;
 #define gpio_pin_interrupt_configure_dt(p, m) ((void)0)
 static int sem_result;
 #define gpio_pin_get_dt(p) (!low)
@@ -191,6 +196,7 @@ static void init(int pos)
 	data.common.configured = 1;
 	data.common.duty_cycle.rx_us = 10000;
 	data.common.duty_cycle.sleep_us = 20000;
+	lost = mode_reads = 0;
 	fail_again = 0;
 	steps = resets = reset_fail = wedged = extra = arms = 0;
 	fail_at = pos;
@@ -255,7 +261,9 @@ int lr11xx_test_irq(void)
 int lr11xx_test_sampler(void)
 {
 	int16_t out[8] = {0};
-	for (int i = 1; i <= 17; i++) {
+	/* The 17 original transfers plus verification after the sampler's SetStandby. */
+	const int transfers = 17 + 1;
+	for (int i = 1; i <= transfers; i++) {
 		init(i);
 		int got = lr11xx_get_rssi_burst(&dev, out, 8, 16);
 		if (i <= 13)
@@ -264,7 +272,8 @@ int lr11xx_test_sampler(void)
 		       data.common.op == LORA_RADIO_OP_RX_DUTY_CYCLE);
 	}
 	init(0);
-	VERIFY(lr11xx_get_rssi_burst(&dev, out, 8, 16) == 8 && steps == 17 && arms == 1 && !resets);
+	VERIFY(lr11xx_get_rssi_burst(&dev, out, 8, 16) == 8 && steps == transfers &&
+	       mode_reads == 2 && arms == 1 && !resets);
 	init(0);
 	data.common.op = LORA_RADIO_OP_RX;
 	VERIFY(lr11xx_get_rssi_burst(&dev, out, 8, 16) == 8 && steps == 8 && arms == 0);
@@ -319,11 +328,30 @@ int lr11xx_test_busy(void)
 {
 	init(0);
 	sem_result = -EAGAIN;
+	data.hal_ctx.waking = true;
+	VERIFY(wait_on_busy(&data.hal_ctx) == LR11XX_HAL_STATUS_ERROR &&
+	       !data.hal_ctx.busy_timeout && wait_ms == 20);
+	data.hal_ctx.waking = false;
 	VERIFY(wait_on_busy(&data.hal_ctx) == LR11XX_HAL_STATUS_ERROR && data.hal_ctx.busy_timeout);
+	VERIFY(wait_ms == 3000);
 	low = true;
 	VERIFY(wait_on_busy(&data.hal_ctx) == LR11XX_HAL_STATUS_OK && !data.hal_ctx.busy_timeout);
 	low = false;
 	sem_result = 0;
 	VERIFY(wait_on_busy(&data.hal_ctx) == LR11XX_HAL_STATUS_OK && !data.hal_ctx.busy_timeout);
+	return 0;
+}
+
+int lr11xx_test_standby(void)
+{
+	init(0);
+	lost = 1;
+	VERIFY(!lr11xx_stop(&dev, MOCK_OP) && data.in_standby && mode_reads == 2 &&
+	       !data.hal_ctx.waking && data.hal_ctx.radio_is_sleeping);
+	init(0);
+	low = true;
+	lost = 2;
+	VERIFY(lr11xx_stop(&dev, MOCK_OP) == -EIO && !data.in_standby && mode_reads == 2 &&
+	       !data.hal_ctx.waking && !data.hal_ctx.radio_is_sleeping);
 	return 0;
 }

@@ -1,12 +1,46 @@
 # ZInkCore · Übergabe vom 23. Dezember 2026
 
-**T1000-E mit 0.2.8-t4 im mehrtägigen RX-Duty-Langzeittest laut Nutzer.** Flashen und Hardwaretests übernimmt der Nutzer. Erster Nachttest erfolgreich, Langzeittest läuft weiter. Die Ursache des BUSY-Hängers bleibt offen. Der Auftrag zur Integration und zum Push nach dev ist abgeschlossen. Keine weiteren Änderungen, Builds, Veröffentlichungen, Gerätezugriffe oder HF-Aussendungen beauftragt. PocketMonitor unverändert lassen.
+**t5 ist lokal gebaut und ungecommittet. Die anschließenden Aufträge zu automatischem TX-Retry und TX-Klassifikation waren reine Analysen und sind abgeschlossen.** Keine Umsetzung von TX1–TX4 beauftragt. Der Nutzer übernimmt Flashen und Hardwaretests. T1000-E mit t4 im mehrtägigen RX-Duty-Test weiterlaufen lassen. Für t5 wünscht er M1 sowie beide Heltec-V3-Rollen in getrennten Paketen. PocketMonitor unverändert lassen.
 
 ## Git vor der lokalen Übergabe
 
-23.12.2026, 11:20:00 MEZ. `git status --short --branch --untracked-files=all` ergab nur `## dev...origin/dev`. Index und Arbeitsbaum sauber, keine unversionierten Dateien gemeldet. `git rev-parse --verify HEAD` ergab `5276421ef0da6697dd92d4917a0a045eee16a92c`. Seit dem Firmware-Commit f6aa33bb kamen nur die Übergabe 4006d95e und die Hybrid-Dokumentation 5276421e hinzu. Für diese Übergabe nur lokal geprüft. Eigene Änderung danach ausschließlich diese HANDOFF.md, ohne Commit.
+23.12.2026, 19:03:26 MEZ. `git rev-parse --verify HEAD` ergab `257c735c15d18743e4084e580823469722ebfb25`. `git status --short --branch --untracked-files=all` meldete `dev...origin/dev` ohne angezeigte Differenz zum lokalen Tracking-Stand. Index sauber. 18 versionierte Dateien im Arbeitsbaum geändert (3 Dokumente, 7 Testdateien, 8 Firmware-/Patchdateien). Drei unversionierte t5-Tests unbedingt mit erhalten, da [CMake](tests/CMakeLists.txt) sie einbindet.
+
+- [lora_radio_abort_tests.cpp](tests/unit/lora_radio_abort_tests.cpp)
+- [lr20xx_standby_tests.cpp](tests/unit/lr20xx_standby_tests.cpp)
+- [sx126x_stop_tests.cpp](tests/unit/sx126x_stop_tests.cpp)
+
+Eigene Änderung dieser Übergabe ausschließlich `HANDOFF.md`, zusätzlich zum obigen Stand. Keine Git-Schreibaktionen. Kein Commit, Push oder Release von t5. `git diff --check` meldet Leerraum in Kontextzeilen der verschachtelten Patches 0003 und 0021. Die angewandten nativen Treiber bestanden die Leerraumprüfung. Vor einem später beauftragten Commit die Patches samt Kontext prüfen.
 
 ZInkCore ist führend. `dev` wurde erstmals auf GitHub angelegt. `zinkcore/dev` blieb bei `9d09bce0`, die lokale AP2-Integration bei `e8887af0`. Kein Merge, keine Änderung an master oder CI, kein Release. Die allgemeine Branchregel in [AGENTS.md](AGENTS.md) nennt noch die ältere Linie. Keine automatische Übernahme zwischen den Linien. Die frühere Anweisung aus ZInkPacket, im dortigen Worktree weiterzuarbeiten, ist überholt.
+
+## t5 · Umsetzung und Nachweise vom 23.12.
+
+[Projektstatus mit Speichervergleich](PROJECT_STATUS.md) · [Architektur](docs/ARCHITECTURE.md#52-loraradio-state-machine) · [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md). Selektive Portierung aus ZephCore `db164aaf` und der TX_DONE-Auswertung aus `280627eb`. Kein zusätzlicher automatischer Retry, keine txfail-Logs, keine T114/M9-Änderung. Das bisherige Wiedereinreihen bei abgelehntem Start besteht weiter.
+
+- **A/B** Standby beim Verlassen von RX-Duty verifizieren, maximal zwei Versuche. LR11xx erster Wake mit 20 ms je BUSY-Wartevorgang, danach 3 s. t4-Einschwingzeit und begrenzte Recovery erhalten. Im Pin `e642f1831c70a4596f5187e4c2b25f8e8e7cf5a4` ruft der gemeinsame Operationsbeginn bereits Wake auf.
+- **C** [Direkter TX und CAD→TX](zephcore/patches/zephyr-new/drivers/lora/native/common/lora_radio_zc.c#L596) aktivieren den vorhandenen Software-Watchdog bei zweimal Airtime plus 600 ms. [Patch 0021](zephcore/patches/zephyr/0021-lora-radio-hooks.patch#L109) wertet beim Abbruch einer TX-Operation ein noch anstehendes TX_DONE als Erfolg. Dispatcher und AX.25-Link unverändert.
+- **Host** [458/458 regulär](build-tests/t5/host.log) mit LittleFS `e9a8638f`. [san.log](build-tests/t5/san.log) enthält den fehlgeschlagenen Sandbox-Lauf (LeakSanitizer unter ptrace). Wiederholung außerhalb der Sandbox mit ASan, UBSan und LeakSanitizer 458/458 bestanden laut Sitzung und Projektstatus.
+- **Simulation** In den Hosttests enthaltene Fake-Bus-Fälle für Standby, TX-Watchdog und Abbruch. LR11xx-Samplertest zunächst fehlgeschlagen. Zusätzlicher Status-Read isoliert, acht Messwerte bei 18 statt 17 Transfers, Fehlerpositionen bis 18 abgedeckt. **Emulator** Kein separater t5-Beleg bekannt.
+- **Pristine-Builds** [M1](build-tests/t5/m1.log), [Heltec Companion](build-tests/t5/quiet.log), [Heltec Hybrid](build-tests/t5/hybrid.log), [T1000-E](build-tests/t5/lr11.log) und [W12](build-tests/t5/lr20.log) erfolgreich. Letzte zwei nur Buildprüfung. Bestehende Formatwarnung in Wa8dedHost.cpp:466. [Buildprofile](build-tests/t5/build.sh), [Binärprüfung](build-tests/t5/verify.py) und [Paketprüfung](build-tests/t5/pack.py) lokal. UF2 und DFU gegen BIN, MCUboot, kombinierte Images und SHA-256 geprüft. M1 nutzt das t3-Testfragment. Keine Änderung der Kontaktlimits.
+- **Hardware** Keine t5-Installation bestätigt. **Reale HF** Keine t5-Messungen bekannt. Bei Rückmeldung Paket, Version, Rolle, Laufzeit, Funkparameter und `get rxduty` erfassen. Standard aus, bei kurzer Präambel ggf. Dauerempfang. T4-Ergebnisse getrennt halten.
+
+Lokale, Git-ignorierte Pakete mit Flashhinweisen und Lizenzen für [M1 BLE-KISS](firmware/0.2.8-t5/ZInkCore-0.2.8-t5-M1-BLE-KISS-Paket.zip), [Heltec V3 BLE-KISS](firmware/0.2.8-t5/ZInkCore-0.2.8-t5-Heltec-V3-Companion-BLE-KISS-Paket.zip) und [Heltec V3 Hybrid](firmware/0.2.8-t5/ZInkCore-0.2.8-t5-Heltec-V3-Hybrid-Paket.zip) · [Prüfsummen](firmware/0.2.8-t5/SHA256SUMS). Rollenwechsel kann Speicher formatieren. Vorher Identität und Daten sichern.
+
+## TX-Analyse · offene Befunde und Vorschlag
+
+**Im Code bestätigt.** [zc_claim](zephcore/patches/zephyr-new/drivers/lora/native/common/lora_radio_zc.c#L269) und echte CAD-Belegung liefern beide -EBUSY. [LoRaRadio](zephcore/adapters/radio/LoRaRadio.cpp#L813) unterscheidet intern mehrere Fehler, liefert aber false. configureTx gibt Konfigurationsfehler nicht weiter. [Dispatcher](zephcore/src/Dispatcher.cpp#L786) ruft dann stets [onLbtRefused](zephcore/src/Dispatcher.cpp#L487) auf. Das kann Wiedereinreihung ohne Airtime-Buchung, falsche CAD-Anpassung und bei konfiguriertem Ceiling ohne TX-Band später TX ohne CAD auslösen. [Separate KISS-Modem-Rolle](zephcore/app/KissModem.cpp#L436) hat eine eigene CSMA-Schleife.
+
+- [SX126x-HAL](build-tests/t5/zephyr/drivers/lora/native/sx126x/sx126x_hal_common.c#L146), [LR11xx-HAL](zephcore/patches/zephyr-new/drivers/lora/lr11xx/lr11xx_hal_zephyr.c#L195) und [LR20xx-HAL](zephcore/patches/zephyr-new/drivers/lora/lr20xx/lr20xx_hal_zephyr.c#L205) können nach dem SPI-Transfer noch am BUSY-Warten scheitern. Bei [LR11xx](zephcore/patches/zephyr-new/drivers/lora/lr11xx/lr11xx_lora.c#L622) und [LR20xx](zephcore/patches/zephyr-new/drivers/lora/lr20xx/lr20xx_lora.c#L1458) werden zudem Fehler beim Vorbereiten des TX-Puffers teilweise ignoriert und IRQ-Lesefehler teilweise als leere IRQs gemeldet.
+- [LR20xx CAD_LBT](zephcore/patches/zephyr-new/drivers/lora/lr20xx/lr20xx_lora.c#L2279) bis 379 ms geschätzter Airtime kann selbst senden, während Software noch CAD führt. Ab 380 ms Host-CAD wie SX126x/LR11xx. Bei verlorenem CAD_DONE greift die t5-Abbruchprüfung für TX allein zu kurz.
+- [Airtime](zephcore/src/Dispatcher.cpp#L222) wird bei angenommenem TX mit unklarem Abschluss derzeit nur bei aktivem TX-Band belastet. [AX.25](zephcore/app/Ax25Link.cpp#L627) schreibt V(S), T1 und Sendeversuche erst nach Erfolg fort. Frühe UA/RR können ohne diesen Fortschritt ignoriert werden. Pauschaler Retry nach fehlendem TX_DONE könnte bereits empfangene Frames wiederholen oder nach negativem Callback eine beendete Verbindung betreffen. **Keine HF-Reproduktion** von Duplikaten, falschen Nutzdaten oder Fehlbuchungen. Kein Nachweis eines Zusammenhangs mit dem t4-RX-Hänger.
+
+**Empfehlung nach neuem Auftrag**, bisher weder umgesetzt noch getestet. t6 ist nur ein Vorschlag.
+
+1. **TX1** Start als DEFERRED, CHANNEL_BUSY, INVALID, NOT_STARTED, STARTED oder UNKNOWN klassifizieren. Abschluss PENDING, COMPLETED oder UNKNOWN. Nur gültiges CAD-Busy darf LBT-Zähler und adaptive Lockerung beeinflussen. Beide Aufrufer prüfen.
+2. **TX2** Unter Radiomutex je Operation den Beginn des sendewirksamen SPI-Transfers markieren, bei LR20xx auch SetCAD mit TX-Ausgang. Vorbereitungsfehler weiterreichen. Fehler vor, während und nach Transfer sowie CAD/TX-IRQ-Kombinationen und 379/380-ms-Grenze im Hosttest trennen.
+3. **TX3** UNKNOWN ohne transparentes Wiedereinreihen, genau eine Budgetbuchung und höchstens ein zugehöriger Abschlusscallback. Konservative Abrechnung auch ohne TX-Band separat entscheiden. Testfälle für verspätete IRQs, Slot-Wiederverwendung, Antwortfristen und Mischbetrieb. Reale Duplikate später nur mit unabhängiger HF-Beobachtung bewerten.
+4. **TX4** Automatischen Retry separat nur bei sicherem NOT_STARTED prüfen. Kein pauschales Übernehmen von Liquidravers Retry. AX.25-Timer und Wiederholungslogik zunächst unverändert lassen.
 
 ## T1000-E · t4 auf ZephCore 1.19.1
 

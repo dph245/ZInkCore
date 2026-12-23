@@ -2,6 +2,8 @@
 
 Usage: extract_sx126x_helpers.py <0003 patch> <helpers.inc> <lora_radio_zc.c> <zc.inc>
                                  <sx126x_zc.c> <sx126x_zc.inc> <0022 patch> <lbm.inc>
+                                 <stop.inc> <0021 patch> <abort.inc>
+                                 <lr20xx_lora.c> <lr20xx_standby.inc>
 
 The chip helpers come from the added lines of patch 0003 and the LoRa Basics
 Modem CRC-flag check from patch 0022; the ZephCore operation layer from
@@ -18,7 +20,7 @@ ZC = ("op_is_rx", "zc_reset_rx_busy", "zc_now_stamp", "zc_cad_rx_note", "zc_cad_
       "lora_radio_zc_rx_reset", "lora_radio_zc_count_dc_restart", "lora_radio_zc_irq_note",
       "zc_bus_allowed", "zc_release_gate", "lora_radio_zc_is_receiving", "lora_radio_zc_dc_restarts",
       "zc_claim", "zc_leave_rx", "zc_release", "zc_cad_run", "lora_radio_zc_irq_other", "zc_cad",
-      "lora_radio_zc_cad_probe", "lora_radio_zc_cad_rx_outcome", "lora_radio_zc_send_async",
+      "lora_radio_zc_cad_probe", "lora_radio_zc_cad_rx_outcome", "zc_tx_watch", "lora_radio_zc_send_async",
       "zc_rx_cancel", "lora_radio_zc_recv_async", "lora_radio_zc_recv_duty_cycle_async")
 SX126X_ZC = ("zc_dc_watchdog_ms", "zc_dc_watchdog_handler")
 LBM = ("lbm_rx_header_has_crc",)
@@ -53,8 +55,15 @@ def extract(patch, names=HELPERS, path="drivers/lora/native/sx126x/sx126x.c"):
 if __name__ == "__main__":
     patch = Path(sys.argv[1]).read_text()
     Path(sys.argv[2]).write_text(extract(patch), encoding="utf-8")
-    Path(sys.argv[4]).write_text(functions(Path(sys.argv[3]).read_text(), ZC), encoding="utf-8")
+    Path(sys.argv[9]).write_text(extract(patch, ("sx126x_stop",)), encoding="utf-8")
+    Path(sys.argv[11]).write_text(extract(Path(sys.argv[10]).read_text(), ("lora_radio_op_abort",),
+                                          "drivers/lora/native/common/lora_radio.c"), encoding="utf-8")
+    zc = Path(sys.argv[3]).read_text()
+    limits = "".join(line + "\n" for line in zc.splitlines() if line.startswith("#define ZC_TX_"))
+    Path(sys.argv[4]).write_text(limits + functions(zc, ZC), encoding="utf-8")
     Path(sys.argv[6]).write_text(functions(Path(sys.argv[5]).read_text(), SX126X_ZC), encoding="utf-8")
     Path(sys.argv[8]).write_text(extract(Path(sys.argv[7]).read_text(), LBM,
                                          "drivers/lora/lora-basics-modem/lbm_common.c"),
                                  encoding="utf-8")
+    Path(sys.argv[13]).write_text(functions(Path(sys.argv[12]).read_text(), ("lr20xx_standby",)),
+                                  encoding="utf-8")

@@ -1,5 +1,34 @@
 # ZInkCore – Projektübergabe
 
+## 23. Dezember 2026 – 0.2.8-t5, Funkpfade A bis C
+
+Lokaler Teststand auf `dev` ab `257c735c`. Selektive Portierung von
+ZephCore `db164aaf` (Standby und TX-Überwachung) und ausschließlich der
+TX_DONE-Abbruchauswertung aus `280627eb`. Kein automatisches Wiedereinreihen,
+keine neuen LBT-Logeinträge, kein T114/M9-Umbau. Zephyr `e642f183` ruft
+`wake` schon vor RX und Konfiguration auf. Die t4-Recovery bleibt begrenzt.
+Der zusätzliche Status-Read erhöht den Host-Burst von 17 auf 18 Transfers.
+Alle 18 Fehlerpositionen sind geprüft. Die Ursache des ersten BUSY-Hängers
+auf dem T1000-E bleibt am Gerät zu bestätigen.
+
+458/458 Hosttests normal und mit ASan, UBSan und LeakSanitizer, einschließlich
+LittleFS `e9a8638f`. Pristine-Builds mit Flash und statischem RAM bzw. DRAM
+in Bytes aus dem App-Linkerbericht. Vergleich der drei Testprofile mit den
+lokalen t3-Builds und des T1000-E mit t4.
+
+| Ziel | Flash (Delta) | RAM (Delta) |
+|---|---:|---:|
+| M1 BLE-KISS Companion, t3-Testfragment | 531684 (+212) | 248472 (0) |
+| Heltec V3 BLE-KISS Companion, Sysbuild | 655716 (+16) | 315560 (0) |
+| Heltec V3 Hybrid-Repeater, Sysbuild | 957172 (0) | 362624 (0) |
+| T1000-E BLE-KISS Companion, nur Build | 414592 (+224) | 240344 (0) |
+| Meshnology W12 Companion LR2021, Sysbuild, nur Build | 1030836 | 301424 |
+
+Lokale Testpakete in `firmware/0.2.8-t5/`. M1 UF2 und BLE-DFU gegen
+zephyr.bin geprüft, Heltec MCUboot-Images und zusammengeführte Dateien
+rollengetrennt geprüft. Keine Geräte- oder HF-Tests durch Codex. Der
+T1000-E bleibt im t4-Langzeittest. Keine Änderung der Abnahmekriterien.
+
 ## 23. Dezember 2026 – AX.25 über zwei Heltec V3 Hybrid-Repeater
 
 Laut nachgereichter [Testkonfiguration](docs/ZINKCORE_4B2_HELTEC_V3.md#testkonfiguration-vom-23-dezember-2026) lief

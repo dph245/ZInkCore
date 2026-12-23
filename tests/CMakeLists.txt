@@ -5,18 +5,20 @@ option(ZEPHCORE_TEST_SANITIZERS "Enable host address/undefined behavior sanitize
 set(PRODUCTION "${CMAKE_CURRENT_LIST_DIR}/../zephcore")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(LR11XX_DRIVER "${PRODUCTION}/patches/zephyr-new/drivers/lora/lr11xx/lr11xx_lora.c")
+set(LR20XX_DRIVER "${PRODUCTION}/patches/zephyr-new/drivers/lora/lr20xx/lr20xx_lora.c")
 set(LR11XX_HAL "${PRODUCTION}/patches/zephyr-new/drivers/lora/lr11xx/lr11xx_hal_zephyr.c")
 set(LR11XX_EXTRACT "${CMAKE_CURRENT_LIST_DIR}/support/extract_lr11xx.py")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LR11XX_DRIVER}" "${LR11XX_HAL}" "${LR11XX_EXTRACT}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LR11XX_DRIVER}" "${LR20XX_DRIVER}" "${LR11XX_HAL}" "${LR11XX_EXTRACT}")
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${LR11XX_EXTRACT}"
   "${LR11XX_DRIVER}" "${CMAKE_CURRENT_BINARY_DIR}/lr11xx_rx.inc" "${LR11XX_HAL}"
   COMMAND_ERROR_IS_FATAL ANY)
 set(SX126X_PATCH "${PRODUCTION}/patches/zephyr/0003-lora-sx126x-native.patch")
 set(LORA_RADIO_ZC "${PRODUCTION}/patches/zephyr-new/drivers/lora/native/common/lora_radio_zc.c")
 set(SX126X_ZC "${PRODUCTION}/patches/zephyr-new/drivers/lora/native/sx126x/sx126x_zc.c")
+set(LORA_RADIO_PATCH "${PRODUCTION}/patches/zephyr/0021-lora-radio-hooks.patch")
 set(LBM_PATCH "${PRODUCTION}/patches/zephyr/0022-lora-lbm-rx-header-crc.patch")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-  "${SX126X_PATCH}" "${LORA_RADIO_ZC}" "${SX126X_ZC}" "${LBM_PATCH}"
+  "${SX126X_PATCH}" "${LORA_RADIO_ZC}" "${SX126X_ZC}" "${LBM_PATCH}" "${LORA_RADIO_PATCH}"
   "${CMAKE_CURRENT_LIST_DIR}/support/extract_sx126x_helpers.py")
 execute_process(COMMAND "${Python3_EXECUTABLE}"
   "${CMAKE_CURRENT_LIST_DIR}/support/extract_sx126x_helpers.py"
@@ -24,6 +26,9 @@ execute_process(COMMAND "${Python3_EXECUTABLE}"
   "${LORA_RADIO_ZC}" "${CMAKE_CURRENT_BINARY_DIR}/lora_radio_zc.inc"
   "${SX126X_ZC}" "${CMAKE_CURRENT_BINARY_DIR}/sx126x_zc.inc"
   "${LBM_PATCH}" "${CMAKE_CURRENT_BINARY_DIR}/lbm_crc.inc"
+  "${CMAKE_CURRENT_BINARY_DIR}/sx126x_stop.inc"
+  "${LORA_RADIO_PATCH}" "${CMAKE_CURRENT_BINARY_DIR}/lora_radio_abort.inc"
+  "${LR20XX_DRIVER}" "${CMAKE_CURRENT_BINARY_DIR}/lr20xx_standby.inc"
   COMMAND_ERROR_IS_FATAL ANY)
 # Compile the production AX.25 command handler with host link banks and fake I/O.
 set(AX25_ROLE "${PRODUCTION}/src/ax25_role.inc")
@@ -62,6 +67,9 @@ add_executable(zephcore_unit
   unit/lr11xx_rx_tests.cpp
   support/lr11xx_rx.c
   unit/sx126x_rx_gate_tests.cpp
+  unit/sx126x_stop_tests.cpp
+  unit/lora_radio_abort_tests.cpp
+  unit/lr20xx_standby_tests.cpp
   unit/sx126x_zc_tests.cpp
   unit/lbm_crc_tests.cpp
   unit/lora_timing_tests.cpp

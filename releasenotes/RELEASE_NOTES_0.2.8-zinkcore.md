@@ -3,6 +3,12 @@
 Standard ZInkCore images use MeshCore. ZInkPacket profiles enable the
 AX.25 radio path from the same source tree.
 
+## Radio recovery (t5)
+
+- SX126x, LR11xx and LR20xx verify standby when leaving duty-cycled reception. LR11xx uses a short first wake attempt and keeps the t4 sampler and bounded recovery.
+- If a native radio reports neither TX completion nor timeout, the driver ends the operation and checks for a pending TX_DONE before reporting failure. MeshCore and AX.25 keep their existing queue and airtime rules. No automatic TX retry was added.
+- RX duty cycling remains off by default. Existing settings are preserved.
+
 ## LR11xx RX duty cycle (t4)
 
 - The RSSI sampler allows the receiver to settle after leaving duty cycling. This restores noise-floor measurements and adaptive CAD probes on the T1000-E.

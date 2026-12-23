@@ -442,8 +442,32 @@ static void lr11xx_dio1_callback(void *user_data)
 	lora_radio_irq(dev);
 }
 
-/* Standby wakes the chip from any sleep, and is the sanctioned end of a duty
- * cycle (UM §7.2.6). A chip that will not take it gets a hardware reset. */
+/* A standby crossing the duty-cycle sleep edge can be lost. Only the
+ * first attempt uses the short wake budget. Leave hard timeouts to recovery. */
+static lr11xx_status_t lr11xx_standby(struct lr11xx_data *data)
+{
+	struct lr11xx_hal_context *ctx = &data->hal_ctx;
+
+	data->in_standby = false;
+	for (int i = 0; i < 2; i++) {
+		lr11xx_system_stat2_t s2 = { 0 };
+
+		ctx->radio_is_sleeping =
+			!WAIT_FOR(gpio_pin_get_dt(&ctx->busy) == 0, 1000, k_busy_wait(10));
+		ctx->waking = (i == 0);
+		data->in_standby =
+			lr11xx_system_set_standby(ctx, LR11XX_SYSTEM_STANDBY_CFG_RC) ==
+				LR11XX_STATUS_OK &&
+			lr11xx_system_get_status(ctx, NULL, &s2, NULL) == LR11XX_STATUS_OK &&
+			s2.chip_mode == LR11XX_SYSTEM_CHIP_MODE_STBY_RC;
+		ctx->waking = false;
+		if (data->in_standby || ctx->busy_timeout) {
+			break;
+		}
+	}
+	return data->in_standby ? LR11XX_STATUS_OK : LR11XX_STATUS_ERROR;
+}
+
 static int lr11xx_wake(const struct device *dev)
 {
 	struct lr11xx_data *data = dev->data;
@@ -457,9 +481,7 @@ static int lr11xx_wake(const struct device *dev)
 		data->dc_failed = false;
 		return 0;
 	}
-	data->hal_ctx.radio_is_sleeping = true;
-	if (lr11xx_system_set_standby(&data->hal_ctx, LR11XX_SYSTEM_STANDBY_CFG_RC) !=
-	    LR11XX_STATUS_OK) {
+	if (lr11xx_standby(data) != LR11XX_STATUS_OK) {
 		LOG_ERR("standby failed — triggering HW reset");
 		if (lr11xx_hardware_reset(data, cfg) < 0) {
 			return -EIO;
@@ -486,10 +508,7 @@ static int lr11xx_stop(const struct device *dev, enum lora_radio_op op)
 	if (data->dc_failed) {
 		return -EIO;
 	}
-	int ret = lr11xx_status(lr11xx_system_set_standby(&data->hal_ctx,
-							LR11XX_SYSTEM_STANDBY_CFG_RC));
-	data->in_standby = ret == 0;
-	return ret;
+	return lr11xx_status(lr11xx_standby(data));
 }
 
 static int lr11xx_dc_fault(const struct device *dev);
@@ -681,25 +700,7 @@ static int lr11xx_rx_prepare(const struct device *dev)
  * still run. A chip that rejects it will not take a reception either. */
 static int lr11xx_rx_enter_standby(struct lr11xx_data *data)
 {
-	lr11xx_system_stat1_t s1 = { 0 };
-
-	if (data->in_standby) {
-		return 0;
-	}
-
-	if (lr11xx_system_set_standby(&data->hal_ctx, LR11XX_SYSTEM_STANDBY_CFG_RC) != LR11XX_STATUS_OK)
-		return -EIO;
-
-	/* Safe to poll: the standby ended any live cycle */
-	if (lr11xx_system_get_status(&data->hal_ctx, &s1, NULL, NULL) != LR11XX_STATUS_OK)
-		return -EIO;
-	if (s1.command_status != LR11XX_SYSTEM_CMD_STATUS_OK &&
-	    s1.command_status != LR11XX_SYSTEM_CMD_STATUS_DATA) {
-		LOG_WRN("standby rejected (cmd=%d) before RX entry", (int)s1.command_status);
-		return -EIO;
-	}
-	data->in_standby = true;
-	return 0;
+	return data->in_standby ? 0 : lr11xx_status(lr11xx_standby(data));
 }
 
 /* Listen for one packet, or until stopped when continuous. RX entry is checked, as no
@@ -890,9 +891,9 @@ static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf, 
 	 * and the RX buffer base shifts 4 bytes per packet until cleared
 	 * (RadioLib does the same clear). */
 	if (data->last_irq_raw & LR11XX_SYSTEM_IRQ_HEADER_ERROR) {
-		if (lr11xx_system_set_standby(ctx, LR11XX_SYSTEM_STANDBY_CFG_RC) != LR11XX_STATUS_OK)
+		if (lr11xx_standby(data) != LR11XX_STATUS_OK) {
 			return -EIO;
-		data->in_standby = true;
+		}
 	}
 	if (lr11xx_regmem_clear_rxbuffer(ctx) != LR11XX_STATUS_OK) {
 		return -EIO;
@@ -1052,9 +1053,8 @@ static bool lr11xx_rssi_begin(const struct device *dev)
 		return false;
 	}
 
-	lr11xx_status_t rc = lr11xx_system_set_standby(&data->hal_ctx, LR11XX_SYSTEM_STANDBY_CFG_RC);
+	lr11xx_status_t rc = lr11xx_standby(data);
 	if (rc == LR11XX_STATUS_OK) {
-		data->in_standby = true;
 		rc = lr11xx_radio_set_rx_with_timeout_in_rtc_step(&data->hal_ctx, 0xFFFFFF);
 	}
 	if (rc != LR11XX_STATUS_OK) {
@@ -1233,9 +1233,10 @@ void lr11xx_set_rx_boost(const struct device *dev, bool enable)
 		 * phase would end it). */
 		bool dc = data->common.op == LORA_RADIO_OP_RX_DUTY_CYCLE;
 
-		if (dc) {
-			lr11xx_system_set_standby(&data->hal_ctx, LR11XX_SYSTEM_STANDBY_CFG_RC);
-			data->in_standby = true;
+		if (dc && lr11xx_standby(data) != LR11XX_STATUS_OK) {
+			lora_radio_rx_restart(dev);
+			k_mutex_unlock(&data->common.lock);
+			return;
 		}
 		lr11xx_radio_cfg_rx_boosted(&data->hal_ctx, enable);
 		/* Clear spurious CMD_ERROR from SetRxBoosted (FW artifact) */

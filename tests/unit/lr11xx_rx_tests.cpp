@@ -2,6 +2,7 @@
 
 extern "C" {
 int lr11xx_test_busy();
+int lr11xx_test_standby();
 int lr11xx_test_settle();
 int lr11xx_test_irq();
 int lr11xx_test_sampler();
@@ -38,4 +39,9 @@ TEST(lr_watchdog, "UNIT-LR11XX-004", "A concurrent duty recovery supersedes the 
 TEST(lr_busy, "UNIT-LR11XX-005", "Each BUSY wait clears the previous timeout indication")
 {
 	verify(lr11xx_test_busy());
+}
+
+TEST(lr_standby, "UNIT-LR11XX-006", "Verify standby on a lost command and bound the second attempt")
+{
+	verify(lr11xx_test_standby());
 }
