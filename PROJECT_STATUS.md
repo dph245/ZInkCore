@@ -1,5 +1,26 @@
 # ZInkCore – Projektübergabe
 
+## 23. Dezember 2026 – AX.25 über zwei Heltec V3 Hybrid-Repeater
+
+Laut nachgereichter [Testkonfiguration](docs/ZINKCORE_4B2_HELTEC_V3.md#testkonfiguration-vom-23-dezember-2026) lief
+WF2TST mit 0.2.8-t4 (T1000-E, BLE-KISS), WF1DIG und WF2DIG mit
+0.2.8-t3+hybrid und WF4TST mit 0.2.7 (Heltec V3, USB/UART mit WA8DED).
+Versionsbezeichnungen und Build-Daten liegen vor. Exakte Git-Commits und
+Firmware-Hashes der installierten Images bleiben unbelegt. Der mehrtägige
+RX-Duty-Test von t4 bleibt offen.
+
+**Qualitativ hardwarevalidiert** sind Connected Mode zwischen PocketMonitor
+und XPacket 1.81b8, bidirektionale Daten mit RR-Bestätigung sowie intelligentes
+Digipeating mit Poll/Final-Überwachung. Nach hartem Ausfall von WF2TST ohne
+DISC baute die Kette die Verbindung selbstständig ab. Polls und DISC-Versuche
+endeten. MeshCore und MQTT liefen auf beiden Digis ohne beobachtete Störung weiter.
+
+[HF-Befunde, Quellabgleich und Prüfplan 4b.2](docs/ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-23-dezember-2026)
+halten die Grenzen fest. Offen bleiben insbesondere Slot- und TX-Pufferfreigabe,
+Zeit- und Lastmessungen, Wiederaufbau, Parallelverbindungen, Langzeitbetrieb
+und Digi-Ausfall. Keine Produktivfreigabe. AP3 bleibt bis zur erfolgreichen
+Repeater-Abnahme und ausdrücklichen Freigabe gesperrt.
+
 ## 22. Dezember 2026 – 0.2.8-t4, LR11xx RX-Duty
 
 P1, P2.1 und P2.2 aus t3d4 sind ohne temporäre Diagnose übernommen.

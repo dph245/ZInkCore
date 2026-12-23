@@ -15,7 +15,11 @@ liegen außerhalb von Git. Das frühere Dreierpaket enthält keinen Heltec Compa
 Alle Companions haben 40 Kanäle und 256 Offline-Nachrichten. Die Werte stammen
 aus dem Anwendungslinker. Laufzeitspitzen und die vollständige Geräteabnahme bleiben offen.
 Die [qualitative HF-Teilabnahme des Hybrid-Repeaters](ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-21-dezember-2026)
-ist keinem konkreten t3-Image zugeordnet.
+vom 21. Dezember bleibt ohne Versionszuordnung. Für die
+[Verbindungstests vom 23. Dezember](ZINKCORE_4B2_HELTEC_V3.md#testkonfiguration-vom-23-dezember-2026)
+meldete der Testdurchführende für WF1DIG und WF2DIG ZInkCore 0.2.8-t3+hybrid
+vom 20.12.2026 auf ZephCore 1.19.1 nach. Die exakten Git-Commits und
+Firmware-Hashes der installierten Images sind weiterhin nicht belegt.
 
 ## Auswahl und Abnahme
 

@@ -1,6 +1,6 @@
 # 4b.2 – Heltec WiFi LoRa 32 V3 Hybrid-Repeater
 
-Teststand 16. Dezember 2026, ESP32-S3 mit 8 MiB und SX1262. HF-Teilabnahme am 21. Dezember 2026.
+Teststand 16. Dezember 2026, ESP32-S3 mit 8 MiB und SX1262. HF-Teilabnahme am 21. und 23. Dezember 2026.
 MeshCore-Repeater mit AX.25, MQTT und USB-UART. Kein Companion.
 Quellstand `e7150a3` auf `codex/zephcore-1191-integration`. Im Buildexport
 wurde nur die Basiskennung auf `0.2.8-test-zinkcore` gesetzt. Beide Varianten
@@ -54,7 +54,7 @@ hardwarevalidiert (qualitativ)** und in Folgeaudits als solche zu führen.
 | Protokollübergreifendes TX-Scheduling | Bei laufendem MeshCore-Verkehr warteten AX.25-Sendeaufträge. Der Radio Scheduler platzierte die AX.25-Sendungen zwischen MeshCore-Sendungen. |
 | RX-Protokolltrennung | In den beobachteten MeshCore-Observern erschien kein AX.25-Frame als fehlinterpretiertes MeshCore-Paket. Insbesondere waren keine durch AX.25 verursachten verstümmelten RAW-DIRECT-Frames zu sehen. |
 
-**Offener Umfang für Schritt 5 und die weitere Abnahme**
+**Offener Umfang am 21. Dezember für Schritt 5 und die weitere Abnahme**
 
 - Quantitative Messungen zu Wartezeiten, CAD, Wiederholungen und gemeinsamer
   Airtime sowie der Abgleich mit einer unabhängigen Funkaufzeichnung stehen aus.
@@ -66,6 +66,111 @@ hardwarevalidiert (qualitativ)** und in Folgeaudits als solche zu führen.
 
 Die übrigen Abnahmeschritte bleiben separat zu bewerten. Aus diesen
 Beobachtungen folgt keine Produktivfreigabe.
+
+## HF-Befunde vom 23. Dezember 2026
+
+**Qualitative Hardware-Teilabnahme, Schritt 5.** Der Betreiber testete über
+LoRa zunächst transparentes, dann intelligentes Digipeating.
+
+### Testkonfiguration vom 23. Dezember 2026
+
+`WF2TST ↔ WF1DIG ↔ WF2DIG ↔ WF4TST`
+
+Der Testdurchführende hat die Versionsbezeichnungen und Build-Daten nachgereicht.
+Die exakten Git-Commits und Firmware-Hashes der installierten Images sind
+weiterhin nicht belegt. Die eingestellten Timerwerte wurden nicht übermittelt.
+
+| Parameter | WF2TST | WF1DIG | WF2DIG | WF4TST |
+| --- | --- | --- | --- | --- |
+| Hardware | Seeed T1000-E | Heltec V3 | Heltec V3 | Heltec V3 |
+| Firmware | ZInkCore 0.2.8-t4 | ZInkCore 0.2.8-t3+hybrid | ZInkCore 0.2.8-t3+hybrid | ZInkCore 0.2.7 |
+| ZephCore-Basis | 1.19.1 | 1.19.1 | 1.19.1 | 1.19.0 |
+| Firmware-Build | 22.12.2026 | 20.12.2026 | 20.12.2026 | 12.12.2026 |
+| Digi-Modus | – | transparent und intelligent | transparent und intelligent | – |
+| Hostsoftware | PocketMonitor 0.4.15 Build 20 | – | – | XPacket 1.81b8 unter DOSBox |
+| Hostanbindung | BLE | – | – | USB/UART |
+| Hostprotokoll | KISS | – | – | WA8DED |
+
+**Reichweite des Interoperabilitätsbefunds.** In dieser Kette gelang die
+AX.25-Kommunikation über LoRa zwischen nRF52840/LR1110 und ESP32-S3/SX1262
+über drei ZInkCore-Stände auf den ZephCore-Basen 1.19.1 und 1.19.0 hinweg.
+Die Android-App PocketMonitor nutzte KISS über BLE am T1000-E. Das
+DOS-Packet-Radio-Programm XPacket nutzte WA8DED über USB/UART am Heltec V3.
+Beide Hostprotokolle kamen jeweils lokal am zugehörigen Endgerät zum Einsatz.
+
+### Beobachtungen auf Hardware
+
+- **Connected Mode und Interoperabilität.** Der Aufbau über beide Digis gelang.
+  PocketMonitor empfing den XPacket-Login-Text. Nutzdaten liefen in beiden
+  Richtungen, die Digi-Markierungen wurden korrekt fortgeschrieben. RR bestätigte
+  I-Frames und PocketMonitor zeigte die AX.25-Empfangsbestätigung an.
+  Die Sequenznummern entwickelten sich plausibel.
+- **Intelligentes Digipeating und Überwachung.** Nach der Umschaltung wurden
+  folgende Poll/Final-Zyklen beobachtet. Der zweite folgte auf weitere Nutzdaten.
+
+```text
+WF4TST → WF2TST via WF2DIG WF1DIG  RR0 P
+WF2TST → WF4TST via WF1DIG WF2DIG* RR1 F
+
+WF4TST → WF2TST  RR1 P
+WF2TST → WF4TST  RR2 F
+```
+
+- **Ausfall und automatischer Abbau.** WF2TST wurde bei bestehender Verbindung
+  ohne DISC hart beendet. Die Verbindung blieb zunächst bestehen. Weiterhin
+  sichtbare RR-Poll/Final-Antworten sprechen für stellvertretende Antworten
+  der Kette. Auf der ausgefallenen Teilstrecke wiederholten sich RR-Polls.
+  Danach leitete die Kette den Abbau ein. DISC erschien in beiden Richtungen,
+  WF4TST antwortete mit UA F. XPacket zeigte keine aktive Verbindung zu WF2TST
+  mehr an. Auch die DISC-Wiederholungen Richtung WF2TST endeten selbstständig.
+  Damit ist die Begrenzung der Wiederholungen in diesem Fehlerfall qualitativ
+  bestätigt. Dauerpolling wurde ebenfalls nicht beobachtet.
+- **Koexistenz.** MeshCore und MQTT liefen auf beiden Repeatern während Aufbau,
+  Datenaustausch, Überwachung, Wiederholungen, Ausfall und Abbau ohne beobachtete
+  Beeinträchtigung weiter. Das stützt die gemeinsame Funk- und Ressourcenverwaltung.
+  Verlustfreiheit oder bestimmte Latenzen lassen sich daraus nicht ableiten.
+
+### Abgleich mit dem Quellstand 4006d95e
+
+Referenz ist der lokale Quellstand, die Zuordnung zum geflashten Image bleibt
+offen. Die folgenden Werte und Zustandsübergänge stammen aus dem Code.
+
+- [Ax25Digis::receive und Ax25Digi::addPath](../zephcore/app/Ax25Digi.cpp)
+  richten bei passendem Modulo-8-SABM ein Paar ein bzw. markieren beim Senden
+  die Via-Adressen bis einschließlich des eigenen Digis. Eine Modusumschaltung
+  allein erzeugt kein Paar. Bei aktivem Paar trifft der erste Poll ohne
+  markierten Hop von WF4TST auf WF2DIG. Dessen Link zu WF4TST beantwortet
+  einen gültigen RR-Befehl mit P lokal mit RR F (bei Belegung RNR F).
+  Die Gegenrichtung trägt dann genau `WF1DIG WF2DIG*` und WF2TST als Quelle.
+  Das passt zur ersten Antwort. Der Stern allein belegt nur den letzten
+  markierten Hop. Für das zweite Beispiel fehlen die Pfadangaben. Ohne
+  segmentbezogene Mitschnitte bleibt die tatsächliche Urheberschaft einzelner
+  Antworten offen. Ein tatsächlich pfadloser Frame würde kein Digi-Paar treffen.
+- [Ax25Link::receive und emit](../zephcore/app/Ax25Link.cpp) verwenden je
+  Segment einen eigenen Empfangszähler V(R) für N(R). Poll und Final bestätigen
+  unterschiedliche Datenrichtungen. RR0/RR1 und RR1/RR2 müssen daher nicht
+  übereinstimmen. Ein lokales RR allein belegt keine Ende-zu-Ende-Zustellung.
+- [Ax25Digi::expire](../zephcore/app/Ax25Digi.cpp) aktiviert T3 nur für ein
+  etabliertes Paar. [Digi-Vorgabe](../zephcore/app/Ax25Digi.h) 600 s,
+  konfigurierbar über `ax25.digi.idle`. [Ax25Link::expire und txComplete](../zephcore/app/Ax25Link.cpp)
+  lösen bei Leerlauf einen Poll aus und starten T1 nach Sendung.
+  [T1 beträgt regulär 10 s, T2 1 s und N2 2](../zephcore/app/Ax25Link.h).
+  T2 dient u. a. verzögerten Antworten. Bei offenen Daten kann T1 adaptiv
+  sein. Ohne Antwort sieht der Leerlauffall nach dem ersten Poll bis zu zwei
+  weitere Polls vor. Bei ausgeschöpftem N2 folgt beim nächsten T1-Ablauf
+  der Übergang von `Up` nach `Down` mit `Timeout`.
+- `Ax25Link::finish` setzt dabei am Relais `releaseAfterFailure`.
+  `Ax25Digi::advance` und `close` veranlassen DISC auf dem ausgefallenen
+  und dem noch aktiven Segment. In `Disconnecting` beendet ein gültiges UA F
+  den Abbau auf seiner Seite. Ohne Antwort sind pro Segment ein initiales
+  DISC und bis zu zwei Wiederholungen vorgesehen. Lokale Wartezeiten auf
+  TX-Zulassung und Funkübertragung verhindern eine direkte Ableitung der
+  Gesamtdauer aus N2 und T1.
+
+Keine bestätigte Abweichung. Der Code sieht in `finish` die Rückgabe der
+TX-Einträge und in `advance` die Freigabe des Paars nach Ende beider Segmente
+ohne ausstehenden Abbau vor. Die XPacket-Anzeige belegt nur den lokalen
+Verbindungsstatus. Die vollständige Geräteabnahme und Produktivfreigabe bleiben offen.
 
 ## Abnahmeprotokoll
 
@@ -94,6 +199,22 @@ Beobachtungen folgt keine Produktivfreigabe.
    `get ax25.digi.links` vor und nach den Verbindungen erfassen. Unter
    gleichzeitigem MeshCore-Verkehr CAD, Wiederholungen, TX-Reihenfolge und
    gemeinsame Airtime anhand einer unabhängigen Funkaufzeichnung vergleichen.
+   Nach der Teilabnahme vom 23. Dezember bleiben folgende Prüfungen offen.
+
+   - Je Modus Aufbau, Daten und regulären Abbau getrennt protokollieren.
+     Im intelligenten Modus WF2TST erneut hart beenden. Auf beiden Digis
+     `get ax25.digi.links` und `get ax25.txpool` vor, während und nach dem
+     Fehler vergleichen. Bei sonst ruhendem AX.25-Betrieb vollständige
+     Freigabe der Slots und TX-Puffer bis zum Ausgangswert nachweisen.
+   - `get ax25.digi.idle` erfassen. Mit synchronisierten Aufzeichnungen je
+     Teilstrecke Poll/Final und DISC/UA zuordnen, Wiederholungen zählen und
+     Intervalle sowie Zeit bis zum Timeout und endgültigen Abbau messen.
+   - Bei gleicher Nutzlast, Funkkonfiguration und paralleler Last die Airtime
+     beider Modi vergleichen, mögliche Einsparung beziffern und Paketverlust
+     sowie Latenzen erfassen.
+   - Wiederholt nach Teilnehmerausfall neu verbinden, mehrere gleichzeitige
+     AX.25-Verbindungen und Langzeitstabilität prüfen. Separat einen intelligenten
+     Digi innerhalb der Kette ausfallen lassen und beide Seiten beobachten.
 6. **Hostmodi.** KISS mit ax25.local off und `set ax25.uart kiss`, WA8DED
    separat mit `set ax25.uart wa8ded` und anschließendem JHOST1 im Host.
    Jeweils zuerst `start ax25` und die Bestätigung abwarten. WA8DED-Kanäle

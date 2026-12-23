@@ -65,6 +65,18 @@ Für den Hostbetrieb `set ax25.uart kiss` oder `set ax25.uart wa8ded` wählen. D
 - **KISS** verwendet Port 0 und Datenrahmen. `ax25.local` muss für die Übergabe an KISS auf `off` stehen. Der Host verwaltet die lokalen AX.25-Verbindungen.
 - **WA8DED** nimmt nach der Übergabe `JHOST1` entgegen. Der Host setzt seine lokale AX.25-Adresse mit `I`. Alternativ lässt sich vor der Übergabe `set ax25.local CALL[-SSID]` setzen.
 
+## AX.25 im realen Funkbetrieb
+
+Am 23. Dezember 2026 liefen beide Heltec V3 Hybrid-Repeater laut
+[Testkonfiguration](ZINKCORE_4B2_HELTEC_V3.md#testkonfiguration-vom-23-dezember-2026) mit
+ZInkCore 0.2.8-t3+hybrid vom 20.12.2026 auf ZephCore 1.19.1.
+Über beide Repeater gelangen der Verbindungsaufbau
+und beidseitige Datenaustausch zwischen PocketMonitor und XPacket 1.81b8.
+Im intelligenten Modus endeten nach Ausfall eines Endgeräts die Polls und
+DISC-Wiederholungen selbstständig. MeshCore und MQTT liefen weiter.
+Die [qualitative Teilabnahme und der Prüfplan](ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-23-dezember-2026)
+trennen diese Beobachtungen von der noch offenen Messung der Ressourcenfreigabe.
+
 ## Build und Abnahme
 
 ```sh
