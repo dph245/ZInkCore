@@ -1,10 +1,10 @@
-# ZInkCore · Übergabe vom 22. Dezember 2026
+# ZInkCore · Übergabe vom 23. Dezember 2026
 
-**T1000-E mit 0.2.8-t4 im mehrtägigen RX-Duty-Langzeittest laut Nutzer.** Flashen und Hardwaretests übernimmt der Nutzer. Ergebnisse für t4 stehen aus. Die Ursache des BUSY-Hängers bleibt offen. Der Auftrag zur Integration und zum Push nach dev ist abgeschlossen. Keine weiteren Änderungen, Builds, Veröffentlichungen, Gerätezugriffe oder HF-Aussendungen beauftragt. PocketMonitor unverändert lassen.
+**T1000-E mit 0.2.8-t4 im mehrtägigen RX-Duty-Langzeittest laut Nutzer.** Flashen und Hardwaretests übernimmt der Nutzer. Erster Nachttest erfolgreich, Langzeittest läuft weiter. Die Ursache des BUSY-Hängers bleibt offen. Der Auftrag zur Integration und zum Push nach dev ist abgeschlossen. Keine weiteren Änderungen, Builds, Veröffentlichungen, Gerätezugriffe oder HF-Aussendungen beauftragt. PocketMonitor unverändert lassen.
 
 ## Git vor der lokalen Übergabe
 
-22.12.2026, 18:30:14 MEZ. `git status --short --branch --untracked-files=all` ergab nur `## dev...origin/dev`. Index und Arbeitsbaum sauber, keine unversionierten Dateien gemeldet. `git rev-parse --verify HEAD` ergab `f6aa33bbc5e25af93061e507ec85410051aa183d`. Beim vorherigen Push wurde derselbe Stand auf GitHub geprüft. Für diese Übergabe nur lokal geprüft. Eigene Änderung danach ausschließlich diese HANDOFF.md, ohne Commit.
+23.12.2026, 11:20:00 MEZ. `git status --short --branch --untracked-files=all` ergab nur `## dev...origin/dev`. Index und Arbeitsbaum sauber, keine unversionierten Dateien gemeldet. `git rev-parse --verify HEAD` ergab `5276421ef0da6697dd92d4917a0a045eee16a92c`. Seit dem Firmware-Commit f6aa33bb kamen nur die Übergabe 4006d95e und die Hybrid-Dokumentation 5276421e hinzu. Für diese Übergabe nur lokal geprüft. Eigene Änderung danach ausschließlich diese HANDOFF.md, ohne Commit.
 
 ZInkCore ist führend. `dev` wurde erstmals auf GitHub angelegt. `zinkcore/dev` blieb bei `9d09bce0`, die lokale AP2-Integration bei `e8887af0`. Kein Merge, keine Änderung an master oder CI, kein Release. Die allgemeine Branchregel in [AGENTS.md](AGENTS.md) nennt noch die ältere Linie. Keine automatische Übernahme zwischen den Linien. Die frühere Anweisung aus ZInkPacket, im dortigen Worktree weiterzuarbeiten, ist überholt.
 
@@ -25,17 +25,35 @@ Ziel sind zuverlässige RSSI-Messungen, adaptive CAD-Probes, fortlaufender Empfa
 | Simulation t4 | Fünf [Regressionstests](tests/unit/lr11xx_rx_tests.cpp) in den 431 enthalten. [Extrahierte Treiberfunktionen](tests/support/extract_lr11xx.py) mit [simuliertem Bus](tests/support/lr11xx_rx.c) prüfen Wartezeit, IRQ, Sampler, überlappende Recovery und BUSY-Markierung. Kein Nachweis realer Chipabläufe. |
 | Emulator t4 | Kein gesonderter Ergebnisbeleg bekannt. |
 | Builds t4 | Companion für [T1000-E](build-tests/t4/t4.log), [M3](build-tests/t4/thinknode_m3.log), [M9](build-tests/t4/thinknode_m9.log) und [M1](build-tests/t4/thinknode_m1.log) bestanden. T1000-E 414368 B Flash und 240344 B statisches RAM (+708/+64 B zu t3). [Paketprüfung](build-tests/t4/verify.py) einschließlich Binärvergleich bestanden. |
-| Hardware laut Nutzer | [Diagnoseversion t3d4](firmware/0.2.8-t3d4/TEST.md) lief 32 519 s. Zwei BUSY-Timeouts, drei erfolgreiche Wiederherstellungen einschließlich einer Watchdog-Ausführung, eine überholte Prüfung. Mainloop maximal 3369 ms, BLE maximal 221 ms. Bedienung normal. t4 läuft separat, noch keine Abnahme. |
-| Reale HF laut Nutzer | T1000-E t3d4 empfing neue MeshCore-Pakete. PocketMonitor zeigte rund −106 dBm. 1908 gültige Bursts, eine Bestätigung, kein zu niedriger Endwert, Streuung 0,6 dB, 516 Probes am aktiven Punkt, Offset von −2 auf −1. Keine quantitative Empfangsquote. Für t4 noch keine HF-Ergebnisse. |
+| Hardware laut Nutzer | [Diagnoseversion t3d4](firmware/0.2.8-t3d4/TEST.md) lief 32 519 s. Zwei BUSY-Timeouts, drei erfolgreiche Wiederherstellungen einschließlich einer Watchdog-Ausführung, eine überholte Prüfung. Mainloop maximal 3369 ms, BLE maximal 221 ms. Bedienung normal. |
+| Reale HF laut Nutzer | T1000-E t3d4 empfing neue MeshCore-Pakete. PocketMonitor zeigte rund −106 dBm. 1908 gültige Bursts, eine Bestätigung, kein zu niedriger Endwert, Streuung 0,6 dB, 516 Probes am aktiven Punkt, Offset von −2 auf −1. Keine quantitative Empfangsquote. |
+
+### Erster t4-Nachttest vom 22. auf den 23.12.2026 erfolgreich
+
+**Hardware laut Nutzer.** Seit dem Abend des 22.12. ohne Neustart, RX-Duty aktiv und Funkparameter unverändert. Companion-Bedienung normal. Der Nutzer lässt den mehrtägigen Versuch weiterlaufen. Die genaue Laufzeit ist unbekannt.
+
+**Reale HF laut Nutzer.** Regelmäßig neue MeshCore-Pakete und Noise Floor um −105 bis −106 dBm. Die folgenden kumulierten Werte stammen aus den lokalen PocketMonitor-Screenshots [LBT und CAD](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261223-111541_MeshCore%20PocketMonitor.png) und [CAD und RSSI](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261223-111547_MeshCore%20PocketMonitor.png) vom 23.12. gegen 11:15 Uhr. Beide Ausschnitte als einen Zwischenstand behandeln.
+
+- **RSSI** · 3.503 gültige Bursts, 28.032 Abfragen, 6 abgewiesene Abfragen, 466 abgebrochene Bursts, 0 durch Schlafphase blockiert. Eine abgeschlossene Bestätigung (c), kein endgültig zu niedriger Wert (l). Rechnerisch passen (3.503 + 1) × 8 = 28.032. Mittlere Streuung 0,6 dB, 45 % der Bursts ohne Streuung.
+- **LBT** · 42 frei, 19 belegt (31 % der 61 CAD-Prüfungen), davon 10 mit anschließendem Empfang. Verweigerungsdauer aktuell 0 ms, maximal 1.119 ms. Keine aufeinanderfolgenden Verweigerungen, Treiberfehler, Gate-Verweigerungen oder Ceiling-Auslösungen angezeigt. Slot 20 ms, 4 CAD-Symbole.
+- **Adaptive CAD** · aktiv, Chip-Basis 50, 4 Symbole, Busy Cap 15 %. Insgesamt 1.883 Probes an den drei angezeigten Arbeitspunkten. Prozentwerte je Probe wie angezeigt.
+
+| Offset | detPeak | Probes | Busy | Fehlalarme | Treffer | Unvollständig | Fehlalarmrate |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| −1 | 49 | 494 | 53 | 30 | 17 | 5 | 6 % |
+| **0 (aktiv)** | **50** | **932** | **79** | **36** | **36** | **6** | **4 %** |
+| +1 | 51 | 457 | 24 | 14 | 9 | 0 | 3 % |
+
+**Bewertung.** P1 ist für diese Konfiguration im ersten t4-Nachttest praktisch hardwarevalidiert. Für P2 wurde keine anhaltende Bedienverzögerung gemeldet. Die LBT-Treiberfehler erfassen keine allgemeine BUSY-Statistik. Ob Timeouts oder Recoveries auftraten, bleibt ohne die temporäre Diagnose unbekannt. Die Ursache des BUSY-Hängers und die mehrtägige Stabilität bleiben offen.
 
 ### Nächste Schritte für den Langzeittest (Empfehlung)
 
-1. Bei Rückmeldung Version, Laufzeit, eventuelle Neustarts und unveränderte Parameter zuordnen. Über mehrere Tage neue Pakete, normale Bedienbarkeit, plausiblen Noise Floor sowie weiter steigende gültige Bursts und CAD-Probes prüfen. Zählerdifferenzen mit Zeitbezug bewerten. −106 dBm ist ein Vergleichswert, kein Sollwert.
+1. Bei der nächsten Rückmeldung möglichst nach 48 und 72 Stunden Version, Laufzeit, eventuelle Neustarts und unveränderte Parameter zuordnen. Über mehrere Tage neue Pakete, normale Bedienbarkeit, plausiblen Noise Floor sowie weiter steigende gültige Bursts und CAD-Probes prüfen. Zählerdifferenzen mit Zeitbezug bewerten. −106 dBm ist ein Vergleichswert, kein Sollwert.
 2. Bei Verzögerungen Zeitpunkt, Dauer, BLE-Verbindung und parallel beobachteten Empfang getrennt erfassen. t4 enthält keine temporären `get rxd.*`-Kommandos. Unauffällige Bedienung beweist daher keine Timeoutfreiheit. Für eine erneute instrumentierte Ursachenanalyse oder Firmwareänderungen erst den Auftrag mit dem Nutzer klären.
 
 ## Separater Hybrid-Stand und frühere t3-Profile
 
-**AP2 abgenommen. AP3 bleibt bis zur erfolgreichen Repeater-Abnahme und ausdrücklichen Nutzerfreigabe gesperrt.** Die [HF-Teilabnahme vom 21.12.](docs/ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-21-dezember-2026) bestätigt qualitativ SABM+ über zwei Repeater, AX.25 zwischen MeshCore-Sendungen und keine beobachteten Fehlinterpretationen. Imagezuordnung, quantitative Langzeitmessungen und vollständige AX.25-Verbindungen bleiben offen. Die vier Profile unten betreffen t3.
+**AP2 abgenommen. AP3 bleibt bis zur erfolgreichen Repeater-Abnahme und ausdrücklichen Nutzerfreigabe gesperrt.** Die [HF-Teilabnahme vom 21.12.](docs/ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-21-dezember-2026) bestätigt qualitativ SABM+ über zwei Repeater, AX.25 zwischen MeshCore-Sendungen und keine beobachteten Fehlinterpretationen. Die [Teilabnahme vom 23.12.](docs/ZINKCORE_4B2_HELTEC_V3.md#hf-befunde-vom-23-dezember-2026) belegt zusätzlich Connected Mode, bidirektionale Daten mit RR und selbstständigen Abbau nach Stationsausfall. Exakte Image-Hashes, Lastmessungen und die vollständige Repeater-Abnahme bleiben offen. Die vier Profile unten betreffen t3.
 
 - [Vier Profile und Prüfsummen](docs/ZINKCORE_T3.md) · [lokales Gesamtpaket](firmware/ZInkCore-0.2.8-t3-Testpaket-4-Profile.zip) · [Einzeldateien](firmware/0.2.8-t3/SHA256SUMS). Firmware und Buildlogs sind ignoriert und wurden nicht gepusht. Das Viererpaket enthält zusätzlich zum Dreierpaket den Heltec BLE-Companion mit stillem MCUboot. Für den Hybrid das t3-Image statt des früheren test2 verwenden.
 - Die Nutzerangabe zu fehlenden MeshCore-Änderungen auf den installierten 0.2.7-Geräten ist ungeprüft. Der damalige Quellstand meldete 0.2.7, enthält bereits ZephCore 1.19.1. Nur der isolierte Export trägt 0.2.8-t3. Die längere Kennung test3 scheiterte am 20-Byte-Feld. Das M1-BLE-KISS-Testfragment ist in der Doku und im Paket enthalten, kein reguläres Releaseprofil.
