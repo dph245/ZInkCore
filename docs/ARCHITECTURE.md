@@ -628,6 +628,16 @@ The three native drivers share `zc_lora_timing.h`: the true LoRa bandwidths (`zc
    packet's RSSI and SNR to the last-reception getters. The callback writes
    the measurements into the ring slot.
 
+On SX126x and LR11xx, the RX callback also saves the LoRa signal RSSI in the same ring slot.
+The drivers decode bytes 0 and 2 of the existing three-byte GetPacketStatus response as
+`RssiPkt` and `SignalRssiPkt` in whole dBm. The SX126x rejects a failed status read to avoid
+associating cached measurements with the next payload. GFSK retains its payload average.
+At dequeue, `zc.signal_rssi` in `prefs.json` selects packet average (0, default) or the
+despread signal estimate (1). The local `radio.rssi` command requires the driver's
+`last_signal_rssi` capability. The value feeds last-packet stats, Companion RX frames,
+Nearby and packet logs. The wire layout has no source tag. SNR, packet scoring and the
+instantaneous noise-floor and CAD paths retain their existing inputs.
+
 **Config Caching**: Avoids redundant `lora_config()` calls. Fast-path for TX↔RX transitions when only direction differs. `recoverRxState()` clears the cache (`_config_cached = false`) so post-recovery RX goes through the full path.
 
 ### 5.2.1 RX-Busy Gate (TX-during-RX prevention)

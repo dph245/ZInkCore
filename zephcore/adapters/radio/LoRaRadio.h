@@ -273,6 +273,7 @@ private:
 		uint16_t len;
 		int16_t rssi;
 		int8_t snr_x4;   /* quarter dB */
+		int8_t signal_rssi;
 	};
 	RxPacket _rx_ring[RX_RING_SIZE];
 	atomic_t _rx_head;

@@ -1,6 +1,7 @@
 #include "test.h"
 
 extern "C" {
+int lr11xx_test_packet_rssi();
 int lr11xx_test_busy();
 int lr11xx_test_standby();
 int lr11xx_test_settle();
@@ -44,4 +45,9 @@ TEST(lr_busy, "UNIT-LR11XX-005", "Each BUSY wait clears the previous timeout ind
 TEST(lr_standby, "UNIT-LR11XX-006", "Verify standby on a lost command and bound the second attempt")
 {
 	verify(lr11xx_test_standby());
+}
+
+TEST(lr_packet_rssi, "UNIT-LR11XX-007", "One LR11xx status read supplies both RSSI fields and quarter-dB SNR")
+{
+	verify(lr11xx_test_packet_rssi());
 }

@@ -9,6 +9,11 @@ AX.25 radio path from the same source tree.
 - If a native radio reports neither TX completion nor timeout, the driver ends the operation and checks for a pending TX_DONE before reporting failure. MeshCore and AX.25 keep their existing queue and airtime rules. No automatic TX retry was added.
 - RX duty cycling remains off by default. Existing settings are preserved.
 
+## Packet RSSI selection (t6)
+
+- SX126x and LR11xx users can compare packet-average RSSI with the LoRa signal estimate after despreading. Use the local CLI commands `get radio.rssi`, `set radio.rssi signal` and `set radio.rssi packet`. The selection persists across restarts. Existing installations start in packet mode.
+- On SX126x, an unsuccessful packet status read now ends reception of that packet with an error so cached measurements cannot be reported for a different packet.
+
 ## LR11xx RX duty cycle (t4)
 
 - The RSSI sampler allows the receiver to settle after leaving duty cycling. This restores noise-floor measurements and adaptive CAD probes on the T1000-E.

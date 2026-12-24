@@ -291,6 +291,9 @@ void LoRaRadio::rxCallbackStatic(const struct device *dev, uint8_t *data,
 	memcpy(pkt->data, data, copy_len);
 	pkt->len = copy_len;
 	pkt->rssi = rssi;
+	if (self->_ops.last_signal_rssi) {
+		pkt->signal_rssi = self->_ops.last_signal_rssi(dev);
+	}
 	/* Quarter dB where the family reports it (the callback's snr is whole
 	 * dB); the driver holds this packet's value while the callback runs. */
 	pkt->snr_x4 = self->_ops.last_snr_x4
@@ -791,7 +794,8 @@ int LoRaRadio::recvRaw(uint8_t *bytes, int sz)
 	}
 
 	memcpy(bytes, pkt->data, len);
-	_last_rssi = (float)pkt->rssi;
+	_last_rssi = _ops.last_signal_rssi && _prefs->signal_rssi == 1
+		? pkt->signal_rssi : pkt->rssi;
 	_last_snr = (float)pkt->snr_x4 / 4.0f;
 	atomic_set(&_rx_tail, (tail + 1) % RX_RING_SIZE);
 	return (int)len;

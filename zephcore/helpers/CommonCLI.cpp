@@ -4,6 +4,7 @@
  */
 
 #include "CommonCLI.h"
+#include <adapters/radio/LoRaRadioOps.h>
 #include "battery_curve.h"
 #include "led_gate.h"
 #include "buzzer_gate.h"
@@ -970,7 +971,38 @@ bool CommonCLI::handleGpsCmd(uint32_t sender_timestamp, const char* command, cha
 	return true;
 }
 
+bool CommonCLI::handleRssiCmd(uint32_t sender_timestamp, const char* command, char* reply)
+{
+	if (sender_timestamp != 0) {
+		return false;
+	}
+	const bool get = strcmp(command, "get radio.rssi") == 0;
+	if (!get && strncmp(command, "set radio.rssi", 14) != 0) {
+		return false;
+	}
+	if (!mesh::kLoRaRadioOps.last_signal_rssi) {
+		strcpy(reply, "Error: unsupported");
+	} else if (get) {
+		strcpy(reply, _prefs->signal_rssi == 1 ? "> signal" : "> packet");
+	} else {
+		const bool signal = strcmp(command + 14, " signal") == 0;
+		if (!signal && strcmp(command + 14, " packet") != 0) {
+			strcpy(reply, "Usage: set radio.rssi packet|signal");
+			return true;
+		}
+		if (_prefs->signal_rssi != signal) {
+			_prefs->signal_rssi = signal;
+			_callbacks->savePrefs();
+		}
+		strcpy(reply, "OK");
+	}
+	return true;
+}
+
 bool CommonCLI::handleRadioCmd(uint32_t sender_timestamp, const char* command, char* reply) {
+	if (handleRssiCmd(sender_timestamp, command, reply)) {
+		return true;
+	}
 	if (memcmp(command, "get ", 4) == 0) {
 		const char* config = &command[4];
 #if defined(CONFIG_ZEPHCORE_AX25)

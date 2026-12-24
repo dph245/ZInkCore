@@ -39,6 +39,7 @@ const LoRaRadioOps kLoRaRadioOps = {
 	.format_freq_error = nullptr,
 	.lbt_rx_evidence = sx126x_lbt_rx_evidence,
 	.last_snr_x4 = sx126x_get_last_snr_x4,
+	.last_signal_rssi = sx126x_get_last_signal_rssi,
 };
 
 } /* namespace mesh */

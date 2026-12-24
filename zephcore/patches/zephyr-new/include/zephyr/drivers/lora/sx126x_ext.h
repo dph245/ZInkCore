@@ -52,6 +52,7 @@ bool sx126x_is_receiving(const struct device *dev);
  * @return SNR * 4 (0 for a GFSK packet)
  */
 int8_t sx126x_get_last_snr_x4(const struct device *dev);
+int8_t sx126x_get_last_signal_rssi(const struct device *dev);
 
 /**
  * @brief Enable/disable RX boosted mode

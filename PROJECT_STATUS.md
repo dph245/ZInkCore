@@ -1,5 +1,28 @@
 # ZInkCore – Projektübergabe
 
+## 24. Dezember 2026 – 0.2.8-t6, P3.2 Paket-RSSI
+
+Teststand auf `dev` ab `d15b7198`. [CLI](docs/CLI_commands.md) und
+[Empfangspfad](docs/ARCHITECTURE.md).
+Standard `packet` wie ZephCore 1.19.1 und dev b5367451. Arduino MeshCore
+0ec90837 mit RadioLib 7.8.1 liest bei LoRa auf dem SX1262 das dritte Statusbyte,
+auf dem LR1110 das erste. RadioLib master 4790154a liest auf beiden das erste.
+
+Der Nutzer beobachtet die Häufung um −106 dBm bei unterschiedlichem SNR auf
+dem **T1000-E mit LR1110**. Der M1 mit SX1262 dient als Vergleich. Am 24.12.
+lief t4 auf dem T1000-E seit 38 h 44 min mit regulärem Empfang und normaler
+Bedienung. 8.138 gültige Bursts, c=8, l=0, Noise Floor −107 dBm. M1 t5 nach
+14 h 20 min bei −115 dBm. Beide nebeneinander mit RX-Duty. Die Ursache des
+BUSY-Hängers bleibt offen. Der Paket-RSSI-Schalter ändert den Noise Floor nicht.
+
+463/463 Hosttests regulär und mit ASan, UBSan und LeakSanitizer einschließlich
+LittleFS. Lokale BLE-KISS-Testpakete unter `firmware/0.2.8-t6/` mit geprüfter
+UF2 und BLE-DFU. M1 mit t5-Testfragment 532136 B Flash und 248472 B statisches
+RAM, T1000-E 415044 B und 240344 B. Je +452 B Flash und unverändertes RAM.
+Weitere Pristine-Builds für Heltec V3 Companion und Hybrid sowie W12 Companion
+bestanden. t6-Hardwaretest durch Nutzer offen. Zunächst den M1 in `packet`
+belassen und nur den T1000-E auf `signal` schalten. AP3 bleibt gesperrt.
+
 ## 23. Dezember 2026 – 0.2.8-t5, Funkpfade A bis C
 
 Lokaler Teststand auf `dev` ab `257c735c`. Selektive Portierung von

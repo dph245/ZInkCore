@@ -131,6 +131,7 @@ struct lr11xx_data {
 	/* SNR of the last received packet in quarter dB, as the chip reports it.
 	 * Written before the RX callback. */
 	int8_t last_snr_x4;
+	int8_t last_signal_rssi;
 };
 
 BUILD_ASSERT(LORA_RADIO_ZC_LAYOUT_OK(struct lr11xx_data, common, zc));
@@ -867,6 +868,7 @@ static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf, 
 			*rssi = -(int16_t)(pkt_raw[0] >> 1);
 			*snr = (int8_t)(((int8_t)pkt_raw[1] + 2) >> 2);
 			data->last_snr_x4 = (int8_t)pkt_raw[1];
+			data->last_signal_rssi = -(int8_t)(pkt_raw[2] >> 1);
 
 			len = MIN(rx_stat.pld_len_in_bytes, size);
 			if (lr11xx_regmem_read_buffer8(ctx, buf, rx_stat.buffer_start_pointer, len) != LR11XX_STATUS_OK) {
@@ -1196,6 +1198,13 @@ int8_t lr11xx_get_last_snr_x4(const struct device *dev)
 	struct lr11xx_data *data = dev->data;
 
 	return data->last_snr_x4;
+}
+
+int8_t lr11xx_get_last_signal_rssi(const struct device *dev)
+{
+	const struct lr11xx_data *data = dev->data;
+
+	return data->last_signal_rssi;
 }
 
 uint32_t lr11xx_get_wakeup_time_us(const struct device *dev)

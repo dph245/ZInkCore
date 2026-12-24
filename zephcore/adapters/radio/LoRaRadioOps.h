@@ -69,6 +69,8 @@ struct LoRaRadioOps {
 	/* SNR of the packet the RX callback is delivering, in quarter dB.
 	 * NULL: the callback's whole-dB value times four. */
 	int8_t (*last_snr_x4)(const struct device *dev);
+	/* LoRa SignalRssiPkt in whole dBm for the same RX callback. */
+	int8_t (*last_signal_rssi)(const struct device *dev);
 };
 
 extern const LoRaRadioOps kLoRaRadioOps;

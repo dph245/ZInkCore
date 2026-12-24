@@ -35,6 +35,8 @@ TEST(fwd_cli_serial, "UNIT-FWDP-002", "Over serial: per-radio keys need .a/.b; a
     CHECK(r.kind == CliRoute::ERROR && r.err == "Err - freq is per radio, use freq.a or freq.b");
     r = route("set radio.b 869.618,62.5,8,5", false);
     CHECK(r.kind == CliRoute::SIDE && r.side == forwarder::SIDE_B && r.line == "set radio 869.618,62.5,8,5");
+    r = route("set radio.rssi.b signal", false);
+    CHECK(r.kind == CliRoute::SIDE && r.side == forwarder::SIDE_B && r.line == "set radio.rssi signal");
     r = route("get name.peer", false);
     CHECK(r.kind == CliRoute::ERROR && r.err == "Err - .peer is for remote admin; use name.a or name.b");
     r = route("tempradio 869 62.5 7 5 10", false);
@@ -77,7 +79,9 @@ TEST(fwd_prefs_split, "UNIT-FWDP-004", "copySharedPrefs keeps the radio's own fi
     strcpy(a.ax25_digi_call, "SIDEA-1");
     strcpy(b.ax25_digi_call, "SIDEB-2");
     strcpy(b.password, "old");
+    b.signal_rssi = 1;
     forwarder::copySharedPrefs(b, a);
+    CHECK(b.signal_rssi == 1);
     CHECK(strcmp(b.node_name, "CZ side") == 0 && b.freq == 869.432f && b.sf == 7);
     CHECK(b.tx_power_dbm == 14 && b.advert_interval == 0 && b.path_hash_mode == 0 && b.cad_offset == -2 && b.cad_ceiling == 30);
     CHECK(strcmp(b.ax25_digi_call, "SIDEB-2") == 0);

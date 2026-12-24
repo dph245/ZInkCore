@@ -354,3 +354,21 @@ TEST(pjson_broker_order, "UNIT-PJSON-015", "An enabled mqtt2 preceding disabled 
     CHECK(reboot.fwd_filter == 1 && reboot.twin_guard == 1 && reboot.ax25_digi_intelligent == 1);
 }
 #endif
+
+TEST(pjson_rssi, "UNIT-PJSON-016", "Packet RSSI is the default and signal selection survives JSON reload") {
+    NodePrefs p = defaults();
+    CHECK(p.signal_rssi == 0);
+    MemStream old_file(R"({zc:{rx_dc:1}})");
+    CHECK(companionPrefsFromJson(p, old_file) && p.signal_rssi == 0);
+    p.signal_rssi = 1;
+    MemStream companion, server;
+    CHECK(companionPrefsToJson(p, companion));
+    CHECK(serverPrefsToJson(p, server));
+    NodePrefs q = defaults();
+    CHECK(companionPrefsFromJson(q, companion) && q.signal_rssi == 1);
+    q = defaults();
+    CHECK(serverPrefsFromJson(q, server) && q.signal_rssi == 1);
+    MemStream bad(R"({zc:{signal_rssi:2}})");
+    CHECK(companionPrefsFromJson(q, bad));
+    CHECK(q.signal_rssi == 0);
+}

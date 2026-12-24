@@ -32,7 +32,8 @@ typedef struct {
 } lr11xx_radio_rx_buffer_status_t;
 #define lr11xx_rx_header_lacks_crc(d) false
 #define lr11xx_radio_get_rx_buffer_status(c, s) ((s)->pld_len_in_bytes = 8, bus())
-#define lr11xx_hal_read(c, p, n, b, m) ((void)(p), bus())
+static const uint8_t packet_status[] = {213, 215, 233};
+#define lr11xx_hal_read(c, p, n, b, m) ((void)(p), memcpy(b, packet_status, m), bus())
 #define lr11xx_regmem_read_buffer8(c, b, i, n) ((void)(b), bus())
 #define lr11xx_regmem_clear_rxbuffer(c) ((void)(c), bus())
 #define CLAMP(x, a, b) ((x) < (a) ? (a) : ((x) > (b) ? (b) : (x)))
@@ -77,6 +78,7 @@ struct lr11xx_data {
 	unsigned dio1_stuck_count, last_irq_raw, last_dio1_ms, dc_epoch;
 	int *rx_active;
 	int last_snr_x4;
+	int8_t last_signal_rssi;
 };
 static int fail_again, active, reset_fail, resets, fail_at, steps, wedged, extra, arms;
 static struct lr11xx_data data;
@@ -353,5 +355,20 @@ int lr11xx_test_standby(void)
 	lost = 2;
 	VERIFY(lr11xx_stop(&dev, MOCK_OP) == -EIO && !data.in_standby && mode_reads == 2 &&
 	       !data.hal_ctx.waking && !data.hal_ctx.radio_is_sleeping);
+	return 0;
+}
+
+int lr11xx_test_packet_rssi(void)
+{
+	uint8_t buf[8];
+	int16_t rssi;
+	int8_t snr;
+
+	init(0);
+	VERIFY(lr11xx_rx_read(&dev, LR11XX_SYSTEM_IRQ_RX_DONE, buf, sizeof(buf), &rssi, &snr) == 8);
+	VERIFY(rssi == -106 && data.last_signal_rssi == -116 && data.last_snr_x4 == -41);
+	VERIFY(steps == 4);
+	init(2);
+	VERIFY(lr11xx_rx_read(&dev, LR11XX_SYSTEM_IRQ_RX_DONE, buf, sizeof(buf), &rssi, &snr) == -EIO);
 	return 0;
 }

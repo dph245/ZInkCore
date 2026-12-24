@@ -68,6 +68,7 @@ protected:
 		def("leds_hb", _p->leds_hb_mode);
 		def("leds_brightness", _p->led_brightness);
 		def("rx_dc", _p->rx_duty_cycle);
+		def("signal_rssi", _p->signal_rssi);
 		def("tx_low_hz", _p->tx_band.low_hz);
 		def("tx_high_hz", _p->tx_band.high_hz);
 		def("tx_permille", _p->tx_band.duty_permille);
