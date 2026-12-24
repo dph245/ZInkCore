@@ -11,7 +11,7 @@ AX.25 radio path from the same source tree.
 
 ## Packet RSSI selection (t6)
 
-- SX126x and LR11xx users can compare packet-average RSSI with the LoRa signal estimate after despreading. Use the local CLI commands `get radio.rssi`, `set radio.rssi signal` and `set radio.rssi packet`. The selection persists across restarts. Existing installations start in packet mode.
+- SX126x and LR11xx users can compare packet-average RSSI with the LoRa signal estimate after despreading. Use the local CLI commands `get radio.rssi`, `set radio.rssi signal` and `set radio.rssi packet`. The selection persists across restarts. New installations and upgrades without a stored selection default to `signal`. A saved `packet` setting remains in effect. The noise floor is unchanged.
 - On SX126x, an unsuccessful packet status read now ends reception of that packet with an error so cached measurements cannot be reported for a different packet.
 
 ## LR11xx RX duty cycle (t4)

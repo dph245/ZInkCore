@@ -406,7 +406,7 @@ static inline void sanitizeNodePrefs(NodePrefs* p) {
 	if (p->gps_first_fix < -1 || p->gps_first_fix > 86400) p->gps_first_fix = -1;
 	p->auto_shutdown_set   = saneBool<uint8_t>(p->auto_shutdown_set, 0);
 	p->rx_duty_cycle       = saneBool<uint8_t>(p->rx_duty_cycle, 0);
-	p->signal_rssi         = saneBool<uint8_t>(p->signal_rssi, 0);
+	p->signal_rssi         = saneBool<uint8_t>(p->signal_rssi, 1);
 	p->leds_disabled       = saneBool<uint8_t>(p->leds_disabled, 0);
 	p->leds_radio_mode     = saneEnum(p->leds_radio_mode, LEDS_RADIO_MAX);
 	p->leds_hb_mode        = saneEnum(p->leds_hb_mode, LEDS_HB_MAX);
@@ -546,7 +546,7 @@ static inline void initNodePrefs(NodePrefs* prefs) {
 	 * default -- 0 costs the FEM's RX gain (~16 dB on SKY66122). */
 	prefs->fem_rxgain = 1;
 	prefs->rx_duty_cycle = 0;         // Default OFF — continuous RX for best reliability
-	prefs->signal_rssi = 0;
+	prefs->signal_rssi = 1;
 	prefs->_reserved_apc_enabled = 0; // reserved (was APC), see NodePrefs
 	prefs->_reserved_apc_margin = 0;  // reserved (was APC), see NodePrefs
 	prefs->cad_auto = 1;              // Default ON — adaptive staircase acts on probe stats
