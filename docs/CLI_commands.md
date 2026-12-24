@@ -720,6 +720,14 @@ The observer role (ESP32, `boards/common/observer.conf`) has its own CLI and, ap
 | `get public.key` | Node's public key as hex. **Not** USB-only — it is answerable over remote admin, matching Arduino MeshCore. A public key is broadcast in every advert, so there is nothing to gate. |
 | `get prv.key` | *(USB only)* Node's private key as hex — the 128-char expanded form, the same one `set prv.key` takes |
 
+**Noise floor after startup.** Radio stats report 0 until the first valid
+idle RSSI sample and its confirmation 10 ms later. With RX duty cycling,
+the chip can be asleep when either read is due. In local `get cad.stats`,
+the first number in parentheses after `sp:` counts valid bursts, `d`
+counts initial BUSY refusals and `c` counts completed confirmation reads.
+Check the burst count before interpreting a startup zero. The floor is
+independent of the packet RSSI selected by `radio.rssi`.
+
 ---
 
 ## `set` — Write Configuration

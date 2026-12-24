@@ -1,16 +1,63 @@
-# ZInkCore · Übergabe vom 23. Dezember 2026
+# ZInkCore · Übergabe vom 24. Dezember 2026
 
-**t5 ist lokal gebaut und ungecommittet. Die anschließenden Aufträge zu automatischem TX-Retry und TX-Klassifikation waren reine Analysen und sind abgeschlossen.** Keine Umsetzung von TX1–TX4 beauftragt. Der Nutzer übernimmt Flashen und Hardwaretests. T1000-E mit t4 im mehrtägigen RX-Duty-Test weiterlaufen lassen. Für t5 wünscht er M1 sowie beide Heltec-V3-Rollen in getrennten Paketen. PocketMonitor unverändert lassen.
+**Paralleler RX-Duty-Dauerlauf auf M1 und T1000-E läuft.** Beide Geräte ungestört weiterlaufen lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. P4.6 bleibt lokal in Hardwareabnahme, P5 zurückgestellt. Der Auslöser des ersten LR1110-BUSY-Hängers bleibt offen.
 
-## Git vor der lokalen Übergabe
+## RX-Duty · Abendstand 24.12.
 
-23.12.2026, 19:03:26 MEZ. `git rev-parse --verify HEAD` ergab `257c735c15d18743e4084e580823469722ebfb25`. `git status --short --branch --untracked-files=all` meldete `dev...origin/dev` ohne angezeigte Differenz zum lokalen Tracking-Stand. Index sauber. 18 versionierte Dateien im Arbeitsbaum geändert (3 Dokumente, 7 Testdateien, 8 Firmware-/Patchdateien). Drei unversionierte t5-Tests unbedingt mit erhalten, da [CMake](tests/CMakeLists.txt) sie einbindet.
+- **Hardware und reale HF laut Nutzer** im [Projektstatus](PROJECT_STATUS.md) dokumentiert. M1 t6 mit `signal`, 869,618 MHz, BW 62,5 kHz, SF8, CR8, RX-Duty an, Messintervall 15 s. Noise Floor jeweils −117 dBm mit und ohne RX-Duty. Initialisierung mit RX-Duty praktisch hardwarevalidiert. Im Chat beobachtet wurde HarlyT bis −126 dBm bei −10,5 dB SNR. Die 0 dBm Paket-RSSI des direkt benachbarten Rodeland sind getrennt zu betrachten. Sättigung unbewiesen. Bilder nur im Chat.
+- **Startwert 0** ist im [Schätzer](zephcore/adapters/radio/NoiseFloorEstimator.h#L36) bis zur ersten gültigen Messung vorgesehen. Nach dem Start bereits ein gültiger Burst mit 16 Reads, d=2, c=1, b/a/l=0. Eine verzögerte Initialisierung ist plausibel. Für die frühere Null fehlt eine zeitgleiche CLI-Probe. [Lokale Diagnose](docs/CLI_commands.md) und [Sampler](zephcore/adapters/radio/LoRaRadio.cpp#L1057). Rechnerisch passen beide Bursts ins RX-Fenster. Kein Anlass für eine Timingänderung aus diesem Befund.
+- **T1000-E** zuletzt t6d3-V, jetzt ebenfalls RX-Duty an. Der Nutzer beobachtet eine deutliche Verbesserung beim T1000-E und eine kleine beim M1. Der aktuelle T1000-E-RSSI-Modus ist ungeklärt. Keine isolierte Wirkung einzelner Änderungen belegt.
+- **Nächster Schritt empfohlen** bei der nächsten regulären Beobachtung je Gerät Uptime, neue Pakete, Bedienbarkeit, Noise Floor und Fortschritt der gültigen Bursts erfassen. Bei erneuter Null gleichzeitig lokal `get cad.stats` sichern. Bei bereits gültigen Bursts die Radio-Stats mit der Anzeige vergleichen. Laufzeit, Energieverbrauch und vergleichbare Empfangsquoten offen. USB-Prüfungen erst nach dem Dauerlauf.
+- **Nachweisgrenze** für diesen Nachtrag nur Quellenvergleich, Timingrechnung und Nutzerbeobachtungen. Keine neuen Host-, Simulations-, Emulator- oder Buildläufe. Die älteren Nextcloud-Bildlinks unten waren zuletzt lokal nicht verfügbar.
 
-- [lora_radio_abort_tests.cpp](tests/unit/lora_radio_abort_tests.cpp)
-- [lr20xx_standby_tests.cpp](tests/unit/lr20xx_standby_tests.cpp)
-- [sx126x_stop_tests.cpp](tests/unit/sx126x_stop_tests.cpp)
+## Git vor dieser Übergabe
 
-Eigene Änderung dieser Übergabe ausschließlich `HANDOFF.md`, zusätzlich zum obigen Stand. Keine Git-Schreibaktionen. Kein Commit, Push oder Release von t5. `git diff --check` meldet Leerraum in Kontextzeilen der verschachtelten Patches 0003 und 0021. Die angewandten nativen Treiber bestanden die Leerraumprüfung. Vor einem später beauftragten Commit die Patches samt Kontext prüfen.
+24.12.2026 18:19 MEZ · Branch `dev` · HEAD und lokales `origin/dev` jeweils `bf23598c13c8c3c3bfa884037dedd6741f72951e`. Index sauber. P4.6 lokal, weder committet noch gepusht.
+
+- Bereits geändert waren `HANDOFF.md` (P3), [Architektur](docs/ARCHITECTURE.md#74-usb-adaptersusb), [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md), [Test-CMake](tests/CMakeLists.txt), [CMake](zephcore/CMakeLists.txt), [Kconfig](zephcore/Kconfig), [Board](zephcore/adapters/board/ZephyrBoard.cpp), [USB-Adapter](zephcore/adapters/usb/ZephyrUSBCDC.cpp), [Header](zephcore/adapters/usb/ZephyrUSBCDC.h), [KISS-Profil](zephcore/boards/nrf52840/t1000_e/ax25_kiss.conf) und [Companion-Start](zephcore/src/main_companion.cpp).
+- **Unversioniert und für P4.6 erforderlich** sind [UsbVbus.h](zephcore/adapters/usb/UsbVbus.h) und [usb_vbus_tests.cpp](tests/unit/usb_vbus_tests.cpp). Bei späterer Commit-Freigabe beide berücksichtigen. Vor dem Handoff zusätzlich [Projektstatus](PROJECT_STATUS.md) und [CLI](docs/CLI_commands.md) für den Dauerlauf geändert. Der Handoff selbst aktualisiert ausschließlich die bereits geänderte `HANDOFF.md`. Separat beauftragt sind Commit und Push der Dokumentation einschließlich Übergabe auf `origin/dev`. P4.6 einschließlich der zugehörigen Architektur- und Release-Notizen bleibt im Arbeitsbaum.
+
+## P4 · Befunde und Entscheidung vom 24.12.
+
+**Reale HF laut Nutzer** am selben T1000-E mit 869,618 MHz, BW 62,5 kHz, SF8, CR8. Arduino MeshCore 1.19.0-a292187 ca. −116 dBm, originales ZephCore 1.19.1 e6da09fa −108 dBm, ZInkCore t6 bei `packet`, RX-Duty 0 und RX-Gain on −108 dBm. Boost aus brachte ca. −111 dBm. [t6d1 A–D](firmware/0.2.8-t6d1/TEST.md) mit geänderter Image-Kalibrierung und Startreihenfolge blieben bei −107 bis −108 dBm. Keine pauschale RSSI-Korrektur oder Änderung des Noise-Floor-Filters.
+
+**[t6d2 E–R–E](firmware/0.2.8-t6d2-REF/TEST.md)** im Akkubetrieb ohne VBUS, gleich instrumentiert, SPI 8 MHz, BLE +8 dBm. Einziger Kconfig-Unterschied war USB-Enable beim Start. Noise Floor −111 / −108 / −112 dBm, geschätzter HFXO-Anteil im Leerlauf 0,9 / 99,9 / 0,8 %. Schwache Stationen mit E mehrfach besser empfangen, darunter Funkfeuer Braunschweig. Zeitversetzte Stichproben ohne kontrollierten Sender oder Verlustquote. Kein kalibrierter Empfindlichkeitsgewinn. F–H zurückgestellt.
+
+**Quellbefund.** ZephCore 1.19.1 und damals geprüftes dev b5367451 aktivierten USB im eigenen Adapter ohne VBUS-Prüfung. Das alte BLE-KISS-Profil verwendete separat Zephyrs CDC-Autostart. [Nordic-UDC](build-tests/t6d3/zephyr/drivers/usb/udc/udc_nrf.c) fordert beim Enable den HFXO an und gibt diese Anforderung beim Disable frei. Arduino/TinyUSB reagiert auf die Versorgung. Permanente Abschaltung wie bei E würde USB-KISS verhindern. P4.6 verwendet daher den gemeinsamen Adapter, registriert vor dem Init den Callback, liest auf Nordic zusätzlich den VBUS-Startpegel und schaltet bei READY/REMOVED. Ohne Erkennungsfähigkeit sofort aktivieren. Suspend und Reset sind keine Kabeltrennung. Keine direkte Taktabschaltung oder Polling. KISS behält seine USB-Kennung und bleibt ohne 1200-Baud-Touch. Beim regulären CDC bleiben DTR und DFU erhalten.
+
+### P4.6 · Nachweise vor der Übergabe
+
+- **Host** [regulär](build-tests/t6d3/unit.log) und [ASan/UBSan](build-tests/t6d3/san.log) je 466/466 bestanden, Leckprüfung deaktiviert. UNIT-VBUS-001 bis 003 prüfen Boot, Steckfolgen, Detach, fehlende Erkennung und Fehler. **Simulation** [separater Callback-Test](build-tests/t6d3/callback.cpp) für reguläres CDC und KISS einschließlich Suspend, DTR, Reset und 1200 Baud laut Sitzung bestanden. **Emulator** kein gesonderter Nachweis.
+- **Builds** [T1000-E](build-tests/t6d3/final-lr11.log) 421.696 B Flash / 240.920 B statisches RAM und [M1](build-tests/t6d3/final-m1.log) 537.036 / 248.856 B. [t6d3-Paketdateien](firmware/0.2.8-t6d3/) mit [Prüfsummen](firmware/0.2.8-t6d3/SHA256SUMS), OTA und UF2 gegen Binärdaten geprüft. V-Diagnose und [M1-KISS-Testfragment](build-tests/t6d3/zephcore/boards/nrf52840/thinknode_m1/ax25_kiss.conf) nur im isolierten Export. Regulärer Baum weiterhin t6. Zusätzlich M1 Companion/Repeater und T-Echo Room Server/KISS-Modem gebaut. Keine vollständige Matrix. Lokale Build- und Firmwareverzeichnisse sind Git-ignoriert.
+- **Hardware laut Nutzer** t6d3-V auf T1000-E mit `packet`, RX-Duty 0, RX-Gain on. Boot auf Akku, USB-Hotplug, Linux-Enumeration als CDC ACM 2fe3:0004, Abziehen ohne Neustart und erneuter Start mit bereits angeschlossenem Kabel praktisch hardwarevalidiert. BLE-CLI blieb bei den Steckvorgängen nutzbar. Boot mit Kabel ergab vbus=1, usb=1, HFXO-Anzeige 99,8 %. USB-KISS-Nutzdaten damit noch nicht bestätigt.
+- **Reale HF und Takt laut Nutzer** am Fenster auf Akku −112 dBm, am PC nach Standortwechsel Rohburst −102 dBm, zurück am Fenster ohne Neustart Rohmedian −112 dBm. PC-Einfluss nicht isoliert. HFXO-Schätzung aus den Intervallen Akku / Kabel / Akku 0,86 / 100 / 1,00 %. Nach dem Abziehen 3.315 von 331.993 ms. `permil` ist kumuliert. `auto=0` bleibt auch bei angeschlossenem Kabel konstant. Der [Schätzer](zephcore/adapters/radio/NoiseFloorEstimator.h) glättet den angezeigten Floor, Rohbursts können früher reagieren. Einkopplungsweg, Restdifferenz zu Arduino und Stromersparnis offen.
+
+### Empfohlene nächste Schritte
+
+1. [Messanleitung](firmware/0.2.8-t6d3/TEST.md) am T1000-E fortsetzen. Zwei bis drei weitere Steckzyklen, echte passive USB-KISS-Daten nach jeder Enumeration, BLE-KISS, Suspend/Resume und nächste BLE-OTA prüfen. Ohne VBUS muss USB wieder aus sein. HFXO-Anteil als 100 × Δxtal_ms / Δidle_ms innerhalb desselben Boots bestimmen.
+2. Vor dem M1-Wechsel t6-Ausgangswerte sichern. Nutzer testet M1-V mit denselben Steck- und Bootfällen sowie unveränderter Funkkonfiguration. Keine Übertragung der T1000-E-HF-Ergebnisse auf den M1 voraussetzen.
+3. Vor Übernahme Fehlerpfad prüfen. Bei fehlgeschlagenem Disable behält UsbVbus den letzten Erfolgszustand, während [Zephyr](build-tests/t6d3/zephyr/subsys/usb/device_next/usbd_device.c) nach udc_disable auch bei Fehler enabled löscht. Mögliches Risiko beim nächsten Einstecken, bislang kein beobachteter Ausfall. Kein Release beauftragt.
+4. **P5 zurückgestellt**. Seltene unbekannte letzte Hops bei schwachen LR1110-Paketen. OnAir 492847 mit Brocken1 ist ein möglicher Vergleich zum auffälligen PATH, kein gesicherter Mitschnitt derselben Aussendung. Ursache offen. Keine gemeinsame Ursache mit P4 oder P2 annehmen.
+
+## P3 · Paket-RSSI und frühere t6-Tests
+
+- **Ursprüngliche t6-Firmware** aus dem Stand `dc0c7254` auf Basis von t5 (`d15b7198`). Ab Werk noch `packet`. Der Nutzer hat zuerst den T1000-E, dann den M1 auf t6 und `signal` umgestellt. Der [Projektstatus](PROJECT_STATUS.md) trennt den Ausgangsstand vom laufenden Test.
+- **Aktuelles dev** ab `bf23598c` hat ohne Versionswechsel den freigegebenen Standard `signal` für SX126x und LR11xx. [NodePrefs](zephcore/helpers/NodePrefs.h) setzt bei fehlender oder ungültiger Einstellung 1. Gespeichertes `zc.signal_rssi=0` in `prefs.json` bleibt beim Upgrade wirksam. [Lokale CLI](docs/CLI_commands.md) mit `get radio.rssi`, `set radio.rssi packet` und `set radio.rssi signal`. Kein Neubau für die Standardänderung. Die Versionsanzeige allein unterscheidet die Stände nicht.
+- **Grund** war die Häufung um −106 dBm bei sehr unterschiedlichem negativem SNR auf dem T1000-E. [Empfangspfad](zephcore/adapters/radio/LoRaRadio.cpp) wählt beim Auslesen des Pakets zwischen Paketmittelwert und Signalschätzung nach Despreading. Beide Werte stammen aus demselben Statusabruf. Ohne Treiberfähigkeit bleibt der Paketwert. [Architektur](docs/ARCHITECTURE.md#52-loraradio-state-machine) und [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md). SNR, Noise Floor, CAD und LBT unverändert. Keine pauschale Pegelkorrektur, da die Ursache der Pegeldifferenz ungeklärt ist.
+
+### Nachweise vom 24.12.
+
+- **Host** t6 vor Standardwechsel 463/463 regulär und mit ASan/UBSan/LeakSanitizer inklusive LittleFS laut [Projektstatus](PROJECT_STATUS.md). Für den Standardwechsel scheiterte [UNIT-PJSON-016](tests/unit/prefs_json_tests.cpp) zunächst am alten Standard. Danach laut Sitzung je 463/463 regulär und mit ASan/UBSan ohne Leckprüfung bestanden. Fehlender Schlüssel, ungültiger Wert und beide gespeicherten Modi abgedeckt.
+- **Simulation** [CLI und Paketzuordnung](tests/unit/packet_rssi_tests.cpp) mit nachgebildetem Empfang im Hostlauf. **Emulator** kein gesonderter Beleg bekannt.
+- **Builds** t6 vor Standardwechsel erfolgreich für M1 und T1000-E Companion, Heltec V3 Companion und Hybrid sowie W12 Companion. [Lokale BLE-KISS-Testpakete](firmware/0.2.8-t6/) mit [Prüfsummen](firmware/0.2.8-t6/SHA256SUMS). Keine Prüfung der tatsächlich installierten Binärhashes.
+- **Hardware laut Nutzer** beide Geräte nebeneinander mit identischen Funkparametern und RX-Duty. Der T1000-E zeigt mit `signal` subjektiv plausiblere RSSI-Dynamik. Laufzeit seit t6-Start, Persistenz nach Neustart und mehrtägige Stabilität beider Geräte noch offen.
+- **Reale HF laut PocketMonitor** [T1000-E t6](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261224-095650_MeshCore%20PocketMonitor.png) schwache Pakete −121 bis −114 dBm bei −13 bis −6,25 dB SNR, Noise Floor laut Nutzer weiterhin −106 bis −104 dBm. [M1 t6](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261224-100905_MeshCore%20PocketMonitor.png) u. a. −126 dBm bei −11,5 dB und −125 dBm bei −10,25 dB. M1-Floor −115 dBm stammt aus t5. Keine zeitgleichen Paketpaare, keine unabhängige Kalibrierung oder Aussage zur relativen Empfindlichkeit. Antennenunterschiede sind eine mögliche Einflussgröße.
+
+### Empfohlene nächste Schritte
+
+1. Den M1-Dauerlauf bis zum geplanten Wechsel ungestört lassen. Bei Rückmeldung je Gerät Laufzeit, Neustarts, neue Pakete, Companion-Reaktion, Noise Floor und gültige Bursts mit CAD-Probes dokumentieren. Für den Pegelvergleich möglichst dieselbe Aussendung mit gleichem letzten Hop zuordnen.
+2. Bei Verzögerungen Zeitpunkt, Dauer, BLE und parallelen Empfang erfassen. Reguläre Firmware ohne temporäre `get rxd.*`-Diagnose belegt keine Timeoutfreiheit. Instrumentierung oder weitere Änderungen erst nach Auftrag.
+3. Bei einem später geplanten Neustart gespeicherten Modus prüfen. Bei einem künftigen Build den Standard ohne vorhandenen Schlüssel und den Erhalt von explizitem `packet` getrennt prüfen. Dafür laufende Tests nicht unterbrechen.
 
 ZInkCore ist führend. `dev` wurde erstmals auf GitHub angelegt. `zinkcore/dev` blieb bei `9d09bce0`, die lokale AP2-Integration bei `e8887af0`. Kein Merge, keine Änderung an master oder CI, kein Release. Die allgemeine Branchregel in [AGENTS.md](AGENTS.md) nennt noch die ältere Linie. Keine automatische Übernahme zwischen den Linien. Die frühere Anweisung aus ZInkPacket, im dortigen Worktree weiterzuarbeiten, ist überholt.
 
@@ -23,7 +70,7 @@ ZInkCore ist führend. `dev` wurde erstmals auf GitHub angelegt. `zinkcore/dev` 
 - **Host** [458/458 regulär](build-tests/t5/host.log) mit LittleFS `e9a8638f`. [san.log](build-tests/t5/san.log) enthält den fehlgeschlagenen Sandbox-Lauf (LeakSanitizer unter ptrace). Wiederholung außerhalb der Sandbox mit ASan, UBSan und LeakSanitizer 458/458 bestanden laut Sitzung und Projektstatus.
 - **Simulation** In den Hosttests enthaltene Fake-Bus-Fälle für Standby, TX-Watchdog und Abbruch. LR11xx-Samplertest zunächst fehlgeschlagen. Zusätzlicher Status-Read isoliert, acht Messwerte bei 18 statt 17 Transfers, Fehlerpositionen bis 18 abgedeckt. **Emulator** Kein separater t5-Beleg bekannt.
 - **Pristine-Builds** [M1](build-tests/t5/m1.log), [Heltec Companion](build-tests/t5/quiet.log), [Heltec Hybrid](build-tests/t5/hybrid.log), [T1000-E](build-tests/t5/lr11.log) und [W12](build-tests/t5/lr20.log) erfolgreich. Letzte zwei nur Buildprüfung. Bestehende Formatwarnung in Wa8dedHost.cpp:466. [Buildprofile](build-tests/t5/build.sh), [Binärprüfung](build-tests/t5/verify.py) und [Paketprüfung](build-tests/t5/pack.py) lokal. UF2 und DFU gegen BIN, MCUboot, kombinierte Images und SHA-256 geprüft. M1 nutzt das t3-Testfragment. Keine Änderung der Kontaktlimits.
-- **Hardware** Keine t5-Installation bestätigt. **Reale HF** Keine t5-Messungen bekannt. Bei Rückmeldung Paket, Version, Rolle, Laufzeit, Funkparameter und `get rxduty` erfassen. Standard aus, bei kurzer Präambel ggf. Dauerempfang. T4-Ergebnisse getrennt halten.
+- **Hardware und reale HF laut Nutzer** M1 t5 vor Wechsel auf t6 nach 14 h 20 min mit −115 dBm Noise Floor, 1.760 gültigen Bursts, 0,3 dB Streuung und 402 Probes bei Offset −1. [Vergleich mit Paketmittelwert](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261224-095903_MeshCore%20PocketMonitor.png).
 
 Lokale, Git-ignorierte Pakete mit Flashhinweisen und Lizenzen für [M1 BLE-KISS](firmware/0.2.8-t5/ZInkCore-0.2.8-t5-M1-BLE-KISS-Paket.zip), [Heltec V3 BLE-KISS](firmware/0.2.8-t5/ZInkCore-0.2.8-t5-Heltec-V3-Companion-BLE-KISS-Paket.zip) und [Heltec V3 Hybrid](firmware/0.2.8-t5/ZInkCore-0.2.8-t5-Heltec-V3-Hybrid-Paket.zip) · [Prüfsummen](firmware/0.2.8-t5/SHA256SUMS). Rollenwechsel kann Speicher formatieren. Vorher Identität und Daten sichern.
 
@@ -35,7 +82,7 @@ Lokale, Git-ignorierte Pakete mit Flashhinweisen und Lizenzen für [M1 BLE-KISS]
 - [LR20xx CAD_LBT](zephcore/patches/zephyr-new/drivers/lora/lr20xx/lr20xx_lora.c#L2279) bis 379 ms geschätzter Airtime kann selbst senden, während Software noch CAD führt. Ab 380 ms Host-CAD wie SX126x/LR11xx. Bei verlorenem CAD_DONE greift die t5-Abbruchprüfung für TX allein zu kurz.
 - [Airtime](zephcore/src/Dispatcher.cpp#L222) wird bei angenommenem TX mit unklarem Abschluss derzeit nur bei aktivem TX-Band belastet. [AX.25](zephcore/app/Ax25Link.cpp#L627) schreibt V(S), T1 und Sendeversuche erst nach Erfolg fort. Frühe UA/RR können ohne diesen Fortschritt ignoriert werden. Pauschaler Retry nach fehlendem TX_DONE könnte bereits empfangene Frames wiederholen oder nach negativem Callback eine beendete Verbindung betreffen. **Keine HF-Reproduktion** von Duplikaten, falschen Nutzdaten oder Fehlbuchungen. Kein Nachweis eines Zusammenhangs mit dem t4-RX-Hänger.
 
-**Empfehlung nach neuem Auftrag**, bisher weder umgesetzt noch getestet. t6 ist nur ein Vorschlag.
+**Empfehlung nach neuem Auftrag**, bisher weder umgesetzt noch getestet. TX1–TX4 gehören nicht zum umgesetzten t6-Stand.
 
 1. **TX1** Start als DEFERRED, CHANNEL_BUSY, INVALID, NOT_STARTED, STARTED oder UNKNOWN klassifizieren. Abschluss PENDING, COMPLETED oder UNKNOWN. Nur gültiges CAD-Busy darf LBT-Zähler und adaptive Lockerung beeinflussen. Beide Aufrufer prüfen.
 2. **TX2** Unter Radiomutex je Operation den Beginn des sendewirksamen SPI-Transfers markieren, bei LR20xx auch SetCAD mit TX-Ausgang. Vorbereitungsfehler weiterreichen. Fehler vor, während und nach Transfer sowie CAD/TX-IRQ-Kombinationen und 379/380-ms-Grenze im Hosttest trennen.
@@ -44,7 +91,7 @@ Lokale, Git-ignorierte Pakete mit Flashhinweisen und Lizenzen für [M1 BLE-KISS]
 
 ## T1000-E · t4 auf ZephCore 1.19.1
 
-Ziel sind zuverlässige RSSI-Messungen, adaptive CAD-Probes, fortlaufender Empfang und normale Companion-Reaktion mit RX-Duty. Nutzerangabe zum laufenden Versuch vom 22.12. mit unveränderten Parametern wie bei t3d4 (869,618 MHz, BW 62,5 kHz, SF8, CR8, Probeintervall 15 s). Genaue Startzeit und Geräteausgabe von `ver` für t4 liegen noch nicht vor.
+Ziel sind zuverlässige RSSI-Messungen, adaptive CAD-Probes, fortlaufender Empfang und normale Companion-Reaktion mit RX-Duty. Nutzerangabe zum damaligen Versuch vom 22.12. mit unveränderten Parametern wie bei t3d4 (869,618 MHz, BW 62,5 kHz, SF8, CR8, Probeintervall 15 s). Genaue Startzeit und Geräteausgabe von `ver` für t4 liegen noch nicht vor.
 
 - [Projektstatus](PROJECT_STATUS.md) · [Architektur §5.4](docs/ARCHITECTURE.md#54-lr1110-driver-errata-workarounds) · [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md). Build auf Basis von `5f204a2e` mit den anschließend in `f6aa33bb` eingecheckten Änderungen. [UF2](firmware/0.2.8-t4/ZInkCore-0.2.8-t4-T1000-E-BLE-KISS.uf2), [OTA](firmware/0.2.8-t4/ZInkCore-0.2.8-t4-T1000-E-BLE-KISS-OTA.zip) und [SHA-256](firmware/0.2.8-t4/SHA256SUMS) nur lokal. Companion mit BLE-KISS, 350 Kontakten, 40 Kanälen und 256 Offline-Nachrichten.
 - **P1** im [LR11xx-Treiber](zephcore/patches/zephyr-new/drivers/lora/lr11xx/lr11xx_lora.c) unter `lr11xx_rssi_settle_us`. Nach Wechsel in temporären Dauerempfang mindestens 3 ms oder 16 RSSI-Mittelungsfenster warten. Bei 1 ms enthielten Bursts zunächst −127 dBm, später etwa −106 dBm. Der Median lag oft unter der Schwelle −126 dBm. Dauerempfang bleibt ohne Zusatzwartezeit. BUSY kann auch im Empfang hoch sein und eignet sich nicht als Schlafindikator. Daher bleibt d=0 erwartbar. LBT-Regeln unverändert.
@@ -64,7 +111,7 @@ Ziel sind zuverlässige RSSI-Messungen, adaptive CAD-Probes, fortlaufender Empfa
 
 ### Erster t4-Nachttest vom 22. auf den 23.12.2026 erfolgreich
 
-**Hardware laut Nutzer.** Seit dem Abend des 22.12. ohne Neustart, RX-Duty aktiv und Funkparameter unverändert. Companion-Bedienung normal. Der Nutzer lässt den mehrtägigen Versuch weiterlaufen. Die genaue Laufzeit ist unbekannt.
+**Hardware laut Nutzer.** Seit dem Abend des 22.12. ohne Neustart, RX-Duty aktiv und Funkparameter unverändert. Companion-Bedienung normal. Der Versuch lief anschließend bis zum Wechsel auf t6 weiter.
 
 **Reale HF laut Nutzer.** Regelmäßig neue MeshCore-Pakete und Noise Floor um −105 bis −106 dBm. Die folgenden kumulierten Werte stammen aus den lokalen PocketMonitor-Screenshots [LBT und CAD](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261223-111541_MeshCore%20PocketMonitor.png) und [CAD und RSSI](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261223-111547_MeshCore%20PocketMonitor.png) vom 23.12. gegen 11:15 Uhr. Beide Ausschnitte als einen Zwischenstand behandeln.
 
@@ -80,10 +127,9 @@ Ziel sind zuverlässige RSSI-Messungen, adaptive CAD-Probes, fortlaufender Empfa
 
 **Bewertung.** P1 ist für diese Konfiguration im ersten t4-Nachttest praktisch hardwarevalidiert. Für P2 wurde keine anhaltende Bedienverzögerung gemeldet. Die LBT-Treiberfehler erfassen keine allgemeine BUSY-Statistik. Ob Timeouts oder Recoveries auftraten, bleibt ohne die temporäre Diagnose unbekannt. Die Ursache des BUSY-Hängers und die mehrtägige Stabilität bleiben offen.
 
-### Nächste Schritte für den Langzeittest (Empfehlung)
+### Letzter dokumentierter t4-Stand vor dem Wechsel auf t6
 
-1. Bei der nächsten Rückmeldung möglichst nach 48 und 72 Stunden Version, Laufzeit, eventuelle Neustarts und unveränderte Parameter zuordnen. Über mehrere Tage neue Pakete, normale Bedienbarkeit, plausiblen Noise Floor sowie weiter steigende gültige Bursts und CAD-Probes prüfen. Zählerdifferenzen mit Zeitbezug bewerten. −106 dBm ist ein Vergleichswert, kein Sollwert.
-2. Bei Verzögerungen Zeitpunkt, Dauer, BLE-Verbindung und parallel beobachteten Empfang getrennt erfassen. t4 enthält keine temporären `get rxd.*`-Kommandos. Unauffällige Bedienung beweist daher keine Timeoutfreiheit. Für eine erneute instrumentierte Ursachenanalyse oder Firmwareänderungen erst den Auftrag mit dem Nutzer klären.
+24.12. gegen 09:26 Uhr laut Nutzer nach 38 h 44 min weiterhin normale Bedienung und regelmäßiger Empfang. Noise Floor −107 dBm, 8.138 gültige Bursts bei 65.168 Abfragen, c=8, l=0, Streuung 0,6 dB. Offset −1, detPeak 49, 567 Probes. LBT 50 frei, 22 belegt, keine angezeigten Treiberfehler. [HF-Diagnose](../../Nextcloud/motoG77_Pictures/Screenshots/Screenshot_20261224-092628_MeshCore%20PocketMonitor.png). Der t4-Test endete mit dem Flashen von t6. Keine durchgehende mehrtägige t4-Abnahme.
 
 ## Separater Hybrid-Stand und frühere t3-Profile
 

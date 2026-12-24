@@ -1,10 +1,46 @@
 # ZInkCore – Projektübergabe
 
-## 24. Dezember 2026 – 0.2.8-t6, P3.2 Paket-RSSI
+## 24. Dezember 2026 – Paralleler RX-Duty-Dauerlauf
+
+Der Nutzer lässt M1 und T1000-E mit RX-Duty laufen. Auf dem T1000-E
+empfindet er den Empfang als deutlich besser, auf dem M1 als leicht
+verbessert. Die Beobachtung erlaubt keine Zuordnung zu einer einzelnen
+Änderung. Kontrollierter Paketvergleich, Langzeitstabilität und
+Akkulaufzeit bleiben offen.
+
+**M1 Companion, SX1262, 0.2.8-t6-zinkcore.** Bestätigt sind 869,618 MHz,
+BW 62,5 kHz, SF8, CR8, `radio.rssi signal`, `rxduty 1` und
+`probe.interval 15`. Noise Floor mit und ohne RX-Duty jeweils −117 dBm.
+Die Initialisierung mit RX-Duty ist praktisch hardwarevalidiert. Die erste
+CLI-Stichprobe nach dem Start enthielt einen gültigen Burst, 16 erfolgreiche
+Einzelabfragen, zwei BUSY-Blockierungen und eine Bestätigung (b/a/l jeweils
+null). Die frühere Null passt zum noch fehlenden ersten Messwert. Die
+genaue Wartezeit und Ursache der damaligen Anzeige sind unbekannt.
+
+Die [Fensterberechnung](zephcore/adapters/radio/LoRaRadio.cpp#L628)
+ergibt im lokalen t6-Build rund 70,80 ms RX und 46,88 ms Schlaf nach
+Rundung. Mit 11,5 ms Übergangsbudget ergibt das nominal 129,17 ms.
+Die [Initialmessung](zephcore/adapters/radio/LoRaRadio.cpp#L1099) mit
+zweimal acht Abfragen und 10 ms Pause passt ins Fenster. Ihr Beginn
+ist nicht mit dem chipinternen Aufwachen synchronisiert. Die Zeiten
+sind berechnet. Kein Eingriff in RX-Duty oder Filter.
+
+**Reale HF laut Nutzerbild im Chat.** HarlyT bis −126 dBm bei −10,5 dB
+SNR. Rodeland direkt neben dem M1 mit 0 dBm Signal-RSSI bei rund +13 dB
+SNR. Das ist ein separater Paketwert. Eine Sättigung ist unbestätigt.
+
+**T1000-E, LR1110.** Zuletzt t6d3-V mit lokaler P4.6-USB-Änderung.
+Boot auf Akku und mit Kabel, CDC-Enumeration und Abziehen ohne Neustart
+laut Nutzer erfolgreich. Damalige Messungen bei `packet` und RX-Duty aus
+siehe [Übergabe](HANDOFF.md). Für den neuen Lauf ist RX-Duty an bestätigt,
+der aktuelle RSSI-Modus bleibt offen. USB-KISS-Nutzdaten und der M1-Test
+mit t6d3-V stehen aus.
+
+## 24. Dezember 2026 – 0.2.8-t6, P3.2 Paket-RSSI (Ausgangsstand)
 
 Teststand auf `dev` ab `d15b7198`. [CLI](docs/CLI_commands.md) und
 [Empfangspfad](docs/ARCHITECTURE.md).
-Standard `packet` wie ZephCore 1.19.1 und dev b5367451. Arduino MeshCore
+Ursprünglicher t6-Standard `packet` wie ZephCore 1.19.1 und dev b5367451. Arduino MeshCore
 0ec90837 mit RadioLib 7.8.1 liest bei LoRa auf dem SX1262 das dritte Statusbyte,
 auf dem LR1110 das erste. RadioLib master 4790154a liest auf beiden das erste.
 
@@ -20,8 +56,9 @@ LittleFS. Lokale BLE-KISS-Testpakete unter `firmware/0.2.8-t6/` mit geprüfter
 UF2 und BLE-DFU. M1 mit t5-Testfragment 532136 B Flash und 248472 B statisches
 RAM, T1000-E 415044 B und 240344 B. Je +452 B Flash und unverändertes RAM.
 Weitere Pristine-Builds für Heltec V3 Companion und Hybrid sowie W12 Companion
-bestanden. t6-Hardwaretest durch Nutzer offen. Zunächst den M1 in `packet`
-belassen und nur den T1000-E auf `signal` schalten. AP3 bleibt gesperrt.
+bestanden. Beide Geräte wurden inzwischen mit `signal` erprobt. Ab
+`bf23598c` ist `signal` auf dev Standard. Gespeichertes `packet` bleibt
+erhalten. Die Versionsanzeige t6 allein unterscheidet die Stände nicht. AP3 bleibt gesperrt.
 
 ## 23. Dezember 2026 – 0.2.8-t5, Funkpfade A bis C
 
