@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+export PATH="$HOME/.local/bin:/usr/bin:/bin"
+base="$HOME/.local/lib/p52f"
+root="$HOME/P5.2f"
+if (( $# > 2 )); then
+    echo "Aufruf: T1000-recorder [on|off|unknown] [Firmwareversion]" >&2
+    exit 2
+fi
+duty=${1:-on}
+case "$duty" in on|off|unknown) ;; *) echo "Ungültiger RX-Duty-Wert" >&2; exit 2 ;; esac
+[[ -r "$HOME/bin/T1000-proxy" && -x "$HOME/.local/bin/meshcore-proxy" && -r "$base/p52f.py" && -r "$base/p5rx.py" ]] || exit 1
+exec 9>"$root/.recorder.lock"
+flock -n 9 || { echo "Recorder läuft bereits." >&2; exit 1; }
+out="$root/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+echo "RX-Aufzeichnung $out/rx.sqlite3 (rxduty=$duty)"
+# Ctrl+C stops the foreground proxy. Drain its pipe to EOF before closing SQLite.
+LOG_LEVEL=verbose LOG_JSON=true bash "$HOME/bin/T1000-proxy" 2>/dev/null |
+    ( trap '' INT
+      exec python3 -B "$base/p52f.py" --device "${P5_DEVICE:-T1000e}" \
+          --rxduty "$duty" --firmware "${2:-unknown}" --out "$out" )
