@@ -10,6 +10,15 @@
 - **Nächster Schritt empfohlen** bei der nächsten regulären Beobachtung je Gerät Uptime, neue Pakete, Bedienbarkeit, Noise Floor und Fortschritt der gültigen Bursts erfassen. Bei erneuter Null gleichzeitig lokal `get cad.stats` sichern. Bei bereits gültigen Bursts die Radio-Stats mit der Anzeige vergleichen. Laufzeit, Energieverbrauch und vergleichbare Empfangsquoten offen. USB-Prüfungen erst nach dem Dauerlauf.
 - **Nachweisgrenze** für diesen Nachtrag nur Quellenvergleich, Timingrechnung und Nutzerbeobachtungen. Keine neuen Host-, Simulations-, Emulator- oder Buildläufe. Die älteren Nextcloud-Bildlinks unten waren zuletzt lokal nicht verfügbar.
 
+## P4.6.1 · Wiedereinstecken nach Disable-Fehler
+
+Auf Basis von `1a1c1ec2` spiegelt [UsbVbus](zephcore/adapters/usb/UsbVbus.h) die Zustände des gepinnten Zephyr `e642f183`. [USBD](build-tests/t6d3/zephyr/subsys/usb/device_next/usbd_device.c#L372) und [UDC](build-tests/t6d3/zephyr/drivers/usb/udc/udc_common.c#L889) löschen ihre Aktivmarkierung auch bei Treiberfehler. Der Adapter gibt den Fehler weiter und lässt den nächsten READY-Aufruf durch. Kein Retry und kein Eingriff in den Treiber. Arduino MeshCore `26079dea` nutzt [Serial.begin](../MeshCore/examples/companion_radio/main.cpp#L136) ohne entsprechenden Zephyr-Zustand.
+
+- **Rot–Grün am Host** mit `python3 tests/run.py run --case UNIT-VBUS-004`. Der [Test](tests/unit/usb_vbus_tests.cpp) simuliert erfolgreiches Einschalten, Disable mit `-EIO`, direktes Wiedereinstecken und doppeltes READY. [Vorher](build-tests/t6d3/p461/red.log) 0/1, zweiter Enable-Aufruf blieb aus. [Nachher](build-tests/t6d3/p461/green.log) 1/1, genau zwei Enable-Aufrufe insgesamt. UNIT-VBUS-003 prüft zusätzlich beide Richtungen von `-EALREADY`.
+- **Gesamtläufe** [regulär](build-tests/t6d3/p461/host.log) und [ASan/UBSan](build-tests/t6d3/p461/san.log) je 467/467 bestanden, LeakSanitizer deaktiviert. Lokale Protokolle sind Git-ignoriert.
+- **Pristine-Builds** im [lokalen Buildverzeichnis](build-tests/t6d3/p461/) erfolgreich. Gegenüber P4.6 in derselben Konfiguration jeweils unverändertes statisches RAM. Flash beim T1000-E Companion BLE/USB-KISS, M1 Repeater und T-Echo KISS-Modem unverändert, M1 Companion und T-Echo Room Server jeweils +16 B. T1000-E mit neu gebauter regulärer P4.6-Basis ohne V-Diagnose verglichen, übrige Rollen mit den früheren regulären Builds.
+- **Grenze** Der Hosttest prüft die Aufrufreihenfolge mit simuliertem Fehler. Kein beobachteter Hardwareausfall, keine Aussage zur tatsächlichen Freigabe von Endpunkten oder HFXO im Fehlerfall. Keine Gerätezugriffe, kein Emulatorlauf. Der parallele Dauerlauf verwendet weiter die bisherigen Images.
+
 ## P4.6 · Übernahme auf dev
 
 Aufbauend auf dem Dokumentationscommit `1c96d1bcdde9c807bca368256faba55088d75c55` umfasst P4.6 den [USB-Adapter](zephcore/adapters/usb/ZephyrUSBCDC.cpp), [UsbVbus](zephcore/adapters/usb/UsbVbus.h), Board- und Companion-Anbindung, [KISS-Profil](zephcore/boards/nrf52840/t1000_e/ax25_kiss.conf), Buildkonfiguration, [Hosttests](tests/unit/usb_vbus_tests.cpp), [Architektur](docs/ARCHITECTURE.md#74-usb-adaptersusb) und [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md).
@@ -35,7 +44,7 @@ Vor dem Commit am 24.12. erneut 466/466 regulär und 466/466 unter ASan/UBSan mi
 
 1. [Messanleitung](firmware/0.2.8-t6d3/TEST.md) am T1000-E fortsetzen. Zwei bis drei weitere Steckzyklen, echte passive USB-KISS-Daten nach jeder Enumeration, BLE-KISS, Suspend/Resume und nächste BLE-OTA prüfen. Ohne VBUS muss USB wieder aus sein. HFXO-Anteil als 100 × Δxtal_ms / Δidle_ms innerhalb desselben Boots bestimmen.
 2. Vor dem M1-Wechsel t6-Ausgangswerte sichern. Nutzer testet M1-V mit denselben Steck- und Bootfällen sowie unveränderter Funkkonfiguration. Keine Übertragung der T1000-E-HF-Ergebnisse auf den M1 voraussetzen.
-3. Offenen Fehlerpfad prüfen. Bei fehlgeschlagenem Disable behält UsbVbus den letzten Erfolgszustand, während [Zephyr](build-tests/t6d3/zephyr/subsys/usb/device_next/usbd_device.c) nach udc_disable auch bei Fehler enabled löscht. Mögliches Risiko beim nächsten Einstecken, bislang kein beobachteter Ausfall. Kein Release beauftragt.
+3. P4.6.1 korrigiert den lokalen Zustand nach einem Disable-Fehler. Bei einem tatsächlich beobachteten Treiberfehler separat prüfen, ob EP0 und HFXO freigegeben wurden. Kein Release beauftragt.
 4. **P5 zurückgestellt**. Seltene unbekannte letzte Hops bei schwachen LR1110-Paketen. OnAir 492847 mit Brocken1 ist ein möglicher Vergleich zum auffälligen PATH, kein gesicherter Mitschnitt derselben Aussendung. Ursache offen. Keine gemeinsame Ursache mit P4 oder P2 annehmen.
 
 ## P3 · Paket-RSSI und frühere t6-Tests

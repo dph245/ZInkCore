@@ -1270,7 +1270,10 @@ Repeaters and room servers default to `CONFIG_ZEPHCORE_REPEATER_GPS_INTERVAL_SEC
   With VBUS detection it enables USB on cable detection and disables it on removal, keeping
   the controller initialized for the next cable. Nordic POWER reports the initial cable level
   even if the bootloader consumed the edge. Suspend and reset keep USB enabled. Controllers
-  without detection enable immediately. On nRF52840, disabling USB releases its HFXO request.
+  without detection enable immediately. On nRF52840, a successful disable releases the USB HFXO request.
+  Zephyr clears both USBD and UDC enabled flags even if the controller reports a
+  disable error. `UsbVbus` mirrors that state and propagates the error, so the next
+  VBUS READY event calls `usbd_enable()`. This does not guarantee hardware cleanup.
 - **Dedicated Companion CDC KISS**: set `CONFIG_ZEPHCORE_KISS_USB_PRODUCT` and leave
   Zephyr CDC auto-init off. This binary port uses the same VBUS lifecycle, retaining its
   original VID, PID, manufacturer and product without DTR waiting or 1200-baud touch.

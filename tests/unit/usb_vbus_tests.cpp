@@ -28,7 +28,7 @@ TEST(usb_boot, "UNIT-VBUS-002", "Boot with a cable or a controller without detec
 	}
 }
 
-TEST(usb_errors, "UNIT-VBUS-003", "Failed transitions are reported and not counted as successful") {
+TEST(usb_errors, "UNIT-VBUS-003", "Report errors and synchronize with the USB stack") {
 	UsbVbus bus;
 	int calls = 0;
 	auto fail = [&](bool) { ++calls; return -EIO; };
@@ -36,6 +36,24 @@ TEST(usb_errors, "UNIT-VBUS-003", "Failed transitions are reported and not count
 	CHECK(bus.start(true, true, fail) == -EIO && calls == 1);
 	CHECK(bus.update(true, ok) == 0 && calls == 2);
 	CHECK(bus.update(false, fail) == -EIO && calls == 3);
-	CHECK(bus.update(false, [](bool) { return -EALREADY; }) == 0);
+	CHECK(bus.update(false, fail) == 0 && calls == 3);
 	CHECK(bus.update(true, ok) == 0 && calls == 4);
+	auto already = [&](bool) { ++calls; return -EALREADY; };
+	CHECK(bus.update(false, already) == 0 && calls == 5);
+	CHECK(bus.update(true, already) == 0 && calls == 6);
+	CHECK(bus.update(true, ok) == 0 && calls == 6);
+}
+
+TEST(usb_replug, "UNIT-VBUS-004", "Replug enables USB immediately after a disable error") {
+	UsbVbus bus;
+	int enables = 0;
+	auto change = [&](bool on) {
+		if (!on) return -EIO;
+		++enables;
+		return 0;
+	};
+	CHECK(bus.start(true, true, change) == 0 && enables == 1);
+	CHECK(bus.update(false, change) == -EIO);
+	CHECK(bus.update(true, change) == 0 && enables == 2);
+	CHECK(bus.update(true, change) == 0 && enables == 2);
 }

@@ -12,7 +12,11 @@ class UsbVbus {
 	int apply(bool on, Switch set_enabled) {
 		if (enabled == on) return 0;
 		int rc = set_enabled(on);
-		if (rc && rc != -EALREADY) return rc;
+		if (rc && rc != -EALREADY) {
+			// Zephyr clears enabled even when the controller fails to disable.
+			enabled = false;
+			return rc;
+		}
 		enabled = on;
 		return 0;
 	}

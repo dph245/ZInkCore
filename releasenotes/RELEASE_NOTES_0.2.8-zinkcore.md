@@ -7,6 +7,8 @@ AX.25 radio path from the same source tree.
 
 - On controllers with VBUS detection, USB CDC follows cable power. This releases the USB
   clock request on battery, including on the T1000-E Companion USB-KISS profile.
+  After a USB disable error, reconnecting the cable now triggers a fresh enable attempt
+  on the first plug-in.
   A powered cable can keep USB active even without an enumerating host.
 
 ## Radio recovery (t5)
