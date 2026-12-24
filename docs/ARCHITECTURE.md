@@ -1266,6 +1266,15 @@ Repeaters and room servers default to `CONFIG_ZEPHCORE_REPEATER_GPS_INTERVAL_SEC
 
 ### 7.4 USB (`adapters/usb/`)
 
+- **VBUS**: `ZephyrUSBCDC` registers the message handler before initializing the controller.
+  With VBUS detection it enables USB on cable detection and disables it on removal, keeping
+  the controller initialized for the next cable. Nordic POWER reports the initial cable level
+  even if the bootloader consumed the edge. Suspend and reset keep USB enabled. Controllers
+  without detection enable immediately. On nRF52840, disabling USB releases its HFXO request.
+- **Dedicated Companion CDC KISS**: set `CONFIG_ZEPHCORE_KISS_USB_PRODUCT` and leave
+  Zephyr CDC auto-init off. This binary port uses the same VBUS lifecycle, retaining its
+  original VID, PID, manufacturer and product without DTR waiting or 1200-baud touch.
+
 - **`ZephyrUSBCDC`** (every role): the USB device and its CDC ACM class, the 1200-baud touch into the bootloader, DTR
   tracking, and `zephcore_usbd_detach()` before a reset (a soft reset leaves the ESP32-S3's PHY attached). A host that
   went away is reported as a DTR drop in three cases: DTR low, VBUS removed, and a bus reset. The reset case exists

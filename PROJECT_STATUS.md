@@ -29,7 +29,7 @@ sind berechnet. Kein Eingriff in RX-Duty oder Filter.
 SNR. Rodeland direkt neben dem M1 mit 0 dBm Signal-RSSI bei rund +13 dB
 SNR. Das ist ein separater Paketwert. Eine Sättigung ist unbestätigt.
 
-**T1000-E, LR1110.** Zuletzt t6d3-V mit lokaler P4.6-USB-Änderung.
+**T1000-E, LR1110.** Zuletzt t6d3-V mit der P4.6-USB-Änderung und lokaler Diagnose.
 Boot auf Akku und mit Kabel, CDC-Enumeration und Abziehen ohne Neustart
 laut Nutzer erfolgreich. Damalige Messungen bei `packet` und RX-Duty aus
 siehe [Übergabe](HANDOFF.md). Für den neuen Lauf ist RX-Duty an bestätigt,

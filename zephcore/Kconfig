@@ -284,6 +284,13 @@ config ZEPHCORE_AX25_KISS
 	  A binary-only port for port 0 Data frames, using the shared LoRa
 	  dispatcher. The UART must be separate from the console and shell.
 
+config ZEPHCORE_KISS_USB_PRODUCT
+	string "USB product for a dedicated CDC KISS port"
+	depends on ZEPHCORE_AX25_KISS && USBD_CDC_ACM_CLASS
+	help
+	  Set for CDC KISS in place of Zephyr's serial auto-init. Leave empty
+	  for physical UARTs.
+
 config ZEPHCORE_AX25_KISS_BLE
 	bool "AX.25 KISS on a separate BLE GATT service"
 	depends on ZEPHCORE_AX25_KISS && BT_PERIPHERAL && !ZEPHCORE_COMPANION_WIFI

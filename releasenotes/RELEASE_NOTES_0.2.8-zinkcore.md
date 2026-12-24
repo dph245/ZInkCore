@@ -3,6 +3,12 @@
 Standard ZInkCore images use MeshCore. ZInkPacket profiles enable the
 AX.25 radio path from the same source tree.
 
+## USB power management
+
+- On controllers with VBUS detection, USB CDC follows cable power. This releases the USB
+  clock request on battery, including on the T1000-E Companion USB-KISS profile.
+  A powered cable can keep USB active even without an enumerating host.
+
 ## Radio recovery (t5)
 
 - SX126x, LR11xx and LR20xx verify standby when leaving duty-cycled reception. LR11xx uses a short first wake attempt and keeps the t4 sampler and bounded recovery.

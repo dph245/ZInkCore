@@ -28,7 +28,7 @@ typedef void (*zephcore_usbd_cdc_dtr_cb_t)(bool dtr_active);
  * with zephcore_usbd_is_suspended(). NULL is allowed (cb cleared). */
 typedef void (*zephcore_usbd_cdc_bus_cb_t)(void);
 
-/* Initialize USB device + CDC ACM class and enumerate.
+/* Initialize USB device + CDC ACM class. With VBUS detection, enable on cable power.
  * Idempotent; subsequent calls are no-ops.
  * Returns 0 on success or a negative errno. */
 int zephcore_usbd_init(void);

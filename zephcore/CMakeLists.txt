@@ -782,6 +782,9 @@ else()
   target_include_directories(app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/adapters/transport
   )
+  if(CONFIG_ZEPHCORE_KISS_USB_PRODUCT)
+    target_compile_definitions(app PRIVATE ZEPHCORE_KISS_USB=1)
+  endif()
   # Wired-companion transport.  Compiled whenever logging is on (USB can
   # double as the log backend), the native-USB companion is enabled, OR the
   # plain-UART companion is enabled — this MUST match the ZEPHCORE_USB_STACK
@@ -799,6 +802,8 @@ else()
         adapters/usb/ZephyrUSBCDC.cpp
       )
     endif()
+  elseif(CONFIG_ZEPHCORE_KISS_USB_PRODUCT)
+    target_sources(app PRIVATE adapters/usb/ZephyrUSBCDC.cpp)
   endif()
   target_include_directories(app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/adapters/usb

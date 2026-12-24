@@ -1,6 +1,6 @@
 # ZInkCore · Übergabe vom 24. Dezember 2026
 
-**Paralleler RX-Duty-Dauerlauf auf M1 und T1000-E läuft.** Beide Geräte ungestört weiterlaufen lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. P4.6 bleibt lokal in Hardwareabnahme, P5 zurückgestellt. Der Auslöser des ersten LR1110-BUSY-Hängers bleibt offen.
+**Paralleler RX-Duty-Dauerlauf auf M1 und T1000-E läuft.** Beide Geräte ungestört weiterlaufen lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. P4.6 ist auf `dev` in Hardwareabnahme, P5 zurückgestellt. Der Auslöser des ersten LR1110-BUSY-Hängers bleibt offen.
 
 ## RX-Duty · Abendstand 24.12.
 
@@ -10,12 +10,11 @@
 - **Nächster Schritt empfohlen** bei der nächsten regulären Beobachtung je Gerät Uptime, neue Pakete, Bedienbarkeit, Noise Floor und Fortschritt der gültigen Bursts erfassen. Bei erneuter Null gleichzeitig lokal `get cad.stats` sichern. Bei bereits gültigen Bursts die Radio-Stats mit der Anzeige vergleichen. Laufzeit, Energieverbrauch und vergleichbare Empfangsquoten offen. USB-Prüfungen erst nach dem Dauerlauf.
 - **Nachweisgrenze** für diesen Nachtrag nur Quellenvergleich, Timingrechnung und Nutzerbeobachtungen. Keine neuen Host-, Simulations-, Emulator- oder Buildläufe. Die älteren Nextcloud-Bildlinks unten waren zuletzt lokal nicht verfügbar.
 
-## Git vor dieser Übergabe
+## P4.6 · Übernahme auf dev
 
-24.12.2026 18:19 MEZ · Branch `dev` · HEAD und lokales `origin/dev` jeweils `bf23598c13c8c3c3bfa884037dedd6741f72951e`. Index sauber. P4.6 lokal, weder committet noch gepusht.
+Aufbauend auf dem Dokumentationscommit `1c96d1bcdde9c807bca368256faba55088d75c55` umfasst P4.6 den [USB-Adapter](zephcore/adapters/usb/ZephyrUSBCDC.cpp), [UsbVbus](zephcore/adapters/usb/UsbVbus.h), Board- und Companion-Anbindung, [KISS-Profil](zephcore/boards/nrf52840/t1000_e/ax25_kiss.conf), Buildkonfiguration, [Hosttests](tests/unit/usb_vbus_tests.cpp), [Architektur](docs/ARCHITECTURE.md#74-usb-adaptersusb) und [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md).
 
-- Bereits geändert waren `HANDOFF.md` (P3), [Architektur](docs/ARCHITECTURE.md#74-usb-adaptersusb), [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md), [Test-CMake](tests/CMakeLists.txt), [CMake](zephcore/CMakeLists.txt), [Kconfig](zephcore/Kconfig), [Board](zephcore/adapters/board/ZephyrBoard.cpp), [USB-Adapter](zephcore/adapters/usb/ZephyrUSBCDC.cpp), [Header](zephcore/adapters/usb/ZephyrUSBCDC.h), [KISS-Profil](zephcore/boards/nrf52840/t1000_e/ax25_kiss.conf) und [Companion-Start](zephcore/src/main_companion.cpp).
-- **Unversioniert und für P4.6 erforderlich** sind [UsbVbus.h](zephcore/adapters/usb/UsbVbus.h) und [usb_vbus_tests.cpp](tests/unit/usb_vbus_tests.cpp). Bei späterer Commit-Freigabe beide berücksichtigen. Vor dem Handoff zusätzlich [Projektstatus](PROJECT_STATUS.md) und [CLI](docs/CLI_commands.md) für den Dauerlauf geändert. Der Handoff selbst aktualisiert ausschließlich die bereits geänderte `HANDOFF.md`. Separat beauftragt sind Commit und Push der Dokumentation einschließlich Übergabe auf `origin/dev`. P4.6 einschließlich der zugehörigen Architektur- und Release-Notizen bleibt im Arbeitsbaum.
+Vor dem Commit am 24.12. erneut 466/466 regulär und 466/466 unter ASan/UBSan mit deaktivierter Leckprüfung bestanden. Vergleich der betroffenen Firmwaredateien mit dem lokalen regulären t6d3-Buildexport ergab nur eine Kommentaränderung in ZephyrUSBCDC.h. Keine neuen Firmwarebuilds oder Gerätetests für diesen Commit. Diagnostik V und lokale Buildartefakte bleiben außerhalb des Commits.
 
 ## P4 · Befunde und Entscheidung vom 24.12.
 
@@ -36,7 +35,7 @@
 
 1. [Messanleitung](firmware/0.2.8-t6d3/TEST.md) am T1000-E fortsetzen. Zwei bis drei weitere Steckzyklen, echte passive USB-KISS-Daten nach jeder Enumeration, BLE-KISS, Suspend/Resume und nächste BLE-OTA prüfen. Ohne VBUS muss USB wieder aus sein. HFXO-Anteil als 100 × Δxtal_ms / Δidle_ms innerhalb desselben Boots bestimmen.
 2. Vor dem M1-Wechsel t6-Ausgangswerte sichern. Nutzer testet M1-V mit denselben Steck- und Bootfällen sowie unveränderter Funkkonfiguration. Keine Übertragung der T1000-E-HF-Ergebnisse auf den M1 voraussetzen.
-3. Vor Übernahme Fehlerpfad prüfen. Bei fehlgeschlagenem Disable behält UsbVbus den letzten Erfolgszustand, während [Zephyr](build-tests/t6d3/zephyr/subsys/usb/device_next/usbd_device.c) nach udc_disable auch bei Fehler enabled löscht. Mögliches Risiko beim nächsten Einstecken, bislang kein beobachteter Ausfall. Kein Release beauftragt.
+3. Offenen Fehlerpfad prüfen. Bei fehlgeschlagenem Disable behält UsbVbus den letzten Erfolgszustand, während [Zephyr](build-tests/t6d3/zephyr/subsys/usb/device_next/usbd_device.c) nach udc_disable auch bei Fehler enabled löscht. Mögliches Risiko beim nächsten Einstecken, bislang kein beobachteter Ausfall. Kein Release beauftragt.
 4. **P5 zurückgestellt**. Seltene unbekannte letzte Hops bei schwachen LR1110-Paketen. OnAir 492847 mit Brocken1 ist ein möglicher Vergleich zum auffälligen PATH, kein gesicherter Mitschnitt derselben Aussendung. Ursache offen. Keine gemeinsame Ursache mit P4 oder P2 annehmen.
 
 ## P3 · Paket-RSSI und frühere t6-Tests

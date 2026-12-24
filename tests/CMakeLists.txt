@@ -92,6 +92,7 @@ add_executable(zephcore_unit
   unit/gnss_utc_tests.cpp
   unit/kiss_modem_tests.cpp
   unit/companion_serial_tests.cpp
+  unit/usb_vbus_tests.cpp
   unit/route_hold_tests.cpp
   unit/ax25_cli_tests.cpp
   unit/ax25_link_tests.cpp

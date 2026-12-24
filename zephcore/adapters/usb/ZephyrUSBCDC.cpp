@@ -16,6 +16,10 @@
  */
 
 #include "ZephyrUSBCDC.h"
+#include "UsbVbus.h"
+#ifdef CONFIG_UDC_NRF
+#include <hal/nrf_power.h>
+#endif
 
 #include <stdint.h>
 #include <errno.h>
@@ -35,7 +39,10 @@ LOG_MODULE_REGISTER(zephcore_usbd, CONFIG_ZEPHCORE_BOARD_LOG_LEVEL);
 /* ===== Per-role descriptor strings ====== */
 #define ZEPHCORE_USB_VID         0x2fe3   /* Zephyr Project VID */
 
-#if defined(ZEPHCORE_SENSOR)
+#ifdef ZEPHCORE_KISS_USB
+#define ZEPHCORE_USB_PID         0x0004
+#define ZEPHCORE_USB_PRODUCT     CONFIG_ZEPHCORE_KISS_USB_PRODUCT
+#elif defined(ZEPHCORE_SENSOR)
 #define ZEPHCORE_USB_PID         0x0007
 #define ZEPHCORE_USB_PRODUCT     "ZephCore Sensor"
 #elif defined(ZEPHCORE_REPEATER)
@@ -57,7 +64,11 @@ USBD_DEVICE_DEFINE(zephcore_usbd,
 		   ZEPHCORE_USB_VID, ZEPHCORE_USB_PID);
 
 USBD_DESC_LANG_DEFINE(zephcore_lang);
+#ifdef ZEPHCORE_KISS_USB
+USBD_DESC_MANUFACTURER_DEFINE(zephcore_mfr, "Zephyr Project");
+#else
 USBD_DESC_MANUFACTURER_DEFINE(zephcore_mfr, "ZInkCore");
+#endif
 USBD_DESC_PRODUCT_DEFINE(zephcore_product, ZEPHCORE_USB_PRODUCT);
 USBD_DESC_SERIAL_NUMBER_DEFINE(zephcore_sn);
 
@@ -120,11 +131,32 @@ static void host_gone(void)
 	}
 }
 
+static K_MUTEX_DEFINE(vbus_lock);
+static UsbVbus vbus;
+
+static int switch_usb(bool on)
+{
+	int err = on ? usbd_enable(&zephcore_usbd) : usbd_disable(&zephcore_usbd);
+	if (err && err != -EALREADY) {
+		LOG_ERR("USB enable=%d failed: %d", on, err);
+	}
+	return err;
+}
+
 /* ===== USBD message callback ===== */
 static void usbd_msg_callback(struct usbd_context *const ctx,
 			      const struct usbd_msg *msg)
 {
 	ARG_UNUSED(ctx);
+	if (msg->type == USBD_MSG_VBUS_READY || msg->type == USBD_MSG_VBUS_REMOVED) {
+		k_mutex_lock(&vbus_lock, K_FOREVER);
+		vbus.update(msg->type == USBD_MSG_VBUS_READY, switch_usb);
+		k_mutex_unlock(&vbus_lock);
+	}
+#ifdef ZEPHCORE_KISS_USB
+	// This binary port never interpreted line coding as a DFU request.
+	return;
+#endif
 
 	if (msg->type == USBD_MSG_SUSPEND || msg->type == USBD_MSG_VBUS_REMOVED) {
 		host_present(false);
@@ -280,19 +312,26 @@ extern "C" int zephcore_usbd_init(void)
 		return err;
 	}
 
+	k_mutex_lock(&vbus_lock, K_FOREVER);
 	err = usbd_init(&zephcore_usbd);
 	if (err) {
+		k_mutex_unlock(&vbus_lock);
 		LOG_ERR("usbd_init failed: %d", err);
 		return err;
 	}
 
-	err = usbd_enable(&zephcore_usbd);
+	bool present = false;
+#if defined(CONFIG_UDC_NRF) && NRF_POWER_HAS_USBREG
+	// The bootloader may already have consumed USBDETECTED.
+	present = nrf_power_usbregstatus_vbusdet_get(NRF_POWER);
+#endif
+	s_initialized = true;
+	err = vbus.start(usbd_can_detect_vbus(&zephcore_usbd), present, switch_usb);
+	k_mutex_unlock(&vbus_lock);
 	if (err) {
-		LOG_ERR("usbd_enable failed: %d", err);
 		return err;
 	}
 
-	s_initialized = true;
 	LOG_INF("ZInkCore USB CDC initialized");
 	return 0;
 }
@@ -336,7 +375,9 @@ extern "C" void zephcore_usbd_detach(void)
 	/* Drop the D+ pull-up so the host sees an unplug; a soft reset alone does
 	 * not. Safe from the usbd message callback, which runs on the system work
 	 * queue (CONFIG_USBD_MSG_DEFERRED_MODE). */
-	(void)usbd_disable(&zephcore_usbd);
+	k_mutex_lock(&vbus_lock, K_FOREVER);
+	vbus.detach(switch_usb);
+	k_mutex_unlock(&vbus_lock);
 	s_initialized = false;
 	s_dtr_active = false;
 	host_present(false);

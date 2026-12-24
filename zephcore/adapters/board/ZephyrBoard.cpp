@@ -49,7 +49,7 @@
  * adapters/usb/ZephyrUSBCDC.cpp, or the call is never linked. */
 #if !defined(CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT) && \
 	(defined(CONFIG_USB_CDC_ACM) || defined(CONFIG_USBD_CDC_ACM_CLASS))
-#if !defined(ZEPHCORE_COMPANION) || defined(CONFIG_LOG) || \
+#if !defined(ZEPHCORE_COMPANION) || defined(ZEPHCORE_KISS_USB) || defined(CONFIG_LOG) || \
 	defined(CONFIG_ZEPHCORE_COMPANION_USB) || defined(CONFIG_ZEPHCORE_COMPANION_SERIAL)
 #include <ZephyrUSBCDC.h>
 #define ZEPHCORE_USBD_DETACH 1

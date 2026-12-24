@@ -104,7 +104,7 @@ static void process_kiss_rx();
 #include <mesh/Ax25Address.h>
 #endif
 
-#if ZEPHCORE_USB_STACK
+#if ZEPHCORE_USB_STACK || defined(ZEPHCORE_KISS_USB)
 #include <ZephyrUSBCDC.h>
 #endif
 
@@ -1141,7 +1141,9 @@ int main(void)
 
 	/* USB up first so the host can enumerate; wait up to 1 s for the port to
 	 * open (DTR), else the banner is buffered for a later attach. */
-#if ZEPHCORE_USB_STACK && DT_HAS_COMPAT_STATUS_OKAY(zephyr_cdc_acm_uart) && \
+#ifdef ZEPHCORE_KISS_USB
+	zephcore_usbd_init();
+#elif ZEPHCORE_USB_STACK && DT_HAS_COMPAT_STATUS_OKAY(zephyr_cdc_acm_uart) && \
 	!IS_ENABLED(CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT) && \
 	(IS_ENABLED(CONFIG_USB_CDC_ACM) || IS_ENABLED(CONFIG_USBD_CDC_ACM_CLASS))
 	zephcore_usbd_init();
