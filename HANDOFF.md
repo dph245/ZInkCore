@@ -1,6 +1,6 @@
 # ZInkCore · Übergabe vom 24. Dezember 2026
 
-**Paralleler RX-Duty-Dauerlauf auf M1 und T1000-E läuft.** Beide Geräte ungestört weiterlaufen lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. P4.6 ist auf `dev` in Hardwareabnahme, P5 zurückgestellt. Der Auslöser des ersten LR1110-BUSY-Hängers bleibt offen.
+**Paralleler RX-Duty-Dauerlauf auf M1 und T1000-E läuft.** Beide Geräte ungestört weiterlaufen lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. P4.6 ist auf `dev` in Hardwareabnahme, P5.1 und P5.2 sind lokal geprüft. Der Auslöser des ersten LR1110-BUSY-Hängers bleibt offen.
 
 ## RX-Duty · Abendstand 24.12.
 
@@ -45,7 +45,12 @@ Vor dem Commit am 24.12. erneut 466/466 regulär und 466/466 unter ASan/UBSan mi
 1. [Messanleitung](firmware/0.2.8-t6d3/TEST.md) am T1000-E fortsetzen. Zwei bis drei weitere Steckzyklen, echte passive USB-KISS-Daten nach jeder Enumeration, BLE-KISS, Suspend/Resume und nächste BLE-OTA prüfen. Ohne VBUS muss USB wieder aus sein. HFXO-Anteil als 100 × Δxtal_ms / Δidle_ms innerhalb desselben Boots bestimmen.
 2. Vor dem M1-Wechsel t6-Ausgangswerte sichern. Nutzer testet M1-V mit denselben Steck- und Bootfällen sowie unveränderter Funkkonfiguration. Keine Übertragung der T1000-E-HF-Ergebnisse auf den M1 voraussetzen.
 3. P4.6.1 korrigiert den lokalen Zustand nach einem Disable-Fehler. Bei einem tatsächlich beobachteten Treiberfehler separat prüfen, ob EP0 und HFXO freigegeben wurden. Kein Release beauftragt.
-4. **P5 zurückgestellt**. Seltene unbekannte letzte Hops bei schwachen LR1110-Paketen. OnAir 492847 mit Brocken1 ist ein möglicher Vergleich zum auffälligen PATH, kein gesicherter Mitschnitt derselben Aussendung. Ursache offen. Keine gemeinsame Ursache mit P4 oder P2 annehmen.
+4. **P5.1 und P5.2**. [Offline-Auswertung](docs/P5_2d.md) einschließlich
+   Flood-Gruppierung abgenommen. [Recorder](docs/P5_2f.md) vorbereitet, kein
+   Start im laufenden Hardwaretest. [P5.2e.3](docs/adr/0027-encrypted-flood-length.md)
+   auf dem Host geprüft, HF-Abnahme offen. [Projektstatus](PROJECT_STATUS.md)
+   enthält die Grenzen der Zuordnung.
+   Seltene unbekannte letzte Hops bei schwachen LR1110-Paketen. OnAir 492847 mit Brocken1 ist ein möglicher Vergleich zum auffälligen PATH, kein gesicherter Mitschnitt derselben Aussendung. Ursache offen. Keine gemeinsame Ursache mit P4 oder P2 annehmen.
 
 ## P3 · Paket-RSSI und frühere t6-Tests
 

@@ -413,10 +413,35 @@ void Mesh::removeSelfFromPath(Packet* pkt) {
   }
 }
 
+// ZEPHCORE: v1 encrypted floods carry at least one complete block after the MAC.
+static bool validFloodPayloadLength(const Packet* packet) {
+  if (packet->getPayloadVer() != PAYLOAD_VER_1) return true;
+  unsigned prefix;
+  switch (packet->getPayloadType()) {
+    case PAYLOAD_TYPE_REQ:
+    case PAYLOAD_TYPE_RESPONSE:
+    case PAYLOAD_TYPE_TXT_MSG:
+    case PAYLOAD_TYPE_PATH:
+      prefix = 2 * PATH_HASH_SIZE + CIPHER_MAC_SIZE;
+      break;
+    case PAYLOAD_TYPE_GRP_TXT:
+    case PAYLOAD_TYPE_GRP_DATA:
+      prefix = PATH_HASH_SIZE + CIPHER_MAC_SIZE;
+      break;
+    case PAYLOAD_TYPE_ANON_REQ:
+      prefix = PATH_HASH_SIZE + PUB_KEY_SIZE + CIPHER_MAC_SIZE;
+      break;
+    default:
+      return true;
+  }
+  return packet->payload_len > prefix && (packet->payload_len - prefix) % CIPHER_BLOCK_SIZE == 0;
+}
+
 DispatcherAction Mesh::routeRecvPacket(Packet* packet) {
   uint8_t n = packet->getPathHashCount();
   if (packet->isRouteFlood() && !packet->isMarkedDoNotRetransmit()
-    && (n + 1)*packet->getPathHashSize() <= MAX_PATH_SIZE && allowPacketForward(packet)) {
+    && (n + 1)*packet->getPathHashSize() <= MAX_PATH_SIZE
+    && validFloodPayloadLength(packet) && allowPacketForward(packet)) {  // ZEPHCORE: before role accounting
     // append this node's hash to 'path'
     self_id.copyHashTo(&packet->path[n * packet->getPathHashSize()], packet->getPathHashSize());
     packet->setPathHashCount(n + 1);

@@ -396,3 +396,124 @@ TEST(flood_ack_path_priority, "UNIT-CHAT-012",
 	CHECK(mesh.getNumSentAx25() == 1 && mesh.getNumSentFlood() == 3);
 	CHECK(mesh.getTotalAirTime() == 400 && pool.getFreeCount() == 32);
 }
+
+namespace {
+struct RelayProbe : ChatMesh {
+	using ChatMesh::ChatMesh;
+	unsigned decisions = 0, queued = 0;
+	std::vector<uint8_t> logged;
+	bool allowPacketForward(const mesh::Packet*) override { ++decisions; return true; }
+	void logRxRaw(float, float, const uint8_t* bytes, int len) override {
+		logged.assign(bytes, bytes + len);
+	}
+	void queueRetransmit(mesh::Packet* pkt, uint8_t, uint32_t) override {
+		++queued;
+		releasePacket(pkt);
+	}
+};
+
+struct RelayFixture {
+	test_support::Clock clock;
+	test_support::Radio radio;
+	StaticPoolPacketManager pool;
+	Rng rng;
+	Rtc rtc;
+	Tables tables;
+	RelayProbe node{radio, clock, rng, rtc, pool, tables};
+
+	RelayFixture() {
+		uint8_t seed[SEED_SIZE] = {7};
+		node.self_id.fromSeed(seed);
+		node.begin();
+	}
+
+	void receive(int type, int route, int length, int width, int hops, bool forward) {
+		std::vector<uint8_t> raw = {uint8_t((type << 2) | route)};
+		if (route == ROUTE_TYPE_TRANSPORT_FLOOD || route == ROUTE_TYPE_TRANSPORT_DIRECT)
+			raw.insert(raw.end(), {1, 2, 3, 4});
+		raw.push_back(uint8_t(((width - 1) << 6) | hops));
+		const bool direct = route == ROUTE_TYPE_DIRECT || route == ROUTE_TYPE_TRANSPORT_DIRECT;
+		for (int i = 0; i < width * hops; ++i)
+			raw.push_back(direct ? node.self_id.pub_key[i % width] : uint8_t(i + 1));
+		raw.insert(raw.end(), length, uint8_t(node.self_id.pub_key[0] ^ 0x55));
+		const auto before = direct ? node.getNumRecvDirect() : node.getNumRecvFlood();
+		node.decisions = node.queued = 0;
+		node.logged.clear();
+		radio.incoming.push_back(raw);
+		node.loop();
+		CHECK(node.logged == raw);
+		CHECK((direct ? node.getNumRecvDirect() : node.getNumRecvFlood()) == before + 1);
+		if (node.queued != unsigned(forward))
+			throw std::runtime_error("type=" + std::to_string(type) + " route=" + std::to_string(route) +
+				" length=" + std::to_string(length) + " queued=" + std::to_string(node.queued));
+		CHECK(node.decisions == unsigned(forward));
+		CHECK(pool.getFreeCount() == 32);
+	}
+};
+}
+
+TEST(req_flood_alignment, "UNIT-CHAT-014", "A malformed 29-byte REQ remains observable but never reaches forwarding policy") {
+	RelayFixture f;
+	for (int route : {ROUTE_TYPE_FLOOD, ROUTE_TYPE_TRANSPORT_FLOOD}) {
+		f.receive(PAYLOAD_TYPE_REQ, route, 20, 1, 9, true);
+		f.receive(PAYLOAD_TYPE_REQ, route, 36, 1, 0, true);
+		for (int hops : {3, 4, 5, 5, 4, 5})
+			f.receive(PAYLOAD_TYPE_REQ, route, 29, 1, hops, false);
+	}
+}
+
+TEST(encrypted_flood_lengths, "UNIT-CHAT-015", "All seven encrypted flood types respect v1 lengths regardless of hop width") {
+	RelayFixture f;
+	const std::vector<int> peer{20,36,52,68,84,100,116,132,148,164,180};
+	const std::vector<int> group{19,35,51,67,83,99,115,131,147,163,179};
+	const std::vector<int> anon{51,67,83,99,115,131,147,163,179};
+	for (int type : {PAYLOAD_TYPE_REQ, PAYLOAD_TYPE_RESPONSE, PAYLOAD_TYPE_TXT_MSG,
+			 PAYLOAD_TYPE_PATH, PAYLOAD_TYPE_GRP_TXT, PAYLOAD_TYPE_GRP_DATA, PAYLOAD_TYPE_ANON_REQ}) {
+		const auto& lengths = type == PAYLOAD_TYPE_ANON_REQ ? anon :
+			(type == PAYLOAD_TYPE_GRP_TXT || type == PAYLOAD_TYPE_GRP_DATA) ? group : peer;
+		for (int n = 0; n <= 184; ++n) {
+			bool valid = std::find(lengths.begin(), lengths.end(), n) != lengths.end();
+			for (int width : {1, 2, 3}) {
+				f.receive(type, ROUTE_TYPE_FLOOD, n, width, 1, valid);
+				f.receive(type, ROUTE_TYPE_TRANSPORT_FLOOD, n, width, 1, valid);
+			}
+		}
+	}
+}
+
+TEST(flood_length_scope, "UNIT-CHAT-016", "Direct transit, ACK extensions and non-encrypted flood handling stay unchanged") {
+	RelayFixture f;
+	for (int route : {ROUTE_TYPE_DIRECT, ROUTE_TYPE_TRANSPORT_DIRECT})
+		f.receive(PAYLOAD_TYPE_REQ, route, 29, 2, 1, true);
+	for (int route : {ROUTE_TYPE_FLOOD, ROUTE_TYPE_TRANSPORT_FLOOD}) {
+		for (int n : {4, 6})
+			f.receive(PAYLOAD_TYPE_ACK, route, n, 1, 0, true);
+		for (int type : {PAYLOAD_TYPE_TRACE, PAYLOAD_TYPE_CONTROL, PAYLOAD_TYPE_MULTIPART, PAYLOAD_TYPE_RAW_CUSTOM})
+			f.receive(type, route, 9, 1, 1, false);
+	}
+}
+
+TEST(flood_signed_advert, "UNIT-CHAT-017", "A signed advert still reaches the relay decision on both flood routes") {
+	RelayFixture f;
+	mesh::LocalIdentity sender;
+	uint8_t seed[SEED_SIZE] = {9};
+	sender.fromSeed(seed);
+	uint8_t app[32];
+	AdvertDataBuilder builder(ADV_TYPE_CHAT, "Relay");
+	int len = builder.encodeTo(app);
+	for (int route : {ROUTE_TYPE_FLOOD, ROUTE_TYPE_TRANSPORT_FLOOD}) {
+		auto* packet = f.node.createAdvert(sender, app, len);
+		CHECK(packet != nullptr);
+		std::vector<uint8_t> raw{uint8_t((PAYLOAD_TYPE_ADVERT << 2) | route)};
+		if (route == ROUTE_TYPE_TRANSPORT_FLOOD)
+			raw.insert(raw.end(), {1, 2, 3, 4});
+		raw.push_back(0);
+		raw.insert(raw.end(), packet->payload, packet->payload + packet->payload_len);
+		f.pool.free(packet);
+		f.radio.incoming.push_back(raw);
+		f.node.loop();
+		CHECK(f.node.logged == raw);
+		++f.rtc.now;
+	}
+	CHECK(f.node.queued == 2 && f.node.decisions == 2);
+}

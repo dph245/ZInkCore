@@ -3,6 +3,11 @@
 Standard ZInkCore images use MeshCore. ZInkPacket profiles enable the
 AX.25 radio path from the same source tree.
 
+## MeshCore flood forwarding
+
+- Relays now skip encrypted v1 floods with missing or incomplete data blocks,
+  including transport floods. Direct routing and raw reception logs are unchanged.
+
 ## USB power management
 
 - On controllers with VBUS detection, USB CDC follows cable power. This releases the USB

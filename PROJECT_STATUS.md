@@ -1,5 +1,28 @@
 # ZInkCore – Projektübergabe
 
+## 24. Dezember 2026 – P5.1 und P5.2
+
+[Import](docs/P5_1.md), [Auswertung](docs/P5_2d.md) und [Recorder](docs/P5_2f.md)
+sind mit 23 Python-Tests geprüft. Private Daten bleiben außerhalb des Projekts.
+Der Raspi-Recorder ist vorbereitet. Eine Live-Abnahme steht aus.
+
+- P5.2a–b. Drei von 327 prüfbaren ADVERTs hatten ungültige Signaturen, alle
+  beim T1000-E mit RF-Länge 4n+3. Bei SNR ≤ −12 dB waren dort 15 von 76 RX
+  dieser Längenklasse auffällig, bei anderen Längen 0 von 107. Diese Auswahl
+  der aufgezeichneten Empfänge erlaubt keine Aussage zur Paketverlustrate.
+- P5.2c. Der LR11xx-Treiber setzt in kontinuierlichem RX den Timeout auf
+  `0xFFFFFF`. Das Löschen des RX-Puffers und der Standby-Status nach dem Lesen
+  bleiben ein separater Prüfpunkt in `lr11xx_lora.c` (Stand b3c55838, Zeilen
+  715–716 und 900–906). Kein Nachweis einer Ursache für die beobachteten Fehler.
+- P5.2d–e.1. Von 31 Auffälligkeiten bilden sechs REQs eine Gruppe mit wachsendem
+  Pfad. Die Zuordnung zu einem beschädigten Vorgänger bleibt eine Hypothese.
+- P5.2e.2–e.3. [ADR 0027](docs/adr/0027-encrypted-flood-length.md) begrenzt
+  die Änderung auf die Weiterleitung verschlüsselter V1-Floods. Rot 469/471,
+  grün 471/471 regulär und mit ASan, UBSan und LeakSanitizer. Je +80 Byte Flash
+  und unverändertes statisches RAM gegenüber b3c55838 für M1 Companion und
+  Repeater, T1000-E Companion AX.25-KISS sowie RAK4631 Forwarder mit RAK13300.
+  Keine Geräteprüfung dieser Firmwareänderung.
+
 ## 24. Dezember 2026 – Paralleler RX-Duty-Dauerlauf
 
 Der Nutzer lässt M1 und T1000-E mit RX-Duty laufen. Auf dem T1000-E

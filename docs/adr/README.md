@@ -30,3 +30,4 @@ restructure; most describe decisions taken earlier. The system view is in [../DE
 | [0024](0024-heltec-v3-hybrid-repeater.md) | Heltec V3 hybrid repeater |
 | [0025](0025-sensor-role.md) | Sensor endpoint, telemetry, subscriptions and alerts |
 | [0026](0026-dead-pair-filter.md) | Optional request backoff alongside manual forwarding rules |
+| [0027](0027-encrypted-flood-length.md) | Encrypted v1 flood payload lengths before relay |

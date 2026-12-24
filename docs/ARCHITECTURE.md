@@ -244,6 +244,13 @@ Path_len byte:
 
 **Flood routing**: Packet has no destination path. Each relay node appends its identity hash to `path[]` and retransmits. Priority decreases with hop count, except for a flooded ACK or path return, which is queued at priority 0 like direct traffic, so a backlog after a busy channel sends it first. `allowPacketForward()` is the gatekeeper.
 
+Before calling the role's `allowPacketForward()`, `Mesh::routeRecvPacket()` requires
+at least one whole 16-byte block and no partial block for encrypted v1 floods,
+including transport floods ([ADR 0027](adr/0027-encrypted-flood-length.md)).
+The fixed prefix including the MAC occupies four bytes for REQ, RESPONSE, TXT_MSG
+and PATH, three for GRP_TXT and GRP_DATA, and 35 for ANON_REQ. Raw RX logging,
+local processing and earlier duplicate tracking remain unchanged.
+
 **Direct routing**: Packet carries a source-routed `path[]`. Each relay node checks if the first path hash matches its own identity, removes itself, and forwards. Path is built from previous flood packets' accumulated hashes. Every forwarded direct packet, ACKs included (upstream 1.18.0), waits `getDirectRetransmitDelay()`; extra multi-ACKs and the final ACK are 300 ms apart.
 
 **Deduplication**: `SimpleMeshTables` maintains a circular buffer of 160 packet hashes (8 bytes each, SHA-256 truncated); ACKs are deduped through the same packet-hash path. `wasSeen()` is a pure query; call sites insert explicitly via `markSeen()` to prevent duplicate processing and retransmission.
