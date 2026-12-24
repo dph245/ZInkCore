@@ -41,6 +41,9 @@ const LoRaRadioOps kLoRaRadioOps = {
 	.lbt_rx_evidence = nullptr,
 	.last_snr_x4 = lr11xx_get_last_snr_x4,
 	.last_signal_rssi = lr11xx_get_last_signal_rssi,
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+	.last_rx_crc = lr11xx_last_rx_crc,
+#endif
 };
 
 } /* namespace mesh */

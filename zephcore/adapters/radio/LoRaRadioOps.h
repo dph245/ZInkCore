@@ -71,6 +71,9 @@ struct LoRaRadioOps {
 	int8_t (*last_snr_x4)(const struct device *dev);
 	/* LoRa SignalRssiPkt in whole dBm for the same RX callback. */
 	int8_t (*last_signal_rssi)(const struct device *dev);
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+	bool (*last_rx_crc)(const struct device *, uint16_t, uint32_t *, uint32_t *);
+#endif
 };
 
 extern const LoRaRadioOps kLoRaRadioOps;

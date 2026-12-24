@@ -14,6 +14,9 @@
 #include <zephyr/drivers/spi.h>
 #include <zephyr/drivers/lora.h>
 #include <zephyr/kernel.h>
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+#include <zephyr/sys/crc.h>
+#endif
 #include <zephyr/logging/log.h>
 #include <string.h>
 #include <math.h>
@@ -424,11 +427,22 @@ static bool lr11xx_rx_header_lacks_crc(struct lr11xx_data *data)
 	bool crc_present = true;
 	lr11xx_radio_lora_cr_t cr;
 
-	if (data->modem_cfg.packet_crc_disable ||
-	    lr11xx_radio_get_lora_rx_info(&data->hal_ctx, &crc_present, &cr) !=
-		    LR11XX_STATUS_OK) {
+	if (data->modem_cfg.packet_crc_disable) {
 		return false;
 	}
+	if (lr11xx_radio_get_lora_rx_info(&data->hal_ctx, &crc_present, &cr) != LR11XX_STATUS_OK) {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+		data->hal_ctx.diag.crc_info_fail++;
+		data->hal_ctx.diag.events[data->hal_ctx.diag.next].flags |= LR_RX_INFO_FAILED;
+#endif
+		return false;
+	}
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	struct lr11xx_rx_diag *diag = &data->hal_ctx.diag;
+
+	diag->crc_absent += !crc_present;
+	diag->events[diag->next].flags |= crc_present ? LR_RX_CRC_PRESENT : LR_RX_CRC_ABSENT;
+#endif
 	return !crc_present;
 }
 
@@ -562,6 +576,17 @@ static int lr11xx_irq_get(const struct device *dev, uint32_t *irq_out)
 		irq &= ~LR11XX_SYSTEM_IRQ_HEADER_ERROR;
 	}
 
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	if (data->common.op == LORA_RADIO_OP_RX || data->common.op == LORA_RADIO_OP_RX_DUTY_CYCLE) {
+		struct lr11xx_rx_diag *diag = &data->hal_ctx.diag;
+
+		diag->rx_done += !!(raw & LR11XX_SYSTEM_IRQ_RX_DONE);
+		diag->crc_error += !!(raw & LR11XX_SYSTEM_IRQ_CRC_ERROR);
+		diag->header_error += !!(raw & LR11XX_SYSTEM_IRQ_HEADER_ERROR);
+		diag->header_masked += !!((raw ^ irq) & LR11XX_SYSTEM_IRQ_HEADER_ERROR);
+		diag->packet_active = !!data->zc.rx_packet_active;
+	}
+#endif
 	lora_radio_zc_irq_note(dev, irq);
 	*irq_out = irq;
 	return 0;
@@ -841,13 +866,17 @@ static int lr11xx_rx_duty_cycle_start(const struct device *dev, uint32_t rx_us,
 /* Read the packet behind an RX done, CRC error or header error interrupt.
  * Delivered unless CRC_ERROR, a header error with no valid header, or a
  * header without the payload-CRC flag. */
-static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf, uint8_t size,
-			  int16_t *rssi, int8_t *snr)
+static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf,
+				 uint8_t size, int16_t *rssi, int8_t *snr)
 {
 	struct lr11xx_data *data = dev->data;
 	void *ctx = &data->hal_ctx;
 	lr11xx_radio_rx_buffer_status_t rx_stat;
 	int len = -EIO;
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	struct lr11xx_rx_diag *diag = &data->hal_ctx.diag;
+	struct lr11xx_rx_event *event = &diag->events[diag->next];
+#endif
 
 	if ((irq & LR11XX_SYSTEM_IRQ_RX_DONE) &&
 	    !(irq & (LR11XX_SYSTEM_IRQ_CRC_ERROR | LR11XX_SYSTEM_IRQ_HEADER_ERROR))) {
@@ -857,6 +886,11 @@ static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf, 
 			return -EIO;
 		} else if (lr11xx_radio_get_rx_buffer_status(ctx, &rx_stat) == LR11XX_STATUS_OK &&
 			   rx_stat.pld_len_in_bytes > 0) {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+			event->length = rx_stat.pld_len_in_bytes;
+			event->offset = rx_stat.buffer_start_pointer;
+			event->flags |= LR_RX_BUFFER_STATUS_VALID;
+#endif
 			/* GetPacketStatus read here rather than through the SDK, which
 			 * rounds the SNR to whole dB: RssiPkt, SnrPkt (quarter dB),
 			 * SignalRssiPkt. Conversions as lr11xx_radio_get_lora_pkt_status(). */
@@ -871,9 +905,24 @@ static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf, 
 			data->last_signal_rssi = -(int8_t)(pkt_raw[2] >> 1);
 
 			len = MIN(rx_stat.pld_len_in_bytes, size);
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+			event->flags |= LR_RX_STATUS_VALID;
+			event->rssi = *rssi;
+			event->signal_rssi = data->last_signal_rssi;
+			event->snr_x4 = data->last_snr_x4;
+			event->read_len = len;
+#endif
 			if (lr11xx_regmem_read_buffer8(ctx, buf, rx_stat.buffer_start_pointer, len) != LR11XX_STATUS_OK) {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+				diag->buffer_fail++;
+				event->flags |= LR_RX_BUFFER_FAILED;
+#endif
 				return -EIO;
 			}
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+			event->h1 = crc32_ieee(buf, len);
+			event->flags |= LR_RX_H1_VALID;
+#endif
 		} else {
 			LOG_WRN("RX: invalid length");
 		}
@@ -898,6 +947,10 @@ static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf, 
 		}
 	}
 	if (lr11xx_regmem_clear_rxbuffer(ctx) != LR11XX_STATUS_OK) {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+		diag->clear_fail++;
+		event->flags |= LR_RX_CLEAR_FAILED;
+#endif
 		return -EIO;
 	}
 
@@ -908,6 +961,53 @@ static int lr11xx_rx_read(const struct device *dev, uint32_t irq, uint8_t *buf, 
 
 	return len;
 }
+
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+static int lr11xx_rx_read_diag(const struct device *dev, uint32_t irq, uint8_t *buf, uint8_t size,
+			  int16_t *rssi, int8_t *snr)
+{
+	struct lr11xx_data *data = dev->data;
+	struct lr11xx_rx_diag *diag = &data->hal_ctx.diag;
+	struct lr11xx_rx_event *event = &diag->events[diag->next];
+
+	*event = (struct lr11xx_rx_event){
+		.seq = ++diag->sequence, .time_ms = k_uptime_get_32(),
+		.raw_irq = data->last_irq_raw, .irq = irq,
+	};
+	if (data->common.op == LORA_RADIO_OP_RX_DUTY_CYCLE) {
+		event->flags |= LR_RX_DUTY;
+	}
+	if (data->in_standby) {
+		event->flags |= LR_RX_STANDBY_BEFORE;
+	}
+	if (diag->packet_active) {
+		event->flags |= LR_RX_PACKET_ACTIVE;
+	}
+	diag->active = true;
+	int len = lr11xx_rx_read(dev, irq, buf, size, rssi, snr);
+	diag->active = false;
+	event->result = len;
+	if (data->in_standby) {
+		event->flags |= LR_RX_STANDBY_AFTER;
+	}
+	if (data->hal_ctx.busy_timeout) {
+		event->flags |= LR_RX_BUSY_TIMEOUT;
+	}
+	if (len > 0) {
+		diag->accepted++;
+		diag->length_mod4[event->length % 4]++;
+	} else {
+		diag->rejected++;
+	}
+	if (diag->count < LR11XX_RX_HISTORY) {
+		diag->count++;
+	} else {
+		diag->overwritten++;
+	}
+	diag->next = (diag->next + 1) % LR11XX_RX_HISTORY;
+	return len;
+}
+#endif
 
 static uint32_t lr11xx_airtime(const struct device *dev, uint32_t data_len)
 {
@@ -1206,6 +1306,24 @@ int8_t lr11xx_get_last_signal_rssi(const struct device *dev)
 
 	return data->last_signal_rssi;
 }
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+bool lr11xx_last_rx_crc(const struct device *dev, uint16_t len, uint32_t *seq, uint32_t *h1)
+{
+	const struct lr11xx_data *data = dev->data;
+	const struct lr11xx_rx_diag *diag = &data->hal_ctx.diag;
+	/* The next RX read runs on the same work item after this callback. */
+	const unsigned last = (diag->next + LR11XX_RX_HISTORY - 1) % LR11XX_RX_HISTORY;
+	const struct lr11xx_rx_event *event = &diag->events[last];
+
+	if (!diag->count || diag->active || !(event->flags & LR_RX_H1_VALID) ||
+	    event->result <= 0 || event->result != len) {
+		return false;
+	}
+	*seq = event->seq;
+	*h1 = event->h1;
+	return true;
+}
+#endif
 
 uint32_t lr11xx_get_wakeup_time_us(const struct device *dev)
 {
@@ -1487,7 +1605,11 @@ static const struct lora_radio_ops lr11xx_radio_ops = {
 	.rx_prepare = lr11xx_rx_prepare,
 	.rx_start = lr11xx_rx_start,
 	.rx_duty_cycle_start = lr11xx_rx_duty_cycle_start,
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	.rx_read = lr11xx_rx_read_diag,
+#else
 	.rx_read = lr11xx_rx_read,
+#endif
 	.airtime = lr11xx_airtime,
 };
 

@@ -294,6 +294,9 @@ protected:
 private:
 	ZephyrDataStore *_store;
 	BaseSerialInterface *_serial;
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	uint32_t _diag_raw_too_long = 0;
+#endif
 	GetBatteryCallback _batt_cb;
 	mesh::MainBoard *_board = nullptr;
 	RadioReconfigureCallback _radio_reconfig_cb;

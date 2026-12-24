@@ -1,6 +1,9 @@
 #pragma once
 
 #include <mesh/MeshCore.h>
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32  // ZEPHCORE: mesh-thread receive diagnostics
+#include <mesh/RxCrcHistory.h>
+#endif
 #include <mesh/Identity.h>
 #include <mesh/Packet.h>
 #include <mesh/Utils.h>
@@ -25,6 +28,12 @@ public:
  * \brief  Abstraction of this device's packet radio.
 */
 class Radio {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32  // ZEPHCORE: shared by recvRaw and the synchronous raw push
+protected:
+  RxCrcHistory _rx_crc{};
+public:
+  RxCrcHistory& rxCrcHistory() { return _rx_crc; }
+#endif
 public:
   virtual void begin() { }
 

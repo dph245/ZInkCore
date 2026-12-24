@@ -693,6 +693,19 @@ In explicit-header mode the chip checks the payload CRC only when the received h
 
 One register or command read per received LoRa frame. GFSK and a CRC-off configuration are unchanged. Evidence and limits: `devdocs/lld/03-radio-contract.md` §15.
 
+With `CONFIG_LORA_LR11XX_RX_DIAG` enabled, LR11xx records overlapping IRQ
+counts and the last 32 receive reads under the radio lock. Metadata distinguishes
+a missing CRC flag from a failed header query. A failed query alone still
+permits further processing. The adapter counts ring drops and dequeues, and
+the Companion counts oversize raw pushes. The optional
+`CONFIG_LORA_LR11XX_RX_DIAG_CRC32` correlates the SPI read, RX ring copy
+and recvRaw output by carrying the read sequence and checksums in the
+RX slot. The mesh thread retains the last 32 dequeues separately. Before
+the next dequeue the Companion records the RF checksum of the final 0x88
+frame and the transport result in that same entry. Transport acceptance
+does not establish delivery to the client. [P5.3](P5_3.md) defines these
+RAM-only diagnostics, which are disabled by default.
+
 ### 5.2.4 SX1262 AGC lockup fix (register 0x08B5)
 
 With `CONFIG_ZEPHCORE_SX126X_HELTEC_REG_PATCH` (default y wherever the devicetree has a `semtech,sx1262`, as

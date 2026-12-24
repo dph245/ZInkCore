@@ -8,6 +8,9 @@
 #include "pm_sleep_guard.h"
 #include <mesh/MeshCore.h>   /* MAX_TRANS_UNIT */
 #include <zephyr/kernel.h>
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+#include <zephyr/sys/crc.h>
+#endif
 #include <zephyr/random/random.h>
 #include <string.h>
 #include <stdio.h>
@@ -279,6 +282,9 @@ void LoRaRadio::rxCallbackStatic(const struct device *dev, uint8_t *data,
 	uint8_t next_head = (head + 1) % RX_RING_SIZE;
 	if (next_head == (uint8_t)atomic_get(&self->_rx_tail)) {
 		LOG_WRN("RX ring full, dropping new packet");
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+		atomic_inc(&self->_diag_ring_drop);
+#endif
 		atomic_inc(&self->_packets_recv_errors);
 		if (self->_rx_cb) {
 			self->_rx_cb(self->_rx_cb_user_data);
@@ -289,6 +295,12 @@ void LoRaRadio::rxCallbackStatic(const struct device *dev, uint8_t *data,
 	RxPacket *pkt = &self->_rx_ring[head];
 	uint16_t copy_len = (size > sizeof(pkt->data)) ? sizeof(pkt->data) : size;
 	memcpy(pkt->data, data, copy_len);
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+	pkt->crc = {};
+	pkt->crc.h2 = crc32_ieee(pkt->data, copy_len);
+	pkt->crc.h1_valid = self->_ops.last_rx_crc &&
+		self->_ops.last_rx_crc(dev, copy_len, &pkt->crc.seq, &pkt->crc.h1);
+#endif
 	pkt->len = copy_len;
 	pkt->rssi = rssi;
 	if (self->_ops.last_signal_rssi) {
@@ -794,10 +806,16 @@ int LoRaRadio::recvRaw(uint8_t *bytes, int sz)
 	}
 
 	memcpy(bytes, pkt->data, len);
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+	_rx_crc.record(pkt->crc, crc32_ieee(bytes, len), pkt->len, len);
+#endif
 	_last_rssi = _ops.last_signal_rssi && _prefs->signal_rssi == 1
 		? pkt->signal_rssi : pkt->rssi;
 	_last_snr = (float)pkt->snr_x4 / 4.0f;
 	atomic_set(&_rx_tail, (tail + 1) % RX_RING_SIZE);
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	atomic_inc(&_diag_delivered);
+#endif
 	return (int)len;
 }
 

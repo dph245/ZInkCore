@@ -16,6 +16,9 @@ extern "C" {
 #include <zephyr/drivers/spi.h>
 
 #include "lr11xx_hal.h"
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+#include "lr11xx_rx_diag.h"
+#endif
 
 /**
  * @brief HAL context passed as 'context' to all lr11xx_hal_* functions.
@@ -46,6 +49,9 @@ struct lr11xx_hal_context {
 	volatile bool radio_is_sleeping;
 	bool waking;
 	bool busy_timeout;
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	struct lr11xx_rx_diag diag;
+#endif
 };
 
 /**

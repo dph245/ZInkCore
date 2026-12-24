@@ -50,6 +50,10 @@ void lr11xx_recalibrate(const struct device *dev);
  * whole dB). Valid inside that callback, for the packet it is delivering. */
 int8_t lr11xx_get_last_snr_x4(const struct device *dev);
 int8_t lr11xx_get_last_signal_rssi(const struct device *dev);
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+/* Only inside the RX callback on the IRQ work queue of this device. */
+bool lr11xx_last_rx_crc(const struct device *dev, uint16_t len, uint32_t *seq, uint32_t *h1);
+#endif
 
 /* Adaptive CAD. The offset is added to the base detPeak on every LBT CAD from
  * the next one on, clamped to [lr11xx_cad_peak_min(), lr11xx_cad_peak_max()]. */

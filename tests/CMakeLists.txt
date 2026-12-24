@@ -13,7 +13,7 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" "${LR11XX_EXTRACT}"
   "${LR11XX_DRIVER}" "${CMAKE_CURRENT_BINARY_DIR}/lr11xx_rx.inc" "${LR11XX_HAL}"
   COMMAND_ERROR_IS_FATAL ANY)
 set(SX126X_PATCH "${PRODUCTION}/patches/zephyr/0003-lora-sx126x-native.patch")
-set(RSSI_SOURCES "${PRODUCTION}/helpers/CommonCLI.cpp" "${PRODUCTION}/adapters/radio/LoRaRadio.cpp" "${SX126X_PATCH}")
+set(RSSI_SOURCES "${PRODUCTION}/app/CompanionMesh.cpp" "${PRODUCTION}/helpers/CommonCLI.cpp" "${PRODUCTION}/adapters/radio/LoRaRadio.cpp" "${SX126X_PATCH}")
 set(RSSI_EXTRACT "${CMAKE_CURRENT_LIST_DIR}/support/extract_packet_rssi.py")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${RSSI_SOURCES} "${RSSI_EXTRACT}")
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${RSSI_EXTRACT}" ${RSSI_SOURCES}

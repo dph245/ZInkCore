@@ -274,6 +274,9 @@ private:
 		int16_t rssi;
 		int8_t snr_x4;   /* quarter dB */
 		int8_t signal_rssi;
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+		RxCrcStamp crc;
+#endif
 	};
 	RxPacket _rx_ring[RX_RING_SIZE];
 	atomic_t _rx_head;
@@ -437,6 +440,10 @@ private:
 	atomic_t _packets_recv;
 	atomic_t _packets_sent;
 	atomic_t _packets_recv_errors;
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+	atomic_t _diag_ring_drop{};
+	atomic_t _diag_delivered{};
+#endif
 	/* Receptions ended (packet or error), for the dispatcher's wait. */
 	atomic_t _rx_end_seq;
 	atomic_t _rx_end_ms;   /* k_uptime_get_32() of the last end, 0 = none */

@@ -11,3 +11,18 @@ config LORA_LR11XX
 	help
 	  Enable driver for Semtech LR1110/LR1120/LR1121 LoRa transceivers.
 	  Uses native Semtech lr11xx_driver SDK with Zephyr LoRa driver API.
+
+config LORA_LR11XX_RX_DIAG
+	bool "LR11xx RX diagnostic counters and recent events"
+	depends on LORA_LR11XX
+	help
+	  Keep per-radio receive statistics and 32 metadata records in RAM
+	  for local diagnostic builds. No packet bytes or additional SPI reads.
+
+config LORA_LR11XX_RX_DIAG_CRC32
+	bool "Compare LR11xx RX bytes across driver and software ring"
+	depends on LORA_LR11XX_RX_DIAG
+	select CRC
+	help
+	  Compute IEEE CRC32 at three existing RX boundaries. This costs
+	  processing time before RX rearm and during packet delivery.

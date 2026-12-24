@@ -4,6 +4,9 @@
  */
 
 #include "CompanionMesh.h"
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+#include <zephyr/sys/crc.h>
+#endif
 #include <mesh/Utils.h>
 #include <helpers/TxtDataHelpers.h>
 #include <string.h>
@@ -374,7 +377,16 @@ void CompanionMesh::sendPacketSent(uint8_t result, uint32_t tag, uint32_t est_ti
 /* [push_code][data...], only while an app is listening (pushes are lossy) */
 void CompanionMesh::sendPush(uint8_t code, const uint8_t *data, size_t len)
 {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+	auto *history = code == PUSH_CODE_LOG_RX_DATA ? &_radio->rxCrcHistory() : nullptr;
+#endif
 	if (!_serial || !_serial->isConnected()) {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+		if (history) {
+			history->current().push = mesh::RxCrcHistory::Push::Disconnected;
+			++history->disconnected;
+		}
+#endif
 		return;
 	}
 
@@ -389,6 +401,16 @@ void CompanionMesh::sendPush(uint8_t code, const uint8_t *data, size_t len)
 		memcpy(&frame[1], data, len);
 	}
 	LOG_DBG("sendPush: code=0x%02x len=%u", code, (unsigned)(1 + len));
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+	if (history) {
+		auto &entry = history->current();
+		entry.push_len = len - 2;  // len includes SNR and RSSI
+		entry.h4 = crc32_ieee(frame + 3, entry.push_len);
+		entry.h4_valid = true;
+		history->finishPush(writeFrame(frame, 1 + len));
+		return;
+	}
+#endif
 	writeFrame(frame, 1 + len);
 }
 
@@ -1541,7 +1563,15 @@ void CompanionMesh::onContactResponse(const ContactInfo &contact, const uint8_t 
 void CompanionMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len)
 {
 	// Arduino: PUSH_CODE_LOG_RX_DATA (0x88), snr*4, rssi, raw_bytes...
-	if (len + 3 > MAX_FRAME_SIZE) return;  // buffer overflow protection
+	if (len + 3 > MAX_FRAME_SIZE) {
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+		++_diag_raw_too_long;
+#endif
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG_CRC32
+		_radio->rxCrcHistory().current().push = mesh::RxCrcHistory::Push::Oversize;
+#endif
+		return;
+	}
 
 	uint8_t buf[MAX_FRAME_SIZE];
 	int i = 0;

@@ -308,6 +308,12 @@ lr11xx_hal_status_t lr11xx_hal_read(const void *context, const uint8_t *command,
 				return LR11XX_HAL_STATUS_ERROR;
 			}
 
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+			if (ctx->diag.active) {
+				ctx->diag.status_retry++;
+				ctx->diag.events[ctx->diag.next].retries++;
+			}
+#endif
 			gpio_pin_set_dt(&ctx->nss, 1);
 			ret = spi_write(ctx->spi_dev, &ctx->spi_cfg, &tx);
 			gpio_pin_set_dt(&ctx->nss, 0);
@@ -340,6 +346,18 @@ lr11xx_hal_status_t lr11xx_hal_read(const void *context, const uint8_t *command,
 		if (LR11XX_STAT1_CMD_STATUS(stat1) == LR11XX_CMD_STATUS_DATA) {
 			return LR11XX_HAL_STATUS_OK;
 		}
+#ifdef CONFIG_LORA_LR11XX_RX_DIAG
+		if (ctx->diag.active) {
+			struct lr11xx_rx_event *e = &ctx->diag.events[ctx->diag.next];
+
+			e->bad_opcode = command_length >= 2 ? ((uint16_t)command[0] << 8) | command[1] : 0;
+			e->bad_stat1 = stat1;
+			if (attempt + 1 == LR11XX_READ_ATTEMPTS) {
+				ctx->diag.status_exhausted++;
+				e->flags |= LR_RX_STATUS_EXHAUSTED;
+			}
+		}
+#endif
 	}
 
 	/* Out of attempts.  Hand back what came in rather than failing the call:

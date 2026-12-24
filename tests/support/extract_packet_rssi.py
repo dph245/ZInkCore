@@ -3,10 +3,14 @@ import re
 import sys
 from pathlib import Path
 
-cli, radio, patch, output = map(Path, sys.argv[1:])
+companion, cli, radio, patch, output = map(Path, sys.argv[1:])
 with output.open("w") as out:
     for source, signature in [(cli, "bool CommonCLI::handleRssiCmd"),
-                              (radio, "int LoRaRadio::recvRaw")]:
+                              (radio, "int LoRaRadio::recvRaw"),
+                              (radio, "void LoRaRadio::rxCallbackStatic"),
+                              (companion, "void CompanionMesh::sendPush"),
+                              (companion, "bool CompanionMesh::writeFrame"),
+                              (companion, "void CompanionMesh::logRxRaw")]:
         match = re.search("^" + signature + r"\(.*?^\}", source.read_text(), re.M | re.S)
         if not match:
             raise ValueError(f"Missing {signature}")
