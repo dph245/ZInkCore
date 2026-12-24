@@ -1,6 +1,16 @@
 # ZInkCore · Übergabe vom 24. Dezember 2026
 
-**Paralleler RX-Duty-Dauerlauf auf M1 und T1000-E läuft.** Beide Geräte ungestört weiterlaufen lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. P4.6 ist auf `dev` in Hardwareabnahme, P5.1 und P5.2 sind lokal geprüft. Der Auslöser des ersten LR1110-BUSY-Hängers bleibt offen.
+**Paralleler RX-Duty-Dauerlauf auf M1 und T1000-E läuft.** Beide Geräte ungestört weiterlaufen lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. P4.6 ist auf `dev` in Hardwareabnahme, P5.1 und P5.2 liegen auf dev, P5.3 bis einschließlich H4 ist lokal committet. Der Auslöser des ersten LR1110-BUSY-Hängers bleibt offen.
+
+## Wiedereinstieg · P5.3c.2 abgeschlossen
+
+**24.12.2026 vor dieser Übergabe** · Branch `dev`, HEAD `3e5dda6d50613e6314dcf8b7160d5bdf0bd1cb5f`, ein lokaler Commit vor dem lokalen Trackingstand von `origin/dev` (`71c3c8ed`). Index und Arbeitsbaum sauber, keine unversionierten Dateien. Danach ausschließlich diese HANDOFF.md lokal aktualisiert. Kein Push angefordert.
+
+- [P5.3 und Ressourcenvergleich](docs/P5_3.md) umfasst die standardmäßig deaktivierte LR11xx-Diagnose und optional CRC32. H1 nach SPI, H2 im RX-Ring, H3 nach Entnahme, H4 über RF-Bytes des fertigen 0x88-Frames vor dem Transport. Die Sequenz reist im Ringplatz mit. Die [Mesh-Historie](zephcore/include/mesh/RxCrcHistory.h) hält 32 Entnahmen getrennt vom Treiber, da dieser bereits weitere Pakete einreihen kann. [Companion](zephcore/app/CompanionMesh.cpp) ergänzt den aktuellen Eintrag synchron. AX.25 kann H4 überspringen. Transportannahme umfasst auch den Überlaufplatz und belegt keine BLE-Zustellung.
+- **Host am 24.12.** vor dem Commit 483/483 regulär und 483/483 mit ASan, UBSan und LeakSanitizer laut Sitzung. [Treibertests](tests/unit/lr11xx_rx_tests.cpp) und [Übergabetests](tests/unit/packet_rssi_tests.cpp) simulieren Bus und Transport. Kein separater Simulator- oder Emulatorlauf für P5.3. Keine erneuten Tests zur Übergabe.
+- **Pristine-Builds** T1000-E Companion AX.25-KISS [aus](build-tests/p53d/off.log), [a/b](build-tests/p53d/diag.log), [H1–H4](build-tests/p53d/crc.log) und [M1 Companion](build-tests/p53d/m1.log) erfolgreich. Lokale Logs Git-ignoriert. H4 gegenüber [H1–H3](build-tests/p53c/crc.log) +480 B Flash und +256 B statisches RAM. Keine Hardware- oder HF-Abnahme für P5.3. Timing, Energie und Ursache auffälliger Pakete offen.
+- **Empfehlung für die nächste Sitzung** zuerst P5.3c.3 analysieren. H5 offline aus [Recorder](scripts/p52f.py) und [RF-Bytes](scripts/p5rx.py) bilden. Interner Diagnoseabruf und Zuordnung zu externen IDs fehlen noch. Zeitbasis, Reihenfolge, Länge, RSSI und SNR berücksichtigen. Prüfkriterium ist, auch gezielt veränderte Bytes trotz abweichender CRC zuzuordnen und mehrdeutige Fälle offen zu lassen. Die [P5.1-Sicherung](docs/P5_1.md) enthält laut lokaler Analyse 2540 T1000-E-Empfänge mit eindeutigen Paaren aus Länge und CRC32, aber keine H1–H4-Messwerte.
+- [Recorder und Startvorlage](docs/P5_2f.md) auf dem Raspi vorbereitet, seinerzeit nicht gestartet. Aktueller Betriebszustand ungeprüft. Dauerlauf unberührt lassen, keine Verbindung aufnehmen oder Geräte umstellen.
 
 ## RX-Duty · Abendstand 24.12.
 
