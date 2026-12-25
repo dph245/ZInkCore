@@ -202,6 +202,21 @@ Bestehende Produktvarianten und deren Funktionen bleiben erhalten. Nicht benöti
 4. Keep the existing development branches intact. Publish the integration branch to the GitHub
    `origin` when requested, and agree on branch promotion separately.
 
+## Build workspace storage
+
+- Before a build series, check free space and the size of `build-tests/`. Reuse a compatible
+  writable west workspace and use separate build directories for board, role and configuration
+  variants. Create another full Zephyr and module tree only when revision or patch isolation
+  requires it. Record the reason and when the extra tree can be retired.
+- At each milestone, measure the space retained and flag redundant workspaces before starting
+  the next series. Keep the revisions, configurations, test results, resource comparisons and
+  artifacts needed to reproduce or verify the work, including any files cited as evidence.
+  Remove disposable intermediates created for the task once their checks are complete.
+- Before removing existing workspaces, check local changes, hidden and ignored files, Git
+  alternates, symlinks and dependencies of other builds and tools. Agree on the cleanup scope
+  with the maintainer. Archive unique material and verify a restore before deletion. Record
+  the actual net space recovered, including the cost of retained archives.
+
 ## Build and artifact delivery
 
 - Set up a west workspace with `west init -l zephcore` and `west update`, or use the dev container.
