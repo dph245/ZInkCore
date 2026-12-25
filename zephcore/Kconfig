@@ -369,6 +369,12 @@ config ZEPHCORE_HYBRID_REPEATER
 	  Add one MQTT session and the AX.25 KISS/WA8DED host
 	  to the repeater's single radio dispatcher.
 
+config ZEPHCORE_HYBRID_UPLINK_DIAG
+	bool "Read-only hybrid WiFi and MQTT diagnostics"
+	depends on ZEPHCORE_HYBRID_REPEATER && NET_MGMT_EVENT_INFO
+	help
+	  Report volatile connection history and live network state over admin CLI.
+
 config ZEPHCORE_RADIACODE
 	bool "Radiacode dose-rate meter over BLE"
 	depends on (ZEPHCORE_ROLE_REPEATER || ZEPHCORE_ROLE_ROOM_SERVER || ZEPHCORE_ROLE_SENSOR) && BT_CENTRAL && BT_GATT_CLIENT

@@ -1,6 +1,22 @@
 # ZInkCore · Übergabe vom 25. Dezember 2026
 
-## Wiedereinstieg · 25.12.2026
+## Wiedereinstieg · 25.12.2026 · Heltec V3 Hybrid t3w1
+
+**Flashen und Hardwaretests der t3w1 übernimmt der Nutzer.** Er meldete nach WLAN-Ausfällen sporadisch ausbleibende Wiederverbindungen unter `0.2.8-t3+hybrid`. Die Ursache ist offen. Die Diagnose lässt Reconnect, DHCP, MQTT-Backoff und Funkbetrieb unverändert. Kein zusätzlicher Retry auf Verdacht, da parallele Verbindungsversuche mit dem Treiber kollidieren können ([LLD 08 §26](docs/lld/08-connectivity.md#L722)).
+
+**Git vor der Übergabe:** `dev`, HEAD und lokales `origin/dev` auf `2e79063222f5317f60cde892ffaefeb8bb1f4f76`. Index sauber. Geändert waren docs/ARCHITECTURE.md, docs/CLI_commands.md, tests/unit/helper_tests.cpp, zephcore/Kconfig, beide Adapter ZephyrWiFiStation.c und ZephyrMQTTPublisher.c sowie RepeaterUplink.cpp. Neu und unversioniert waren [Diagnosehelfer](zephcore/helpers/HybridUplinkDiag.h) und [Release Notes](releasenotes/RELEASE_NOTES_0.2.8-t3w1-zinkcore.md). HANDOFF.md kommt separat durch diese Aktualisierung hinzu. Commit und Push nach origin/dev sind beauftragt.
+
+**Build und Umsetzung:** Auf dev ist `CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG` standardmäßig aus. Das [lokale Testpaket](firmware/ZInkCore-0.2.8-t3w1-Heltec-V3-Hybrid.zip) basiert auf `b04ecff619585cfc941663b87bc90e3ad635f0b3` mit [t3w1-Patch](firmware/0.2.8-t3w1/t3w1.patch) und aktivierter Diagnose. [Anleitung](firmware/0.2.8-t3w1/TEST.md) und [Prüfsummen](firmware/0.2.8-t3w1/SHA256SUMS) bleiben lokal. Firmware und build-tests sind Git-ignoriert. [Remote Admin](zephcore/app/RepeaterUplink.cpp) liest flüchtige Zustände von [WLAN](zephcore/adapters/wifi/ZephyrWiFiStation.c) und [MQTT](zephcore/adapters/mqtt/ZephyrMQTTPublisher.c).
+
+**Empfehlung nach Rückmeldung:** Die [sechs Abfragen](docs/CLI_commands.md#hybrid-uplink-diagnostics) vor dem Neustart mit Uhrzeiten, AP-Clientliste, DHCP-Lease und frischem Broker-Eingang abgleichen. Prüfkriterium ist die selbstständige Wiederaufnahme der Veröffentlichung nach Rückkehr des Netzes. Treiberzustand, DHCP-Bindung, ready nach SNTP-Versuch und MQTT-Phase getrennt beurteilen. WLAN- und MQTT-Wartezeiten können jeweils 300 s erreichen. Zephyr fasst Disconnect-Gründe zusammen. Ein fehlendes Ereignis ist mit den Zählern allein nicht nachweisbar. Ein lokaler QoS-0-Publish belegt keinen Broker-Empfang.
+
+**Prüfstand 25.12. vor der Übergabe**
+
+- Host t3 [regulär](build-tests/t3wifi/t3-host.log) und [ASan/UBSan ohne Leakprüfung](build-tests/t3wifi/t3-san.log) jeweils 447/447. Dev [regulär](build-tests/t3wifi/host.log) 486/486. [Sanitizer in der Sandbox](build-tests/t3wifi/san.log) scheiterte an LeakSanitizer unter ptrace. Außerhalb 486/486 einschließlich Leakprüfung laut Sitzung, kein separates Erfolgslog.
+- Heltec V3 Hybrid [t3-Vergleich](build-tests/t3wifi/base.log), [Diagnose](build-tests/t3wifi/diag.log) mit [finalem Link](build-tests/t3wifi/relink.log) und [M1 Companion](build-tests/t3wifi/m1.log) gebaut. Diagnose 958.916 B Flash (+1.600 B), 362.680 B statisches DRAM (+56 B). Kein separater Simulator- oder Emulatorlauf. Hardware, Remote-CLI, reale Netzwerk- und HF-Abnahme offen.
+- [Bereinigung und Wiederherstellung](build-tests/t3wifi/evidence/README.md) abgeschlossen, [100.912 Einträge verglichen](build-tests/t3wifi/evidence/verified.log). 1,28 GiB netto frei, 107,2 MiB verbleiben. Stufe-B-Basisarchiv und t6-Module samt Bootloader für die Wiederherstellung erhalten.
+
+## Vorheriger Stand · 25.12.2026 · RX-Duty und Speicherpflege
 
 **Nutzervorgabe:** Den zuletzt gemeldeten RX-Duty-Dauerlauf auf M1 und T1000-E ungestört lassen. Flashen und Hardwaretests übernimmt der Nutzer. PocketMonitor unverändert lassen. Kein Live-Status erhoben. Die Hardwareabnahme von P4.6 und der Auslöser des ersten LR1110-BUSY-Hängers bleiben offen.
 

@@ -84,6 +84,50 @@ static K_WORK_DELAYABLE_DEFINE(connect_work, connect_work_fn);
 static struct net_mgmt_event_callback wifi_cb;
 static struct net_mgmt_event_callback ipv4_cb;
 
+#ifdef CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG
+#include <HybridUplinkDiag.h>
+#include <zephyr/net/dhcpv4.h>
+
+static struct k_spinlock diag_lock;
+static struct wifi_history history;
+
+void wifi_diag_reply(enum uplink_query key, char *out, size_t size)
+{
+	if (key == DIAG_WIFI_STATS) {
+		k_spinlock_key_t lock = k_spin_lock(&diag_lock);
+		struct wifi_history h = history;
+		k_spin_unlock(&diag_lock, lock);
+		snprintf(out, size, "> drops=%u reason=%d recovered=%u bound=%u",
+			 (unsigned)h.drops, h.drops ? h.reason : -1,
+			 (unsigned)h.recoveries, (unsigned)h.binds);
+		return;
+	}
+
+	struct net_if *iface = net_if_get_default();
+	if (!iface) {
+		snprintf(out, size, "Error: no interface");
+		return;
+	}
+	if (key == DIAG_IP) {
+		char ip[NET_IPV4_ADDR_LEN];
+		struct net_in_addr *addr = net_if_ipv4_get_global_addr(iface, NET_ADDR_PREFERRED);
+		const char *text = addr ? net_addr_ntop(NET_AF_INET, addr, ip, sizeof(ip)) : NULL;
+		snprintf(out, size, "> ip=%s dhcp=%s ready=%d", text ? text : "-",
+			 net_dhcpv4_state_name(iface->config.dhcpv4.state), s_wifi_ready);
+		return;
+	}
+
+	struct wifi_iface_status status = {0};
+	int rc = net_mgmt(NET_REQUEST_WIFI_IFACE_STATUS, iface, &status, sizeof(status));
+	char signal[16] = "-";
+	if (!rc && status.state == WIFI_STATE_COMPLETED && status.rssi < 0) {
+		snprintf(signal, sizeof(signal), "%d", status.rssi);
+	}
+	snprintf(out, size, "> state=%s rssi=%s ready=%d rc=%d",
+		 rc ? "unknown" : wifi_state_txt(status.state), signal, s_wifi_ready, rc);
+}
+#endif
+
 static void do_sntp_and_signal(void)
 {
 #if IS_ENABLED(CONFIG_SNTP)
@@ -115,6 +159,11 @@ static void ipv4_event_handler(struct net_mgmt_event_callback *cb,
 		/* Run SNTP — this is called from the net_mgmt work queue.
 		 * sntp_simple() may block for up to 8s; net_mgmt stack must be
 		 * large enough (CONFIG_NET_MGMT_EVENT_STACK_SIZE >= 3072). */
+#ifdef CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG
+		K_SPINLOCK(&diag_lock) {
+			wifi_diag_bound(&history);
+		}
+#endif
 		do_sntp_and_signal();
 	}
 }
@@ -159,6 +208,11 @@ static void wifi_event_handler(struct net_mgmt_event_callback *cb,
 		break;
 	}
 	case NET_EVENT_WIFI_DISCONNECT_RESULT:
+#ifdef CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG
+		K_SPINLOCK(&diag_lock) {
+			wifi_diag_lost(&history, cb->info ? ((const struct wifi_status *)cb->info)->status : -1);
+		}
+#endif
 		LOG_INF("WiFi disconnected");
 		s_wifi_link_up = false;
 		s_wifi_ready   = false;

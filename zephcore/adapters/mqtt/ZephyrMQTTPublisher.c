@@ -90,6 +90,24 @@ static struct publisher publisher = {
 /* Only the mesh thread writes the staged payload. */
 static struct pub_msg s_stage;
 
+#ifdef CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG
+#include <HybridUplinkDiag.h>
+
+static struct k_spinlock diag_lock;
+static struct mqtt_history history;
+static bool ack_rejected;
+#define MQTT_DIAG(...) do { K_SPINLOCK(&diag_lock) { __VA_ARGS__; } } while (0)
+
+void mqtt_diag_reply(bool last, char *out, size_t size)
+{
+	struct mqtt_history snapshot;
+	MQTT_DIAG(snapshot = history);
+	mqtt_diag_format(&snapshot, last, k_uptime_get(), out, size);
+}
+#else
+#define MQTT_DIAG(...) do {} while (0)
+#endif
+
 /* ========== MQTT event callback ========== */
 
 static void mqtt_evt_handler(struct mqtt_client *client,
@@ -99,6 +117,7 @@ static void mqtt_evt_handler(struct mqtt_client *client,
 	switch (evt->type) {
 	case MQTT_EVT_CONNACK:
 		if (evt->result == 0) {
+			MQTT_DIAG(history.connected_at = k_uptime_get(); history.phase = "up");
 			LOG_INF("MQTT connected");
 #if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
 			k_msgq_purge(pub->queue);
@@ -110,11 +129,19 @@ static void mqtt_evt_handler(struct mqtt_client *client,
 		} else {
 			/* Broker return codes: 1=bad proto, 2=id rejected, 3=server unavail,
 			 * 4=bad user/pass, 5=not authorized */
+			MQTT_DIAG(ack_rejected = true;
+				  history.error = "reject";
+				  history.code = evt->param.connack.return_code);
 			LOG_WRN("MQTT CONNACK rejected: return_code=%d",
 				evt->param.connack.return_code);
 		}
 		break;
 	case MQTT_EVT_DISCONNECT:
+		/* Local mqtt_abort() also emits DISCONNECT. Preserve the initiating error. */
+		MQTT_DIAG(if (evt->result && evt->result != -ECONNABORTED) {
+			history.error = "disconnect";
+			history.code = evt->result;
+		});
 		LOG_INF("MQTT disconnected");
 		atomic_clear(&pub->connected);
 		break;
@@ -154,7 +181,9 @@ static int do_publish(struct publisher *pub,
 		.dup_flag    = 0,
 		.retain_flag = retain ? 1 : 0,
 	};
-	return mqtt_publish(&pub->client, &p);
+	int rc = mqtt_publish(&pub->client, &p);
+	MQTT_DIAG(if (!rc) { history.published_at = k_uptime_get(); });
+	return rc;
 }
 
 static void publish_status(struct publisher *pub, bool online)
@@ -181,6 +210,7 @@ static int resolve_host(const char *host, uint16_t port,
 
 	int rc = zsock_getaddrinfo(host, port_str, &hints, &result);
 	if (rc != 0) {
+		MQTT_DIAG(history.error = "dns"; history.code = rc);
 		LOG_ERR("DNS lookup failed for %s: %d", host, rc);
 		return -EHOSTUNREACH;
 	}
@@ -296,6 +326,7 @@ static void run_poll_loop(struct publisher *pub)
 	for (;;) {
 #if defined(CONFIG_ZEPHCORE_HYBRID_REPEATER)
 		if (!k_event_test(&g_wifi_events, WIFI_READY_BIT)) {
+			MQTT_DIAG(history.error = "wifi"; history.code = -ENETDOWN);
 			atomic_clear(&pub->connected);
 			return;
 		}
@@ -315,6 +346,7 @@ static void run_poll_loop(struct publisher *pub)
 					    IS_ENABLED(CONFIG_ZEPHCORE_HYBRID_REPEATER) &&
 					    pub->drain.topic == MQTT_PUB_TOPIC_STATUS);
 			if (rc < 0) {
+				MQTT_DIAG(history.error = "pub"; history.code = rc);
 				LOG_WRN("Publish failed: %d", rc);
 				atomic_clear(&pub->connected);
 				return;
@@ -324,6 +356,7 @@ static void run_poll_loop(struct publisher *pub)
 		/* Wait up to 100ms for incoming data (keepalive PINGRESP, etc.) */
 		int pr = poll_socket(sock, 100);
 		if (pr < 0) {
+			MQTT_DIAG(history.error = "poll"; history.code = pr);
 			LOG_WRN("Socket error in poll loop: %d", pr);
 			atomic_clear(&pub->connected);
 			return;
@@ -331,6 +364,7 @@ static void run_poll_loop(struct publisher *pub)
 		if (pr > 0) {
 			int rc = mqtt_input(&pub->client);
 			if (rc < 0 && rc != -EAGAIN && rc != -EWOULDBLOCK) {
+				MQTT_DIAG(history.error = "input"; history.code = rc);
 				LOG_WRN("mqtt_input error: %d", rc);
 				atomic_clear(&pub->connected);
 				return;
@@ -347,6 +381,7 @@ static void run_poll_loop(struct publisher *pub)
 			int rc = mqtt_ping(&pub->client);
 
 			if (rc < 0 && rc != -EAGAIN) {
+				MQTT_DIAG(history.error = "ping"; history.code = rc);
 				LOG_WRN("mqtt_ping error: %d", rc);
 				atomic_clear(&pub->connected);
 				return;
@@ -367,6 +402,8 @@ static void run_poll_loop(struct publisher *pub)
 static void backoff_sleep(struct publisher *pub)
 {
 	LOG_INF("MQTT retry in %u s", pub->retry_backoff_s);
+	MQTT_DIAG(history.phase = "backoff";
+		  history.retry_at = k_uptime_get() + 1000LL * pub->retry_backoff_s);
 	k_sleep(K_SECONDS(pub->retry_backoff_s));
 	pub->retry_backoff_s = MIN(pub->retry_backoff_s * 2, RETRY_BACKOFF_MAX_S);
 }
@@ -390,6 +427,7 @@ static void mqtt_thread_fn(void *p1, void *p2, void *p3)
 		atomic_clear(&pub->connected);
 
 		/* Wait until WiFi is ready (blocks indefinitely) */
+		MQTT_DIAG(history.phase = "wifi");
 		LOG_INF("Waiting for WiFi ready...");
 		k_event_wait(&g_wifi_events, WIFI_READY_BIT, false, K_FOREVER);
 
@@ -403,6 +441,7 @@ static void mqtt_thread_fn(void *p1, void *p2, void *p3)
 		k_event_clear(pub->events, PUB_RECONNECT_BIT);
 
 		/* Resolve broker hostname */
+		MQTT_DIAG(history.phase = "dns"; history.attempts++);
 		int rc = resolve_host(pub->creds->mqtt_host, pub->creds->mqtt_port,
 				      &pub->broker_addr);
 		if (rc < 0) {
@@ -419,19 +458,24 @@ static void mqtt_thread_fn(void *p1, void *p2, void *p3)
 			pub->creds->mqtt_host, pub->creds->mqtt_port,
 			(unsigned)pub->creds->mqtt_tls);
 
+		MQTT_DIAG(history.phase = "connect");
 		rc = mqtt_connect(&pub->client);
 		if (rc < 0) {
+			MQTT_DIAG(history.error = "connect"; history.code = rc);
 			LOG_WRN("mqtt_connect failed: %d", rc);
 			backoff_sleep(pub);
 			continue;
 		}
 
+		MQTT_DIAG(ack_rejected = false; history.phase = "ack");
 		/* Wait for CONNACK — poll up to 5s total, 500ms per iteration */
 		{
 			int sock = get_sock(pub);
-			for (int i = 0; i < 10 && !atomic_get(&pub->connected); i++) {
+			int i;
+			for (i = 0; i < 10 && !atomic_get(&pub->connected); i++) {
 				int pr = poll_socket(sock, 500);
 				if (pr < 0) {
+					MQTT_DIAG(history.error = "ack-poll"; history.code = pr);
 					LOG_WRN("CONNACK wait: socket error %d", pr);
 					break;
 				}
@@ -439,11 +483,17 @@ static void mqtt_thread_fn(void *p1, void *p2, void *p3)
 					int rc2 = mqtt_input(&pub->client);
 					if (rc2 < 0 && rc2 != -EAGAIN &&
 					    rc2 != -EWOULDBLOCK) {
+						MQTT_DIAG(history.error = "ack-input"; history.code = rc2);
 						LOG_WRN("CONNACK wait: mqtt_input error %d", rc2);
 						break;
 					}
 				}
 			}
+#ifdef CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG
+			if (i == 10 && !atomic_get(&pub->connected) && !ack_rejected) {
+				MQTT_DIAG(history.error = "ack"; history.code = -ETIMEDOUT);
+			}
+#endif
 		}
 
 		if (!atomic_get(&pub->connected)) {

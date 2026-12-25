@@ -1062,7 +1062,11 @@ Autonomous operation features:
   handoff and AX.25 timers. UART starts in the existing repeater CLI on every boot. `start ax25`
   transfers ownership until reset without writing a UART mode to prefs. One MQTT worker owns the `mqtt1`
   session and a three-message queue. Distribution to additional brokers happens off-device. The MQTT and Wi-Fi commands share one handler for USB-UART and
-  authenticated MeshCore Remote Admin. The hybrid also routes admin AX.25 queries and relay
+  authenticated MeshCore Remote Admin. Optional `CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG`
+  adds read-only interface and DHCP queries and volatile Wi-Fi and MQTT histories.
+  The CLI copies counters under short spinlocks and formats replies after unlocking.
+  Reconnect ownership, timers, queue handling and persistent settings remain unchanged.
+  The hybrid also routes admin AX.25 queries and relay
   settings through the local link handler after consuming the optional three-byte prefix.
   The common radio CLI handles the callsign. Remote statistics use short labels within the
   161-byte reply including prefix and terminator. Host control and payload I/O stay local. See the

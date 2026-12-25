@@ -874,6 +874,19 @@ and apply after `reboot`.
 | `get mqtt1.password` | `set mqtt1.password <password>` | Optional broker password. Read shows `(set)` or `(empty)` |
 | `get mqtt1.raw` | `set mqtt1.raw <on\|off>` | Additional raw packet stream |
 
+### Hybrid uplink diagnostics
+
+Only builds with `CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG=y` (t3w1) add these read-only
+queries to USB and authenticated Remote Admin. The existing `get mqtt.status` is unchanged.
+
+| Command | Values since boot |
+|---|---|
+| `get wifi.status` | Driver state, RSSI in dBm when connected (`-` if unavailable), station ready flag after DHCP and the SNTP attempt, interface query result. ESP32 reports CONNECTING as SCANNING. |
+| `get wifi.ip` | Preferred IPv4 address or `-`, DHCP state and ready flag, independent of the cached link flag. |
+| `get wifi.stats` | Disconnect events, last Zephyr reason (-1 unavailable, 0 success, 1 unspecified, 2 user request or ASSOC_LEAVE, 3 AP leaving, 4 inactivity), recoveries and DHCP bound events including renewals. A recovery is the first bind after one or more disconnects. |
+| `get mqtt.stats` | Attempts starting at DNS, current phase, last error source and code (retained after recovery), remaining MQTT backoff rounded up in seconds. DNS uses resolver codes, reject uses CONNACK codes, transport errors use negative error numbers. |
+| `get mqtt.last` | Current uptime, last accepted CONNACK and last successful local QoS 0 publish call, all in seconds since boot (-1 never). The broker does not acknowledge QoS 0 delivery. |
+
 ### Hybrid AX.25 Remote Admin
 
 An admin can query `get ax25.digi`, its `.mode`, `.idle`, `.maxframe`, `.adaptive`,

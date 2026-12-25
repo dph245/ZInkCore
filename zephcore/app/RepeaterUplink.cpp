@@ -120,6 +120,9 @@ bool RepeaterMesh::handleUplinkCommand(const char *command, char *reply, size_t 
 
 #else
 #include "HybridMqttConfig.h"
+#ifdef CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG
+#include <HybridUplinkDiag.h>
+#endif
 
 void RepeaterMesh::startHybridBroker(void (*connect_cb)())
 {
@@ -151,6 +154,17 @@ bool RepeaterMesh::isUplinkEnabled() const
 
 bool RepeaterMesh::handleUplinkCommand(const char *command, char *reply, size_t reply_size)
 {
+#ifdef CONFIG_ZEPHCORE_HYBRID_UPLINK_DIAG
+	const auto query = uplink_query_parse(command);
+	if (query == DIAG_MQTT_STATS || query == DIAG_LAST) {
+		mqtt_diag_reply(query == DIAG_LAST, reply, reply_size);
+		return true;
+	}
+	if (query != DIAG_NONE) {
+		wifi_diag_reply(query, reply, reply_size);
+		return true;
+	}
+#endif
 	if (strcmp(command, "get mqtt.status") == 0) {
 		snprintf(reply, reply_size, "> wifi=%s slot1=%s drops1=%u reboot=%s",
 			 zc_wifi_station_is_connected() ? "up" : "down",

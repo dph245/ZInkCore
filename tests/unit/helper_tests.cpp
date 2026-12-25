@@ -4,6 +4,7 @@
 #include <battery_curve.h>
 #include <MeshcoreJson.h>
 #include <HybridMqttConfig.h>
+#include <HybridUplinkDiag.h>
 #include <mesh/MeshCore.h>
 #include <algorithm>
 #include <cstring>
@@ -292,4 +293,52 @@ TEST(hybrid_mqtt_raw, "UNIT-MQTT-003", "Observer raw JSON retains the exact Mesh
         "\"timestamp\":\"1970-01-01T00:00:00.000000+00:00\",\"data\":\"1500\"}";
     CHECK(meshcore_build_raw_json(out, sizeof(out), &packet) == (int)expected.size());
     CHECK(std::string(out) == expected);
+}
+
+TEST(hybrid_diag_queries, "UNIT-UPLINK-003", "Hybrid diagnostics accept exact read commands only") {
+	CHECK(uplink_query_parse("get wifi.status") == DIAG_STATUS);
+	CHECK(uplink_query_parse("get wifi.ip") == DIAG_IP);
+	CHECK(uplink_query_parse("get wifi.stats") == DIAG_WIFI_STATS);
+	CHECK(uplink_query_parse("get mqtt.stats") == DIAG_MQTT_STATS);
+	CHECK(uplink_query_parse("get mqtt.last") == DIAG_LAST);
+	CHECK(uplink_query_parse("get mqtt.status") == DIAG_NONE);
+	CHECK(uplink_query_parse("get wifi.stats extra") == DIAG_NONE);
+	CHECK(uplink_query_parse("set mqtt.last") == DIAG_NONE);
+}
+
+TEST(hybrid_diag_history, "UNIT-UPLINK-004", "Only a bind after a disconnect counts as recovery") {
+	wifi_history h{};
+	wifi_diag_bound(&h);
+	wifi_diag_bound(&h);
+	CHECK(h.recoveries == 0);
+	wifi_diag_lost(&h, 2);
+	wifi_diag_lost(&h, 4);
+	CHECK(h.pending && h.drops == 2 && h.reason == 4);
+	wifi_diag_bound(&h);
+	wifi_diag_bound(&h);
+	CHECK(!h.pending && h.recoveries == 1 && h.binds == 4);
+}
+
+TEST(hybrid_diag_reply, "UNIT-UPLINK-005", "Backoff and timestamps fit prefixed remote replies") {
+	mqtt_history h{};
+	char out[158];
+	mqtt_diag_format(&h, true, 12345, out, sizeof(out));
+	CHECK(std::string(out).find("uptime=12s conn=-1 pub=-1") != std::string::npos);
+	h.connected_at = 4300000000LL;
+	h.published_at = h.connected_at + 1000;
+	h.retry_at = h.published_at + 300000;
+	h.attempts = UINT32_MAX;
+	h.phase = "backoff";
+	h.error = "ack-input";
+	h.code = -104;
+	mqtt_diag_format(&h, false, h.published_at, out, sizeof(out));
+	CHECK(std::string(out) == "> tries=4294967295 phase=backoff err=ack-input:-104 wait=300s");
+	CHECK(diag_wait(h.retry_at, h.retry_at - 1) == 1);
+	CHECK(diag_wait(h.retry_at, h.retry_at) == 0);
+	CHECK(diag_wait(h.retry_at, h.retry_at + 1) == 0);
+	mqtt_diag_format(&h, true, h.retry_at, out, sizeof(out));
+	CHECK(std::string(out).find("conn=4300000 pub=4300001") != std::string::npos);
+	out[8] = '#';
+	mqtt_diag_format(&h, false, 1, out, 8);
+	CHECK(out[7] == 0 && out[8] == '#');
 }
