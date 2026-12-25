@@ -1,5 +1,22 @@
 # ZInkCore – Projektübergabe
 
+## 25. Dezember 2026 – T1000-E Companion BLE-KISS
+
+**Praktisch hardwarevalidiert durch den Nutzer** auf der lokalen t6d3-V-Reihe.
+
+- AP1 (0.2.8-t6l1) zeigte den Ladezustand wie gewünscht an.
+- AP2 (0.2.8-t6l2) signalisierte eine DM rot. Beide LEDs starteten beim
+  Nachrichteneingang gleichzeitig und hatten dieselbe Vier-Sekunden-Periode.
+- AP2b (0.2.8-t6l3) bezieht den roten Doppelblitz auf den grünen Puls.
+  Der Nutzer bestätigte die gut sichtbare Trennung zwischen den grünen Takten.
+  Die zwei Sekunden Versatz sind der Sollwert, visuell geprüft.
+
+[Lokale Prüfsummen](firmware/0.2.8-t6l3/SHA256SUMS) für UF2 und BLE-OTA.
+Beide Pakete enthalten dasselbe Binary. 423292 Byte Flash (+112 gegenüber
+t6l2), 241048 Byte statisches RAM (unverändert). Die Bestätigung gilt für
+diese Beobachtungen am Testprofil. Einzelne Lade- und Fehlerkombinationen,
+Ruhestrom und HF-Empfindlichkeit wurden dabei nicht quantitativ geprüft.
+
 ## 24. Dezember 2026 – P5.1 und P5.2
 
 [Import](docs/P5_1.md), [Auswertung](docs/P5_2d.md) und [Recorder](docs/P5_2f.md)

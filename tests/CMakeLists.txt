@@ -48,6 +48,7 @@ add_executable(zephcore_unit
   unit/main.cpp
   unit/packet_tests.cpp
   unit/policy_tests.cpp
+  unit/charge_indicator_tests.cpp
   unit/filter_tests.cpp
   unit/manual_filter_tests.cpp
   ${PRODUCTION}/helpers/ManualFilter.cpp

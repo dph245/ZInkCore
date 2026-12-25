@@ -9,6 +9,7 @@
 
 #include "ui_task.h"
 #include "message_alert_policy.h"
+#include "charge_led.h"
 
 #ifdef CONFIG_ZEPHCORE_UI_BUZZER
 #include "buzzer.h"
@@ -169,11 +170,15 @@ void ui_message_received(bool group, bool client_connected)
 	buzzer_play(group ? MELODY_MSG_CHANNEL : MELODY_MSG_CONTACT);
 #endif
 	ui_led_flash_msg();
+	if (alert == DM_ALERT) {
+		charge_led_set_dm(true);
+	}
 }
 
 void ui_message_queue_drained(void)
 {
 	atomic_clear(&pending_message_alerts);
+	charge_led_set_dm(false);
 }
 
 #if HAS_ANY_HEARTBEAT_LED
@@ -234,6 +239,12 @@ static void led_off_work_handler(struct k_work *work)
 	k_work_reschedule(&s_led_on_work, K_MSEC(LED_CYCLE_MS - on_ms));
 }
 
+static void heartbeat_pulse(void)
+{
+	heartbeat_led_write(true);
+	charge_led_heartbeat();
+}
+
 static void led_on_work_handler(struct k_work *work)
 {
 	ARG_UNUSED(work);
@@ -242,7 +253,7 @@ static void led_on_work_handler(struct k_work *work)
 
 	if (!zephcore_leds_disabled()) {
 		if (hb_should_light(unread) && !zephcore_led_radio_holds_pin()) {
-			heartbeat_led_write(true);
+			heartbeat_pulse();
 		}
 #if HAS_MSG_LED
 		/* The unread LED is a separate pin, so it is governed by the mode
@@ -360,7 +371,7 @@ static void ui_led_flash_msg(void)
 	    (hb == LEDS_HB_ALL || hb == LEDS_HB_UNREAD)) {
 		k_work_cancel_delayable(&s_led_on_work);
 		k_work_cancel_delayable(&s_led_off_work);
-		heartbeat_led_write(true);
+		heartbeat_pulse();
 		k_work_reschedule(&s_led_off_work, K_MSEC(LED_ON_MSG_MS));
 	}
 #endif

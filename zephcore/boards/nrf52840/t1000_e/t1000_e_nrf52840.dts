@@ -101,6 +101,9 @@
 
 	/* Battery ADC channel reference for ZephyrBoard */
 	zephyr,user {
+		external-power-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+		charging-gpios = <&gpio1 3 GPIO_ACTIVE_LOW>;
+		charge-done-gpios = <&gpio1 4 GPIO_ACTIVE_LOW>;
 		io-channels = <&adc 0>;
 		vbat-mv-multiplier = <7236>;  /* 2:1 divider, 3.6V ref; +0.5% for nRF SAADC gain error */
 	};
@@ -129,6 +132,13 @@
 		power-supply = <&sensor_power>;
 	};
 
+	charge-indicator {
+		compatible = "pwm-leds";
+		charge_red: red {
+			pwms = <&pwm1 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>;
+		};
+	};
+
 	/* Buzzer on PWM0 channel 0 (P0.25) with enable on P1.05 */
 	pwmbuzzer {
 		compatible = "pwm-leds";
@@ -147,6 +157,7 @@
 
 	aliases {
 		led0 = &led_green;
+		charge-pwm-led = &charge_red;
 		sw0 = &user_button;
 		watchdog0 = &wdt0;
 		buzzer = &buzzer;
@@ -216,6 +227,13 @@
 	/* NOTE: buzzer-off gpio-hog REMOVED - buzzer enable is now managed by
 	 * the regulator-fixed node (buzzer_enable). When buzzer is quiet,
 	 * the regulator is disabled keeping the pin low. */
+};
+
+&pwm1 {
+	status = "okay";
+	pinctrl-0 = <&pwm1_default>;
+	pinctrl-1 = <&pwm1_sleep>;
+	pinctrl-names = "default", "sleep";
 };
 
 /* PWM0 for buzzer */

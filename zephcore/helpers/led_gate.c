@@ -5,6 +5,7 @@
  */
 
 #include "led_gate.h"
+#include "charge_led.h"
 
 #include <zephyr/drivers/pwm.h>
 #include <zephyr/kernel.h>
@@ -34,6 +35,7 @@ void zephcore_leds_set_disabled(bool disabled)
 {
 	atomic_set(&s_leds_disabled, disabled ? 1 : 0);
 	zephcore_leds_ui_sync(disabled);
+	charge_led_refresh();
 }
 
 /*
@@ -64,6 +66,7 @@ uint8_t zephcore_leds_hb_mode(void)
 void zephcore_leds_set_hb_mode(uint8_t mode)
 {
 	atomic_set(&s_hb_mode, mode);
+	charge_led_refresh();
 }
 
 bool zephcore_led_radio_holds_pin(void)

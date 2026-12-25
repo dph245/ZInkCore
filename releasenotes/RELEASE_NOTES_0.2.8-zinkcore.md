@@ -3,6 +3,18 @@
 Standard ZInkCore images use MeshCore. ZInkPacket profiles enable the
 AX.25 radio path from the same source tree.
 
+## T1000-E charging indicator
+
+The red LED fades while charging and stays on when full. A fast blink means
+external power is present with neither charge status asserted. Charging itself is unchanged.
+
+On the Companion, a direct message received while disconnected adds a red
+double flash two seconds after each green heartbeat until the app drains
+the queue. A new green message flash restarts the two-second interval. At full
+charge the flashes become dark gaps. Fast status blinking takes priority.
+Use `set leds.hb hb` or `set leds.hb off` to suppress the reminder and keep
+the charging indication. `set leds off` suppresses both.
+
 ## MeshCore flood forwarding
 
 - Relays now skip encrypted v1 floods with missing or incomplete data blocks,

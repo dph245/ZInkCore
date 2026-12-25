@@ -817,6 +817,11 @@ four radio parameters together, since they are one interop-critical set.
 
 ## Notes
 
+- **T1000-E Companion** — With `leds.hb all` or `unread`, the red charge LED double-flashes
+  two seconds after each green pulse for offline DMs in both `msg.alerts` modes. Emptying the offline queue
+  clears the reminder. With `hb` or `off`, red shows charging status only. The master
+  `set leds off` disables both indications.
+
 - **LED topology differs by board, and it changes what `leds.radio` / `leds.hb` can do.** DT aliases
   decide it: `lora-tx-led` or `lora-tx-pwm-led` drives the radio activity LED, and `led0` (falling back
   to `led1`) drives the heartbeat. Of the 35 boards in tree:

@@ -428,6 +428,7 @@ target_sources(app PRIVATE
   # LED master gate ("set leds on|off"). Always compiled: helpers/ui/ui_common.c
   # only exists in UI builds, but a headless repeater still drives lora-tx-led.
   helpers/led_gate.c
+  helpers/charge_led.c
   # Notification-mode gate. Same reason as led_gate: the CLI needs these
   # symbols on boards that compile no buzzer at all.
   helpers/buzzer_gate.c

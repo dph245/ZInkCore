@@ -1345,6 +1345,27 @@ hook so a CLI change also stops a lit heartbeat and refreshes the UI's LEDs page
 `NodePrefs.leds_disabled` (companion offset 93; repeater offset 120, magic-encoded — see §13).
 Does not cover the display backlight, which has its own UI brightness setting (`display_brightness`).
 
+**Charge LED** (T1000-E, all roles). The first LED master gate update starts
+`helpers/charge_led.c` on boards with a `charge-pwm-led` alias. GPIO edges and
+master gate changes schedule system work. External power (P0.05 high) gates
+charge done (P1.04 low, solid red) and charging (P1.03 low, two-second triangular
+fade), in that order. Neither asserted with power present means unknown status
+(200 ms on/off). PWM1 drives P0.03 independently of the PWM0 buzzer. The master
+gate covers both patterns. Charging itself is independent of the indicator.
+
+On the Companion, an offline DM sets the red reminder until the offline queue
+drains. Both message filters include DMs. Channels never set this reminder.
+With `leds.hb all` or `unread`, it flashes twice every four seconds (50 ms on,
+150 ms gap, 50 ms on). Each green pulse, including an immediate message
+flash, anchors the next red pair two seconds later. Charging aligns the flashes with a fade minimum, full
+charge inverts them, and unknown status takes priority. The charge LED worker
+owns all PWM writes and schedules only the next animation step or pulse edge.
+Arduino MeshCore 26079dea has no red LED in `variants/t1000-e/variant.h` and
+the mups18 charging function has no DM overlay.
+Reference [mups18](https://github.com/m0urs/MeshCore/blob/06e5f79dfa33cdeedb66fcdbb9b951fcbd1e61a1/variants/t1000-e/target.cpp)
+adds the red output and done input to the power and charging pins found in
+Arduino MeshCore 26079dea, `variants/t1000-e/variant.h`.
+
 **LED brightness** (`set leds.brightness 0-100`): a board that aliases `heartbeat-pwm-led` /
 `lora-tx-pwm-led` drives that LED through PWM (`zephcore_led_pwm_write()`), and the PWM alias wins over
 `led0` / `lora-tx-led`. `CONFIG_ZEPHCORE_LED_PWM` follows the aliases: it selects `CONFIG_PWM` and stops

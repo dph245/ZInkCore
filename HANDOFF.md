@@ -1,5 +1,43 @@
 # ZInkCore · Übergabe vom 25. Dezember 2026
 
+## 25.12.2026 · T1000-E · Ladeanzeige und DM-Doppelblitz
+
+**Praktisch hardwarevalidiert laut Nutzer.** Auf dem T1000-E Companion BLE-KISS
+mit t6d3-V-Basis funktionierte die rote Ladeanzeige (t6l1). Der DM-Doppelblitz
+(t6l2) fiel zunächst mit Grün zusammen. Mit t6l3 bestätigt der Nutzer den
+Doppelblitz zwischen den grünen Takten. Damit ist der UI-Auftrag abgeschlossen.
+Die älteren Angaben zum zuletzt verwendeten T1000-E-Build sind historisch.
+Keine Aussage über eine unterbrechungsfreie RX-Duty-Messreihe über Updates hinweg.
+
+**Vor dieser Übergabe** am 25.12.2026 um 22:58 MEZ standen dev und lokales
+origin/dev auf `512c07ef3c6b32cf3ec9ea180a33c79c5bd44e2f`. Index leer,
+zehn geänderte Dateien für Board, LED/UI, Build, Tests und Doku. Unversioniert
+waren charge_indicator_tests.cpp, charge_indicator.h, charge_led.c und charge_led.h.
+Für die Übergabe ändere ich separat nur HANDOFF.md. Der Nutzer beauftragt
+zusätzlich die Abnahmedokumentation und gemeinsamen Commit und Push auf dev.
+
+**Technik.** [PWM1 für Rot](zephcore/helpers/charge_led.c) bleibt auf Wunsch des
+Nutzers getrennt von PWM0 für den Buzzer. [Grüne Pulse](zephcore/helpers/ui/ui_common.c)
+geben den Zeitbezug vor. Ein weiterer Puls verschiebt das rote Paar erneut
+um zwei Sekunden. Bei vielen Nachrichten kann es sich dadurch verzögern.
+Die Erinnerung endet beim Leeren der Offline-Queue. [Anzeigeprioritäten](docs/ARCHITECTURE.md)
+und [Taktprüfungen](tests/unit/charge_indicator_tests.cpp).
+
+**Nachweise vom 25.12.** [Host](build-tests/t6/ap2b-host.log) und ASan/UBSan/LSan
+je 490/490 bestanden. [t6l3-Build](build-tests/t6/ap2b-after.log), [M1 Companion](build-tests/t6/ap2b-m1.log)
+und [T1000-E Repeater](build-tests/t6/ap2b-repeater.log) erfolgreich. Letztere
+beide nur gebaut. [Lokale Testpakete](firmware/0.2.8-t6l3/) und [Prüfung](build-tests/t6/ap2b-verify.py)
+bleiben außerhalb von Git. Bei Folgearbeiten t6d3-V und dev im selben
+West-Workspace nacheinander bauen. Parallele Treiberpatches führten bei AP2
+zum Linkfehler um p4_report, separat neu gebaut und geprüft.
+
+**Offen.** Kein separater Simulator- oder Emulatorlauf, keine quantitative
+HF- oder Strommessung für diese Änderung. Der Nutzer empfindet den Empfang
+als verbessert. Daraus folgt kein Messwert für die Empfindlichkeit.
+Empfehlung bei weiteren Tests: DM während des Ladens und bei vollem Akku
+beobachten, anschließend Queue leeren und Rückkehr zur Ladeanzeige prüfen.
+Für ZephCore #141 gilt die unten festgehaltene Warteentscheidung weiter.
+
 ## Wiedereinstieg · 25.12.2026 · ZephCore SX126x · Issue #141
 
 **Nutzerentscheidung: Mit dem PR auf liquidravers Rückmeldung warten.** [Issue #141](https://github.com/liquidraver/ZephCore/issues/141) wurde am 25.12. als dph245 eröffnet und damals offen und textgleich mit dem [Entwurf](../zephcore-work/sx126x-standby/build-tests/issue.md) verifiziert. Kein PR eröffnet. Bei dieser Übergabe keine externe Abfrage. Empfehlung bei Wiederaufnahme: Rückmeldung prüfen und mit dem Nutzer abstimmen. Bei Einladung zum PR den Diff gegen aktuelles liquidraver/ZephCore dev prüfen, [PR-Entwurf](../zephcore-work/sx126x-standby/build-tests/pr.md) aktualisieren und die Veröffentlichung dem Nutzer überlassen, sofern er sie nicht ausdrücklich beauftragt. Ohne Hardware-Reproduktion gilt [Issue zuerst](../zephcore-work/sx126x-standby/AGENTS.md#pr-description).
