@@ -106,7 +106,13 @@ uint32_t gps_module_reapply_step(uint8_t step);
 void gps_uart_dump_hw_state(void);
 #if HAS_GPS_UART
 extern const struct device *const gps_uart_dev;
+#ifdef CONFIG_ZEPHCORE_PAIR_TRACE
+void gps_trace_tx(const uint8_t *data, size_t size);
+#endif
 /* Bytes to the module, blind (counted while configuring). */
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+bool gps_uart_report(const char *cmd, char *reply, size_t cap);
+#endif
 void gps_uart_send(const uint8_t *data, size_t len);
 #endif
 

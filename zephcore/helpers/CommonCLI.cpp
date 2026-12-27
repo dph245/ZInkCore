@@ -825,6 +825,9 @@ bool CommonCLI::handleGpsCmd(uint32_t sender_timestamp, const char* command, cha
 	const size_t cap = replyCap(sender_timestamp);
 	const bool found = _sensors->isGPSDetected();
 
+#ifdef CONFIG_ZEPHCORE_GPS_SKY
+	if (sender_timestamp == 0 && gps_sky_command(command, reply, cap)) return true;
+#endif
 	if (strcmp(command, "gps") == 0 || strcmp(command, "gps fix") == 0) {
 		if (!found) {
 			strcpy(reply, "Error, gps provider not found");

@@ -1,0 +1,78 @@
+--- a/drivers/gnss/gnss_nmea0183_match.c
++++ b/drivers/gnss/gnss_nmea0183_match.c
+@@ -80,6 +80,13 @@
+ }
+ 
+ #if CONFIG_GNSS_SATELLITES
++#ifdef CONFIG_ZEPHCORE_GSV_PROBE
++extern void zc_gsv_event(char code);
++#define GSV_EVENT(code) zc_gsv_event(code)
++#else
++#define GSV_EVENT(code) ((void)0)
++#endif
++
+ void gnss_nmea0183_match_gsv_callback(struct modem_chat *chat, char **argv, uint16_t argc,
+ 				      void *user_data)
+ {
+@@ -87,15 +94,19 @@
+ 	struct gnss_nmea0183_gsv_header header;
+ 	int ret;
+ 
++	GSV_EVENT('M');
+ 	if (gnss_nmea0183_parse_gsv_header((const char **)argv, argc, &header) < 0) {
++		GSV_EVENT('H');
+ 		return;
+ 	}
+ 
+ 	if (header.number_of_svs == 0) {
++		GSV_EVENT('Z');
+ 		return;
+ 	}
+ 
+ 	if (header.message_number != data->gsv_message_number) {
++		GSV_EVENT('S');
+ 		gnss_nmea0183_match_reset_gsv(data);
+ 		return;
+ 	}
+@@ -107,14 +118,18 @@
+ 					  data->satellites_size - data->satellites_length);
+ 	if (ret < 0) {
+ 		gnss_nmea0183_match_reset_gsv(data);
++		GSV_EVENT(ret == -ENOMEM ? 'B' : 'F');
+ 		return;
+ 	}
+ 
+ 	data->satellites_length += (uint16_t)ret;
+ 
+ 	if (data->satellites_length == header.number_of_svs) {
++		GSV_EVENT('P');
+ 		gnss_publish_satellites(data->gnss, data->satellites, data->satellites_length);
+ 		gnss_nmea0183_match_reset_gsv(data);
++	} else {
++		GSV_EVENT(header.message_number == header.number_of_messages ? 'L' : 'W');
+ 	}
+ }
+ #endif
+--- a/subsys/modem/modem_chat.c
++++ b/subsys/modem/modem_chat.c
+@@ -783,6 +783,20 @@
+ /* Process chunk of received bytes */
+ static void modem_chat_process_bytes(struct modem_chat *chat)
+ {
++#ifdef CONFIG_ZEPHCORE_GSV_PROBE
++	/* Only tap the GNSS chat, before separator replacement and argv limits. */
++	extern void zc_gsv_bytes(const uint8_t *data, size_t size);
++	const unsigned slot = MODEM_CHAT_MATCHES_INDEX_UNSOL;
++
++	for (uint16_t i = 0; i < chat->matches_size[slot]; i++) {
++		const struct modem_chat_match *m = &chat->matches[slot][i];
++
++		if (m->match_size == 7 && !memcmp(m->match, "$??GSV,", 7)) {
++			zc_gsv_bytes(chat->work_buf, chat->work_buf_len);
++			break;
++		}
++	}
++#endif
+ 	for (uint16_t i = 0; i < chat->work_buf_len; i++) {
+ 		if (modem_chat_discard_byte(chat, chat->work_buf[i])) {
+ 			continue;

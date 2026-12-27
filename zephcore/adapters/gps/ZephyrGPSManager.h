@@ -15,6 +15,10 @@
 extern "C" {
 #endif
 
+#ifdef CONFIG_ZEPHCORE_GPS_SKY
+bool gps_sky_command(const char *cmd, char *reply, size_t cap);
+#endif
+
 /* GPS position data */
 struct gps_position {
 	int64_t latitude_ndeg;   /* Latitude in nano-degrees */

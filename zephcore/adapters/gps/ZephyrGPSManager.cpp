@@ -22,6 +22,10 @@
  */
 
 #include "gps_internal.h"
+#ifdef CONFIG_ZEPHCORE_GPS_SKY
+#include <helpers/gps_sky.h>
+static GpsSky sky;
+#endif
 #include "gnss_utc.h"
 #include "ZephyrGPSManager.h"
 #include <helpers/NodePrefs.h>  /* clampGpsInterval */
@@ -188,6 +192,11 @@ static void gps_probe_cancel(void)
 /* CONFIG_ZEPHCORE_GPS_REAPPLY: after each power-on, wait for the module
  * to boot, then hand the main thread one sentence per step. */
 #define GPS_REAPPLY_BOOT_MS  1000  /* module boot is ~300 ms; margin for slow rails */
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+#include <helpers/gps_pair.h>
+static GpsPair pair_probe;
+static bool pair_steps;
+#endif
 static uint8_t gps_reapply_step;
 static uint32_t gps_reapply_count;  /* completed re-sends, `gps diag` ra: */
 static void gps_reapply_work_fn(struct k_work *work)
@@ -206,12 +215,28 @@ static K_WORK_DELAYABLE_DEFINE(gps_reapply_work, gps_reapply_work_fn);
 
 static void gps_reapply_start(void)
 {
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+	pair_steps = false;
+#endif
 	gps_reapply_step = 0;
 	k_work_reschedule(&gps_reapply_work, K_MSEC(GPS_REAPPLY_BOOT_MS));
 }
 
 static void gps_reapply_cancel(void)
 {
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+	k_mutex_lock(&gps_mutex, K_FOREVER);
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+	while (const char *release = pair_probe.releaseStep()) {
+		k_mutex_unlock(&gps_mutex);
+		gps_uart_send((const uint8_t *)release, strlen(release));
+		k_msleep(40);
+		k_mutex_lock(&gps_mutex, K_FOREVER);
+	}
+#endif
+	pair_probe.stop();
+	k_mutex_unlock(&gps_mutex);
+#endif
 	k_work_cancel_delayable(&gps_reapply_work);
 	atomic_and(&pending_gps_actions, ~GPS_ACTION_REAPPLY);
 }
@@ -298,6 +323,11 @@ static void gnss_data_cb(const struct device *dev, const struct gnss_data *data)
 
 	k_mutex_lock(&gps_mutex, K_FOREVER);
 
+#ifdef CONFIG_ZEPHCORE_GPS_SKY
+	// Receiver measurement only. Never promote it to a validated position.
+	sky.quality(k_uptime_get(), data->info.fix_quality, data->info.satellites_cnt,
+		    data->info.hdop, data->nav_data.altitude);
+#endif
 	if (gps_fix_is_real(data->info.fix_status)) {
 		/* Reject (0,0): the parser can publish a valid fix status with lat/lon not
 		 * yet filled (GGA ahead of RMC). It is never a real fix. */
@@ -479,6 +509,72 @@ static int64_t sat_seen_ms[5];  /* uptime when each bucket was last reported */
  * that a constellation which genuinely drops out stops being claimed. */
 #define SAT_TALLY_STALE_MS 30000
 
+#ifdef CONFIG_ZEPHCORE_GPS_SKY
+static char sky_system(enum gnss_system system)
+{
+	switch (system) {
+	case GNSS_SYSTEM_GPS: return 'G';
+	case GNSS_SYSTEM_GLONASS: return 'R';
+	case GNSS_SYSTEM_GALILEO: return 'E';
+	case GNSS_SYSTEM_BEIDOU: return 'B';
+	case GNSS_SYSTEM_QZSS: return 'Q';
+	case GNSS_SYSTEM_SBAS: return 'S';
+	default: return '?';
+	}
+}
+
+#ifdef CONFIG_ZEPHCORE_GSV_PROBE
+#include <helpers/gsv_probe.h>
+static GsvProbe probe;
+
+#ifdef CONFIG_ZEPHCORE_PAIR_TRACE
+void gps_trace_tx(const uint8_t *data, size_t size)
+{
+	k_mutex_lock(&gps_mutex, K_FOREVER);
+	pair_probe.transmit(data, size, k_uptime_get_32());
+	k_mutex_unlock(&gps_mutex);
+}
+#endif
+
+extern "C" void zc_gsv_bytes(const uint8_t *data, size_t size)
+{
+	k_mutex_lock(&gps_mutex, K_FOREVER);
+	probe.feed(data, size, k_uptime_get_32());
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+	pair_probe.feed(data, size, k_uptime_get_32());
+#endif
+	k_mutex_unlock(&gps_mutex);
+}
+
+extern "C" void zc_gsv_event(char code)
+{
+	k_mutex_lock(&gps_mutex, K_FOREVER);
+	probe.event(code, k_uptime_get());
+	k_mutex_unlock(&gps_mutex);
+}
+#endif
+
+bool gps_sky_command(const char *cmd, char *reply, size_t cap)
+{
+	k_mutex_lock(&gps_mutex, K_FOREVER);
+	const char *state = !gps_is_available() ? "missing" :
+		gps_current_state == GPS_STATE_ACQUIRING ? "acquiring" :
+		gps_current_state == GPS_STATE_STANDBY ? "standby" : "off";
+	bool handled = sky.command(cmd, state, k_uptime_get(), reply, cap);
+#ifdef CONFIG_ZEPHCORE_GSV_PROBE
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+	if (!handled) handled = gps_uart_report(cmd, reply, cap);
+#endif
+	if (!handled) handled = pair_probe.command(cmd, reply, cap);
+#endif
+	if (!handled) handled = probe.command(cmd, k_uptime_get(), reply, cap);
+#endif
+	k_mutex_unlock(&gps_mutex);
+	return handled;
+}
+#endif
+
 static void gnss_satellites_cb(const struct device *dev,
 			       const struct gnss_satellite *satellites,
 			       uint16_t size)
@@ -512,6 +608,22 @@ static void gnss_satellites_cb(const struct device *dev,
 	 * replacing all five wholesale wipes the constellations that arrived
 	 * in the previous burst, which reads as G0 next to a healthy fix. */
 	k_mutex_lock(&gps_mutex, K_FOREVER);
+#ifdef CONFIG_ZEPHCORE_GPS_SKY
+#ifdef CONFIG_ZEPHCORE_GSV_PROBE
+	probe.event('C', k_uptime_get());
+#endif
+	if (size && gps_enabled && gps_current_state == GPS_STATE_ACQUIRING) {
+#ifdef CONFIG_ZEPHCORE_GSV_PROBE
+		probe.event('A', k_uptime_get());
+#endif
+		sky.begin(sky_system(satellites[0].system), k_uptime_get());
+		for (uint16_t i = 0; i < size; ++i) {
+			const auto &s = satellites[i];
+			sky.add({s.azimuth, sky_system(s.system), s.prn, s.elevation,
+				 uint8_t(s.is_tracked ? s.snr : 255)});
+		}
+	}
+#endif
 	for (int i = 0; i < 5; i++) {
 		if (seen[i]) {
 			sat_count[i] = tally[i];
@@ -669,6 +781,15 @@ static void gps_start_acquiring(void)
 {
 	LOG_INF("GPS: Waking for %s", gps_repeater_mode ? "time sync" : "position fix");
 	k_mutex_lock(&gps_mutex, K_FOREVER);
+#ifdef CONFIG_ZEPHCORE_GPS_SKY
+	sky.wake();
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+	pair_probe.wake();
+#ifdef CONFIG_ZEPHCORE_PAIR_GUARD
+	probe.wake();
+#endif
+#endif
+#endif
 	acq_start_ms = k_uptime_get();
 	fix_in_window = false;
 	k_mutex_unlock(&gps_mutex);
@@ -1590,12 +1711,35 @@ void gps_process_event(void)
 #if HAS_GPS_UART && defined(CONFIG_ZEPHCORE_GPS_REAPPLY)
 	/* After the transitions: a standby above has already cancelled it. */
 	if ((actions & GPS_ACTION_REAPPLY) && gps_current_state == GPS_STATE_ACQUIRING) {
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+		// Never hold gps_mutex during UART TX. One bounded command per
+		// main-thread event, cancelled by the regular power transitions.
+		if (pair_steps) {
+			k_mutex_lock(&gps_mutex, K_FOREVER);
+			unsigned delay = 500;
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+			const char *sentence = pair_probe.testStep(k_uptime_get_32(), delay);
+#else
+			const char *sentence = pair_probe.step();
+#endif
+			k_mutex_unlock(&gps_mutex);
+			if (sentence) {
+				gps_uart_send((const uint8_t *)sentence, strlen(sentence));
+				k_work_reschedule(&gps_reapply_work, K_MSEC(delay));
+			}
+			return;
+		}
+#endif
 		uint32_t gap_ms = gps_module_reapply_step(gps_reapply_step++);
 
 		if (gap_ms > 0) {
 			k_work_reschedule(&gps_reapply_work, K_MSEC(gap_ms));
 		} else {
 			gps_reapply_count++;
+#ifdef CONFIG_ZEPHCORE_GPS_PAIR
+			pair_steps = true;
+			k_work_reschedule(&gps_reapply_work, K_MSEC(500));
+#endif
 		}
 	}
 #endif

@@ -1,0 +1,13 @@
+--- a/drivers/gnss/gnss_nmea0183_match.c
++++ b/drivers/gnss/gnss_nmea0183_match.c
+@@ -145,6 +145,10 @@
+ #if CONFIG_GNSS_SATELLITES
+ 	data->satellites = config->satellites;
+ 	data->satellites_size = config->satellites_size;
++#ifdef CONFIG_ZEPHCORE_GSV_START
++	/* The first group starts at sentence one, just like subsequent groups. */
++	gnss_nmea0183_match_reset_gsv(data);
++#endif
+ #endif
+ 	return 0;
+ }

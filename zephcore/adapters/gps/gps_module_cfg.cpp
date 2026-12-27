@@ -10,6 +10,9 @@
 #include <zephyr/drivers/uart.h>
 #include <string.h>
 #include <stdio.h>
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+#include <zephyr/pm/device.h>
+#endif
 
 LOG_MODULE_DECLARE(zephcore_gps, CONFIG_ZEPHCORE_GPS_LOG_LEVEL);
 
@@ -75,6 +78,52 @@ static bool gps_cfg_counting = false;
  * regardless of compatible string. */
 const struct device *const gps_uart_dev = DEVICE_DT_GET(DT_BUS(DT_NODELABEL(gnss)));
 
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+// Snapshot only. Never acknowledge UARTE events or reconnect GPIO inputs.
+namespace {
+struct TxSample {
+	uint32_t ms, us, pin;
+	char cmd[6];
+	int8_t pm, idle;
+	uint8_t enable, latch, sleep, rtc, before, after, amount, bytes;
+};
+constexpr unsigned depth = 48;
+TxSample samples[depth];
+unsigned head, used;
+K_MUTEX_DEFINE(tx_mutex);
+
+uint8_t events() {
+	return (!!GPS_NRF_UARTE->EVENTS_TXSTARTED) |
+	       (!!GPS_NRF_UARTE->EVENTS_ENDTX << 1) |
+	       (!!GPS_NRF_UARTE->EVENTS_TXSTOPPED << 2);
+}
+}
+
+bool gps_uart_report(const char *cmd, char *reply, size_t cap)
+{
+	if (strncmp(cmd, "gps uart", 8)) return false;
+	unsigned index = 0;
+	if (cmd[8]) {
+		if (cmd[8] != ' ' || !cmd[9]) return false;
+		for (const char *p = cmd + 9; *p; ++p) {
+			if (*p < '0' || *p > '9') return false;
+			index = index * 10 + (*p - '0');
+			if (index >= depth) return false;
+		}
+	}
+	k_mutex_lock(&tx_mutex, K_FOREVER);
+	unsigned count = used;
+	TxSample t = samples[(head + depth - 1 - index) % depth];
+	k_mutex_unlock(&tx_mutex);
+	if (index >= count) snprintf(reply, cap, "> count:%u", count);
+	else snprintf(reply, cap,
+		"> %u/%u %u %s n:%u pm:%d en:%u pin:%08x in:%d out:%u sl:%u rtc:%u ev:%u>%u amt:%u us:%u",
+		index, count, t.ms, t.cmd, t.bytes, t.pm, t.enable, t.pin, t.idle, t.latch,
+		t.sleep, t.rtc, t.before, t.after, t.amount, t.us);
+	return true;
+}
+#endif
+
 /* Send raw bytes to the GPS UART with blocking poll_out. Safe beside the
  * driver's pipe: GNSS modules do not contend for our TX line. */
 void gps_uart_send(const uint8_t *data, size_t len)
@@ -82,9 +131,44 @@ void gps_uart_send(const uint8_t *data, size_t len)
 	if (!device_is_ready(gps_uart_dev)) {
 		return;
 	}
+#ifdef CONFIG_ZEPHCORE_PAIR_TRACE
+	if (len >= 5 && !memcmp(data, "$PAIR", 5)) gps_trace_tx(data, len);
+#endif
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+	const bool record = len >= 9 && !memcmp(data, "$PAIR", 5);
+	TxSample t{};
+	uint32_t start = 0;
+	if (record) {
+		t.ms = k_uptime_get_32();
+		memcpy(t.cmd, data + 5, data[8] == ',' && len > 9 ? 5 : 3);
+		t.bytes = len;
+		enum pm_device_state state;
+		t.pm = pm_device_state_get(gps_uart_dev, &state) == 0 ? int(state) : -1;
+		t.pin = GPS_NRF_UARTE->PSEL.TXD;
+		t.enable = GPS_NRF_UARTE->ENABLE;
+		t.idle = (NRF_P0->PIN_CNF[13] & GPIO_PIN_CNF_INPUT_Msk) ? -1 : int((NRF_P0->IN >> 13) & 1);
+		t.latch = (NRF_P0->OUT >> 13) & 1;
+		t.sleep = (NRF_P1->OUT >> 12) & 1;
+		t.rtc = (NRF_P0->OUT >> 15) & 1;
+		t.before = events();
+		start = k_cycle_get_32();
+	}
+#endif
 	for (size_t i = 0; i < len; i++) {
 		uart_poll_out(gps_uart_dev, data[i]);
 	}
+#ifdef CONFIG_ZEPHCORE_PAIR_TEST
+	if (record) {
+		t.us = k_cyc_to_us_floor32(k_cycle_get_32() - start);
+		t.after = events();
+		t.amount = GPS_NRF_UARTE->TXD.AMOUNT;
+		k_mutex_lock(&tx_mutex, K_FOREVER);
+		samples[head] = t;
+		head = (head + 1) % depth;
+		if (used < depth) ++used;
+		k_mutex_unlock(&tx_mutex);
+	}
+#endif
 	/* Count only configuration traffic — the same helper carries the
 	 * sleep/wake commands, which would otherwise inflate the tally. */
 	if (gps_cfg_counting) {

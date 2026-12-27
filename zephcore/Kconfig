@@ -1246,6 +1246,46 @@ config ZEPHCORE_GPS_NAV_MODE
 	  Boards that always carry a CASIC part use the air530z driver, whose
 	  CONFIG_GNSS_LUATOS_AIR530Z_NAV_MODE follows this value.
 
+config ZEPHCORE_GSV_START
+	bool "Initialize the GSV sequence and allow one extra initial lock burst"
+	depends on ZEPHCORE_PAIR_GUARD && BOARD_T1000_E
+
+config ZEPHCORE_PAIR_GUARD
+	bool "Require PAIR lock and trace GSV anomalies"
+	depends on ZEPHCORE_PAIR_TEST
+
+config ZEPHCORE_PAIR_TEST
+	bool "T1000-E PAIR sleep lock experiment and UART diagnostics"
+	depends on ZEPHCORE_PAIR_TRACE && BOARD_T1000_E
+
+config ZEPHCORE_PAIR_TRACE
+	bool "T1000-E volatile PAIR sentence history"
+	depends on ZEPHCORE_GPS_PAIR && BOARD_T1000_E
+	help
+	  Keep 16 PAIR replies and a timestamped RX/TX trace for local diagnosis.
+
+config ZEPHCORE_GPS_PAIR
+	bool "T1000-E volatile Airoha GSV output test"
+	depends on BOARD_T1000_E && ZEPHCORE_GSV_PROBE && ZEPHCORE_GPS_REAPPLY
+	help
+	  Query NMEA rates and request GSV every fix after each GPS wake.
+	  No save command. Results are available through the local CLI.
+
+config ZEPHCORE_GSV_PROBE
+	bool "T1000-E GSV receive and parser diagnostics"
+	depends on ZEPHCORE_GPS_SKY && BOARD_T1000_E && GNSS_NMEA_GENERIC
+	help
+	  Capture six GSV examples in RAM and count parser outcomes for
+	  the local Companion CLI. No change to receiver configuration.
+
+config ZEPHCORE_GPS_SKY
+	bool "Local GNSS skyplot snapshots"
+	depends on GNSS && ZEPHCORE_ROLE_COMPANION && (BOARD_T1000_E || BOARD_THINKNODE_M1)
+	select ZEPHCORE_GPS_SAT_DIAG
+	help
+	  Keep a bounded GSV snapshot for local CLI clients. Enables GSV
+	  reception and the existing per-constellation counters.
+
 config ZEPHCORE_GPS_SAT_DIAG
 	bool "GPS per-constellation satellite diagnostics"
 	# Must depend on GNSS, not just select GNSS_SATELLITES: on a board with

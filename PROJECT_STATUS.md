@@ -1,5 +1,21 @@
 # ZInkCore – Projektübergabe
 
+## 27. Dezember 2026 – GNSS-Skyplot
+
+[sky7](docs/GPS_SKY7.md) ist als opt-in Testprofil auf dem T1000-E mit
+GPS_SLEEP_INT LOW praktisch validiert. Beim Start, manuellen Warmstart und
+automatischen Aufwachen nach 300 Sekunden wurden 363 GSV-Zeilen und 175
+veröffentlichte Gruppen ohne Sequenz- oder Prüfsummenfehler beobachtet.
+PocketMonitor 0.4.18 zeigt laut Nutzerbildern Satelliten vor dem Fix und im
+Standby. Weitere Neustarts, Langzeitbetrieb, Stromaufnahme und M1-Gerätetest
+bleiben offen. Die Standardprofile aktivieren sky7 nicht.
+
+Die Entwicklung führte von [AP1 für beide Boards](docs/GPS_SKY_AP1.md)
+über [GSV-Diagnose](docs/GPS_SKY2.md), [Ratenabfrage](docs/GPS_SKY3.md),
+[PAIR-Verlauf](docs/GPS_SKY4.md), [Sleep Lock](docs/GPS_SKY5.md) und
+[bestätigte Initialisierung](docs/GPS_SKY6.md) zum korrigierten Matcher.
+Die Testberichte der Zwischenstände beschreiben den jeweiligen Buildzeitpunkt.
+
 ## 25. Dezember 2026 – T1000-E Companion BLE-KISS
 
 **Praktisch hardwarevalidiert durch den Nutzer** auf der lokalen t6d3-V-Reihe.

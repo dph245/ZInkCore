@@ -89,6 +89,9 @@ add_executable(zephcore_unit
   ${PRODUCTION}/helpers/sensors/SensorRules.cpp
   unit/telemetry_text_tests.cpp
   unit/gps_cli_text_tests.cpp
+  unit/gps_sky_tests.cpp
+  unit/gsv_probe_tests.cpp
+  unit/gps_pair_tests.cpp
   unit/gps_guard_tests.cpp
   unit/gnss_utc_tests.cpp
   unit/kiss_modem_tests.cpp
