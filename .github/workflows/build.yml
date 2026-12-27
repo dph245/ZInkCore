@@ -24,8 +24,76 @@ env:
 # Runner image and third-party actions are pinned (third-party to a commit SHA, version in a comment).
 
 jobs:
+  release-scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.scope.outputs.version }}
+    steps:
+    - uses: actions/checkout@v7
+    - id: scope
+      run: |
+        version=$(sed -n 's/^set(ZEPHCORE_FIRMWARE_VERSION "\(.*\)")/\1/p' zephcore/CMakeLists.txt)
+        [[ "$version" =~ ^[0-9][a-zA-Z0-9.-]+$ ]]
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build-028:
+    needs: release-scope
+    if: needs.release-scope.outputs.version == '0.2.8-zinkcore'
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '${{ env.python_version }}'
+        cache: 'pip'
+    - run: pip install -r requirements.txt
+
+    - name: Setup Zephyr project
+      uses: zephyrproject-rtos/action-zephyr-setup@be8136a8bba01580485d98b7ad2d32477c36a49a # v1.0.15
+      with:
+        app-path: zephcore
+        toolchains: arm-zephyr-eabi
+        sdk-version: ${{ env.zephyr_sdk }}
+        enable-ccache: 'false'
+
+    - run: bash scripts/release-028.sh build
+    - uses: actions/upload-artifact@v7
+      with:
+        name: companions-028
+        path: release-028/
+        if-no-files-found: error
+        overwrite: true
+
+  publish-028:
+    needs: build-028
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        name: companions-028
+        path: release-028
+    - run: bash scripts/release-028.sh verify
+    - name: Create the two-device release without replacing an existing release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        existing=$(git ls-remote --tags origin refs/tags/0.2.8-zinkcore)
+        if [[ -n "$existing" ]]; then
+          echo "::error::Release tag already exists"
+          exit 1
+        fi
+        gh release create 0.2.8-zinkcore --target "$GITHUB_SHA" \
+          --title "ZInkCore 0.2.8 · MeshCore Companion · M1 & T1000-E" \
+          --notes-file releasenotes/RELEASE_NOTES_0.2.8-zinkcore.md release-028/*
+
   # Warms the west modules cache (with both BLE blobs); the only writer of that cache.
   setup-zephyr:
+    needs: release-scope
+    if: needs.release-scope.outputs.version != '0.2.8-zinkcore'
     runs-on: ubuntu-24.04
 
     steps:

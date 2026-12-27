@@ -4,6 +4,16 @@ The release workflow can generate a ZInkCore catalog for the
 [Mesh America Device Configurator](https://apps.meshamerica.com).
 The hosted catalog URL depends on the repository that runs the workflow.
 
+## ZInkCore 0.2.8 exception
+
+A push to `master` with `ZEPHCORE_FIRMWARE_VERSION` set to `0.2.8-zinkcore`
+runs only the two default MeshCore Companion builds (ThinkNode M1 and
+T1000-E). GitHub builds fresh images, including the build date. The release
+contains one UF2 and one BLE OTA ZIP per device, LICENSES.txt and SHA256SUMS.
+The workflow requires the backup warning and stops if the tag already exists.
+It skips the full matrix and leaves the existing `firmware-dist` catalog intact.
+Other versions follow the ordinary workflow below.
+
 ## How it works
 
 `gen_provider_catalog.py` turns a release's firmware assets into `catalog.json`
